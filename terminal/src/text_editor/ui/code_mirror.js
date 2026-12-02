@@ -122,7 +122,15 @@ class CodeMirrorJsImpl {
             });
             this.showDiff = showDiff;
             if (!showDiff) {
-                this.rootView.a.dom.parentElement.style.display = "none";
+                // Merge alignment still measures both panes. Keep the original
+                // at the visible pane's width so wrapped lines have real heights.
+                this.rootView.dom.style.position = "relative";
+                Object.assign(this.rootView.a.dom.parentElement.style, {
+                    position: "absolute",
+                    inset: "0",
+                    visibility: "hidden",
+                    pointerEvents: "none",
+                });
             }
             this.rootView.dom.style.overflowX = "auto";
             this.rootView.dom
@@ -130,7 +138,8 @@ class CodeMirrorJsImpl {
                 .forEach((editor) => {
                     editor.style.flex = "1 1 0";
                     editor.style.minWidth = "0";
-                    editor.style.width = "0";
+                    editor.style.width = !showDiff && editor.contains(this.rootView.a.dom)
+                        ? "100%" : "0";
                 });
             this.editorView = this.rootView.b;
         } else {

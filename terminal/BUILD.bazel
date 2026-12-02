@@ -155,6 +155,7 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
+    extra_data = ["src/terminal/javascript.js"],
     test = "tests/integration-test-terminal.spec.mjs",
 )
 

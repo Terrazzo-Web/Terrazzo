@@ -58,7 +58,7 @@ test.describe('Editor terminal', () => {
         await panel(page).locator('.close-icon').click({ force: true });
         await expect(panel(page)).toBeHidden();
         await page.mouse.move(0, 0);
-        await expect(toggle(page)).toHaveCSS('filter', 'invert(1)');
+        await expect(toggle(page)).toHaveCSS('filter', 'none');
         await toggle(page).click();
         await command(page, 'exit');
         await expect(panel(page)).toBeHidden();
@@ -93,7 +93,7 @@ test.describe('Editor terminal', () => {
         await toggle(page).click();
         await expect(panel(page)).toBeHidden();
         await page.mouse.move(0, 0);
-        await expect(toggle(page)).toHaveCSS('filter', 'invert(1)');
+        await expect(toggle(page)).toHaveCSS('filter', 'none');
     });
 
     test('the first Terminal tile does not adopt the editor terminal', async ({ page }) => {

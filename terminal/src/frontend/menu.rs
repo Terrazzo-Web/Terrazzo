@@ -45,6 +45,7 @@ impl Default for MenuState {
 #[template(tag = div)]
 pub fn menu(tile: TilePtr) -> XElement {
     let hide_menu = Duration::from_millis(500).cancellable();
+    let choose_app = Duration::from_millis(300).cancellable();
     let drag_handle = tile.menu.drag_handle.borrow().clone();
     let dblclick_handle = tile.menu.dblclick_handle.borrow().clone();
     div(
@@ -57,20 +58,21 @@ pub fn menu(tile: TilePtr) -> XElement {
                 class = style::MENU_ICON,
                 src = icons::menu(),
                 title = "Choose an app",
-                click = move |ev: MouseEvent| {
+                // Let a double-click maximize the tile without replacing its app.
+                click = choose_app.clone().wrap(move |ev: MouseEvent| {
                     autoclone!(tile, hide_menu);
                     // A drag can finish with a click on the moving launcher.
-                    if let Some((x, y)) = tile.menu.pointer_down.take() {
-                        if (ev.client_x() - x).abs() > 4 || (ev.client_y() - y).abs() > 4 {
-                            return;
-                        }
+                    if let Some((x, y)) = tile.menu.pointer_down.take()
+                        && ((ev.client_x() - x).abs() > 4 || (ev.client_y() - y).abs() > 4)
+                    {
+                        return;
                     }
                     let batch = Batch::use_batch("show-app-picker");
                     hide_menu.cancel();
                     tile.menu.show.set(false);
                     tile.app.set(App::Default);
                     drop(batch);
-                },
+                }),
                 mousedown = move |ev: MouseEvent| {
                     autoclone!(tile);
                     tile.menu
@@ -82,6 +84,7 @@ pub fn menu(tile: TilePtr) -> XElement {
                     }
                 },
                 dblclick = move |ev: MouseEvent| {
+                    choose_app.cancel();
                     if let Some(dblclick_handle) = &dblclick_handle {
                         ev.prevent_default();
                         dblclick_handle(ev);

@@ -88,15 +88,9 @@ body {
     height: 100%;
 }
 
-// App icons can contain their own colors instead of monochrome black artwork.
+// App SVGs define their own colors.
 @mixin trz-app-icon {
-    @include trz-icon;
-
-    &[src$="/icons/terminal-dash.svg"],
-    &[src$="/icons/layout-text-sidebar-reverse.svg"],
-    &[src$="/icons/regex.svg"] {
-        filter: none;
-    }
+    @include trz-icon($filter: none);
 }
 
 @mixin trz-menu {

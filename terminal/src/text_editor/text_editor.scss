@@ -113,7 +113,7 @@ div.text_editor {
         img.refresh-editor,
         img.toggle-editor-diff,
         img.toggle-html-preview {
-            @include trz-app-icon;
+            @include trz-icon;
             margin-left: var(--padding);
             margin-right: var(--padding);
             padding: 3px;
@@ -125,6 +125,10 @@ div.text_editor {
             }
 
             @include trz-bg-transition;
+        }
+
+        img.toggle-html-preview {
+            filter: none;
         }
 
         img.toggle-editor-diff.active,

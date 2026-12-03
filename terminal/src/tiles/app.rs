@@ -27,6 +27,20 @@ pub enum App {
     PortForward,
 }
 
+impl App {
+    /// Apps available for selection, excluding the Default app picker.
+    pub const APPS: &'static [Self] = &[
+        #[cfg(feature = "terminal")]
+        Self::Terminal,
+        #[cfg(feature = "text-editor")]
+        Self::TextEditor,
+        #[cfg(feature = "converter")]
+        Self::Converter,
+        #[cfg(feature = "port-forward")]
+        Self::PortForward,
+    ];
+}
+
 impl std::fmt::Display for App {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {

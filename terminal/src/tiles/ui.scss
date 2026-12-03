@@ -73,13 +73,6 @@ div.resize-bar-vertical {
     }
 }
 
-div.default-header {
-    @include trz-header;
-    border: 1px solid var(--color);
-    box-sizing: border-box;
-    flex: 0 0 auto;
-}
-
 // Attached directly to body so split/tab overflow and stacking contexts cannot clip it.
 div.maximized-tile {
     position: fixed;

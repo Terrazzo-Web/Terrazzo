@@ -287,10 +287,7 @@ fn show_app(tile: TilePtr, #[signal] app: App) -> XElement {
     tag(
         class = style::APP_CONTENT,
         match app {
-            App::Default => div(div(
-                class = style::DEFAULT_HEADER,
-                crate::frontend::menu::menu(tile.clone()),
-            )),
+            App::Default => super::default::default_app(tile),
 
             #[cfg(feature = "terminal")]
             App::Terminal => div(move |t| crate::terminal::ui::terminals(t, tile.clone())),

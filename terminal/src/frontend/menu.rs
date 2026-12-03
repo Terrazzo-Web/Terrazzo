@@ -90,35 +90,18 @@ fn menu_items(
     hide_menu: Cancellable<Duration>,
 ) -> XElement {
     if show_menu {
-        let mut items: Vec<XElement> = vec![];
-        #[cfg(feature = "terminal")]
-        items.push(menu_item(
-            App::Terminal,
-            tile.app.clone(),
-            show_menu_mut.clone(),
-            hide_menu.clone(),
-        ));
-        #[cfg(feature = "text-editor")]
-        items.push(menu_item(
-            App::TextEditor,
-            tile.app.clone(),
-            show_menu_mut.clone(),
-            hide_menu.clone(),
-        ));
-        #[cfg(feature = "converter")]
-        items.push(menu_item(
-            App::Converter,
-            tile.app.clone(),
-            show_menu_mut.clone(),
-            hide_menu.clone(),
-        ));
-        #[cfg(feature = "port-forward")]
-        items.push(menu_item(
-            App::PortForward,
-            tile.app.clone(),
-            show_menu_mut.clone(),
-            hide_menu.clone(),
-        ));
+        let mut items: Vec<XElement> = App::APPS
+            .iter()
+            .copied()
+            .map(|app| {
+                menu_item(
+                    app,
+                    tile.app.clone(),
+                    show_menu_mut.clone(),
+                    hide_menu.clone(),
+                )
+            })
+            .collect();
         items.push(li(
             class = style::SPLITS,
             div(img(

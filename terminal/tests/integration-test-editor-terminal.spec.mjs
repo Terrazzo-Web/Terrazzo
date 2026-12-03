@@ -6,8 +6,8 @@ import { BASE_URL, SECOND, createTempDir, setBasePath } from './text-editor-help
 // Debug WASM startup and restored terminal discovery can outlast the default 5s.
 const expect = playwrightExpect.configure({ timeout: 15 * SECOND });
 
-const panel = (page) => page.locator('.editor-terminal');
-const toggle = (page) => page.locator('.toggle-terminal');
+const panel = (page) => page.locator('.app-tile').first().locator('.editor-terminal');
+const toggle = (page) => page.locator('.app-tile').first().locator('.toggle-terminal');
 const terminal = (page) => panel(page).locator('.xterm');
 
 async function command(page, text, expected) {
@@ -32,7 +32,9 @@ async function openEditor(page) {
     if (!(await toggle(page).isVisible())) {
         await tile.locator('.app-menu-trigger').first().hover();
         const saved = page.waitForResponse((response) => /\/set_app\d+$/.test(response.url()));
-        await tile.locator('li').filter({ hasText: /^Text editor$/ }).first().click();
+        // This is an in-page app switch. Await its server response below rather
+        // than Playwright's navigation wait while the debug page is loading.
+        await tile.locator('li').filter({ hasText: /^Text editor$/ }).first().click({ noWaitAfter: true });
         expect((await saved).ok()).toBeTruthy();
     }
     await expect(toggle(page)).toBeVisible();
@@ -42,7 +44,7 @@ test.describe('Editor terminal', () => {
     // Each test includes cold debug WASM startup, restoration, and shell I/O.
     test.setTimeout(90 * SECOND);
     test.beforeEach(async ({ page }) => {
-        page.setDefaultTimeout(10 * SECOND);
+        page.setDefaultTimeout(30 * SECOND);
         await openEditor(page);
     });
 
@@ -117,12 +119,12 @@ test.describe('Editor terminal', () => {
         await command(page, 'echo EDITOR_OWNER_READY', 'EDITOR_OWNER_READY');
         const tiles = page.locator('.app-tile');
         await tiles.first().locator('.app-menu-trigger').first().hover();
-        await tiles.first().locator('.split-horizontal').first().click();
+        await tiles.first().locator('.split-horizontal').first().click({ noWaitAfter: true });
         await expect(tiles).toHaveCount(2);
         const other = tiles.nth(1);
         await other.locator('.app-menu-trigger').first().hover();
         const saved = page.waitForResponse((response) => /\/set_app\d+$/.test(response.url()));
-        await other.locator('li').filter({ hasText: /^Terminal$/ }).first().click();
+        await other.locator('li').filter({ hasText: /^Terminal$/ }).first().click({ noWaitAfter: true });
         expect((await saved).ok()).toBeTruthy();
         await expect(other.locator('.add-tab-icon')).toBeVisible();
         await expect(other.locator('.xterm')).toHaveCount(0);

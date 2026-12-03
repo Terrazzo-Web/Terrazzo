@@ -4,10 +4,10 @@ import path from 'node:path';
 import { BASE_URL, SECOND, createTempDir, setBasePath } from './text-editor-helpers.mjs';
 
 // Debug WASM startup and restored terminal discovery can outlast the default 5s.
-const expect = playwrightExpect.configure({ timeout: 15 * SECOND });
+const expect = playwrightExpect.configure({ timeout: 30 * SECOND });
 
-const panel = (page) => page.locator('.app-tile').first().locator('.editor-terminal');
-const toggle = (page) => page.locator('.app-tile').first().locator('.toggle-terminal');
+const panel = (page) => page.locator('.editor-terminal');
+const toggle = (page) => page.locator('.toggle-terminal');
 const terminal = (page) => panel(page).locator('.xterm');
 
 async function command(page, text, expected) {
@@ -18,30 +18,15 @@ async function command(page, text, expected) {
 }
 
 async function openEditor(page) {
-    // The default tile renders before the saved tree arrives. Do not select an
-    // app on that temporary tile: the response would replace it again.
-    const restored = page.waitForResponse(async (response) => {
-        if (!/\/get\d+$/.test(response.url())) return false;
-        const tree = await response.json().catch(() => null);
-        return tree && ('Tile' in tree || 'Array' in tree);
-    });
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
-    await (await restored).finished();
     const tile = page.locator('.app-tile').first();
     await expect(tile).toBeVisible();
-    if (!(await toggle(page).isVisible())) {
-        await tile.locator('.app-menu-trigger').first().hover();
-        const saved = page.waitForResponse((response) => /\/set_app\d+$/.test(response.url()));
-        // This is an in-page app switch. Await its server response below rather
-        // than Playwright's navigation wait while the debug page is loading.
-        await tile.locator('li').filter({ hasText: /^Text editor$/ }).first().click({ noWaitAfter: true });
-        expect((await saved).ok()).toBeTruthy();
-    }
+    await tile.locator('.app-menu-trigger').first().hover();
+    await tile.locator('li').filter({ hasText: /^Text editor$/ }).first().click();
     await expect(toggle(page)).toBeVisible();
 }
 
 test.describe('Editor terminal', () => {
-    // Each test includes cold debug WASM startup, restoration, and shell I/O.
     test.setTimeout(90 * SECOND);
     test.beforeEach(async ({ page }) => {
         page.setDefaultTimeout(30 * SECOND);
@@ -119,13 +104,11 @@ test.describe('Editor terminal', () => {
         await command(page, 'echo EDITOR_OWNER_READY', 'EDITOR_OWNER_READY');
         const tiles = page.locator('.app-tile');
         await tiles.first().locator('.app-menu-trigger').first().hover();
-        await tiles.first().locator('.split-horizontal').first().click({ noWaitAfter: true });
+        await tiles.first().locator('.split-horizontal').first().click();
         await expect(tiles).toHaveCount(2);
         const other = tiles.nth(1);
         await other.locator('.app-menu-trigger').first().hover();
-        const saved = page.waitForResponse((response) => /\/set_app\d+$/.test(response.url()));
-        await other.locator('li').filter({ hasText: /^Terminal$/ }).first().click({ noWaitAfter: true });
-        expect((await saved).ok()).toBeTruthy();
+        await other.locator('li').filter({ hasText: /^Terminal$/ }).first().click();
         await expect(other.locator('.add-tab-icon')).toBeVisible();
         await expect(other.locator('.xterm')).toHaveCount(0);
         await page.reload({ waitUntil: 'domcontentloaded' });

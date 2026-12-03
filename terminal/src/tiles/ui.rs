@@ -97,13 +97,8 @@ impl std::ops::Deref for RootTree {
 }
 
 pub fn show_tiles() -> XElement {
-    let loaded = XSignal::new("tiles-loaded", false);
-    let loaded_mut = loaded.clone();
-    spawn_local(async move {
-        RootTree::update(super::api::get().await);
-        loaded_mut.set(true);
-    });
-    show_tiles_tree(ROOT_TREE.clone(), Rc::new(maximize::Session), loaded)
+    spawn_local(async move { RootTree::update(super::api::get().await) });
+    show_tiles_tree(ROOT_TREE.clone(), Rc::new(maximize::Session))
 }
 
 #[template(tag = div)]
@@ -111,13 +106,7 @@ pub fn show_tiles() -> XElement {
 fn show_tiles_tree(
     #[signal] tiles: TilesCmp<Rc<Tiles>>,
     session: Rc<maximize::Session>,
-    #[signal] loaded: bool,
 ) -> XElement {
-    // A temporary default terminal can discover shells and write titles against
-    // the saved layout. Mount apps only after the tree has been restored.
-    if !loaded {
-        return tag();
-    }
     let tile_tab_dragging = XSignal::new("tile-tab-dragging", false);
     tag(
         before_render = move |_| {

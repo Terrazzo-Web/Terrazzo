@@ -17,14 +17,10 @@ div.menu {
         margin-left: 2px;
 
         img.menu-icon {
-            @include trz-icon;
+            @include trz-icon2;
         }
 
         &:hover {
-            img.menu-icon {
-                filter: invert(0);
-            }
-
             background-color: var(--link-color);
             cursor: pointer;
         }

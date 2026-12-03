@@ -1,3 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-signpost-split" viewBox="0 0 16 16">
-  <path d="M7 7V1.414a1 1 0 0 1 2 0V2h5a1 1 0 0 1 .8.4l.975 1.3a.5.5 0 0 1 0 .6L14.8 5.6a1 1 0 0 1-.8.4H9v10H7v-5H2a1 1 0 0 1-.8-.4L.225 9.3a.5.5 0 0 1 0-.6L1.2 7.4A1 1 0 0 1 2 7zm1 3V8H2l-.75 1L2 10zm0-5h6l.75-1L14 3H8z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 100 100" fill="none">
+  <path d="M10 18q2-6 8-4l22 7q4 1 5 5l4 14q1 4-3 6L12 56q-3 1-6-1l-3-2q-4-2-3-7Z" fill="#fff"/>
+  <path d="M57 13 89 1q5-2 7 3l4 12q1 3-1 6L86 46q-1 2-4 3l-15 6q-5 2-7-3L51 29q-2-4 0-7l3-6q1-2 3-3Z" fill="#ffc857"/>
+  <path d="m14 63 31-10q4-1 6 2l5 8q2 3 1 6l-4 10q-1 3 1 6l6 9q3 6-4 6L10 97q-9-1-8-10l7-18q1-4 5-6Z" fill="#fff"/>
+  <path d="m72 65 15-7q5-2 7 3l6 15q1 3-1 6L87 96q-2 3-5 3l-8 1q-4 0-6-4l-7-16q-2-4 0-7l5-5q2-2 6-3Z" fill="#fff"/>
 </svg>

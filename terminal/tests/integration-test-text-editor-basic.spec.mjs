@@ -358,14 +358,17 @@ test.describe('Text editor basic', () => {
         await mergeView.evaluate((node) => { node.style.width = '400px'; });
         await expect(editor.locator('.cm-line').first()).toBeVisible();
         const scroller = editor.locator('.cm-scroller');
-        const initialHeight = await scroller.evaluate((node) => node.scrollHeight);
+        // Off-screen lines have estimated heights. Bound the document using a
+        // rendered line instead; all 100 fixture lines have similar lengths.
+        const lineHeight = await editor.locator('.cm-line').first()
+            .evaluate((node) => node.getBoundingClientRect().height);
         await mergeView.hover();
         for (let index = 0; index < 40; index++) {
             await page.mouse.wheel(0, 600);
             await page.evaluate(() => new Promise((resolve) =>
                 requestAnimationFrame(() => requestAnimationFrame(resolve))));
         }
-        expect(await scroller.evaluate((node) => node.scrollHeight)).toBeLessThan(initialHeight * 1.5);
+        expect(await scroller.evaluate((node) => node.scrollHeight)).toBeLessThan(lineHeight * 100 * 1.5);
         await expect(editor.locator('.cm-line').filter({ hasText: /^Line 99:/ })).toBeVisible();
     });
 

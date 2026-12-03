@@ -223,25 +223,24 @@ test.describe('Text editor viewers', () => {
 
         await expect(getSideViewFile(page, fileName)).toBeVisible({ timeout: 10 * SECOND });
         const frame = getHtmlViewerFrame(page);
-        await expect(frame).toBeVisible({ timeout: 10 * SECOND });
-        await expect(frame).toHaveAttribute('sandbox', '');
         const htmlPreviewToggle = page.locator('.toggle-html-preview');
         await expect(htmlPreviewToggle).toBeVisible({ timeout: 10 * SECOND });
+        // Preview mode is persisted by the server, including across test retries.
+        for (let index = 0; index < 2; index++) {
+            const title = await htmlPreviewToggle.getAttribute('title');
+            if (title === 'Show editor') break;
+            await htmlPreviewToggle.click();
+            await expect(htmlPreviewToggle).not.toHaveAttribute('title', title);
+        }
         await expect(htmlPreviewToggle).toHaveAttribute('title', 'Show editor');
+        await expect(frame).toBeVisible({ timeout: 10 * SECOND });
+        await expect(frame).toHaveAttribute('sandbox', '');
 
         await page.locator('.refresh-editor').click();
         await expect(htmlPreviewToggle).toBeVisible({ timeout: 10 * SECOND });
         await expect(frame).toBeVisible({ timeout: 10 * SECOND });
 
-        await expect
-            .poll(async () => {
-                const contentFrame = await frame.elementHandle().then((handle) => handle?.contentFrame());
-                return contentFrame?.locator('body').textContent();
-            }, { timeout: 10 * SECOND })
-            .toContain('HTML preview works');
-
-        const contentFrame = await frame.elementHandle().then((handle) => handle?.contentFrame());
-        expect(contentFrame).not.toBeNull();
+        const contentFrame = frame.contentFrame();
         await expect(contentFrame.locator('h1')).toHaveText('HTML preview works');
         await expect(contentFrame.locator('.ready')).toHaveText('Rendered inside the iframe');
 
@@ -257,19 +256,14 @@ test.describe('Text editor viewers', () => {
         await expect(getHtmlViewerFrame(page)).toBeVisible({ timeout: 10 * SECOND });
         await expect(getHtmlSource(page)).toBeVisible();
 
-        const updatedHtml = '<main><h1>Updated from CodeMirror</h1></main>';
+        const updatedHtml = '<main><h1>Updated from CodeMirror</h1></main>\n';
         await replaceEditorText(page, getHtmlSource(page), updatedHtml);
         await expect
             .poll(async () => readFile(filePath, 'utf8'), { timeout: 10 * SECOND })
             .toBe(updatedHtml);
-        await expect
-            .poll(async () => {
-                const updatedFrame = await getHtmlViewerFrame(page)
-                    .elementHandle()
-                    .then((handle) => handle?.contentFrame());
-                return updatedFrame?.locator('h1').textContent();
-            }, { timeout: 10 * SECOND })
-            .toBe('Updated from CodeMirror');
+        await expect(contentFrame.locator('h1')).toHaveText('Updated from CodeMirror', {
+            timeout: 10 * SECOND,
+        });
 
         await htmlPreviewToggle.click();
         await expect(htmlPreviewToggle).toHaveAttribute('title', 'Show editor');

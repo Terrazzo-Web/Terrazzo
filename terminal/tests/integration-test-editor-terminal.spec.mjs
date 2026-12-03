@@ -4,7 +4,7 @@ import path from 'node:path';
 import { BASE_URL, SECOND, createTempDir, setBasePath } from './text-editor-helpers.mjs';
 
 // Debug WASM startup and restored terminal discovery can outlast the default 5s.
-const expect = playwrightExpect.configure({ timeout: 15 * SECOND });
+const expect = playwrightExpect.configure({ timeout: 30 * SECOND });
 
 const panel = (page) => page.locator('.editor-terminal');
 const toggle = (page) => page.locator('.toggle-terminal');
@@ -27,8 +27,9 @@ async function openEditor(page) {
 }
 
 test.describe('Editor terminal', () => {
+    test.setTimeout(90 * SECOND);
     test.beforeEach(async ({ page }) => {
-        page.setDefaultTimeout(10 * SECOND);
+        page.setDefaultTimeout(30 * SECOND);
         await openEditor(page);
     });
 

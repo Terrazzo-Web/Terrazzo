@@ -53,6 +53,15 @@ pub fn menu(tile: TilePtr) -> XElement {
             img(
                 class = style::MENU_ICON,
                 src = icons::menu(),
+                title = "Choose an app",
+                click = move |_| {
+                    autoclone!(tile, hide_menu);
+                    let batch = Batch::use_batch("show-app-picker");
+                    hide_menu.cancel();
+                    tile.menu.show.set(false);
+                    tile.app.set(App::Default);
+                    drop(batch);
+                },
                 mousedown = move |ev: MouseEvent| {
                     if let Some(drag_handle) = &drag_handle {
                         ev.prevent_default();

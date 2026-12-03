@@ -247,14 +247,12 @@ fn folder_expand_icon(
             class = style::BUTTON_HOVER_ICON,
             #[cfg(not(feature = "client-prod"))]
             class = "side-view-expand-folder",
-            class = style::FOLDER_RESIZE_ICON,
             click = expand_folder(manager, path),
         )
     } else {
         img(
             src = icons::collapse_vert(),
             class = style::BUTTON_ICON,
-            class = style::FOLDER_RESIZE_ICON,
             #[cfg(not(feature = "client-prod"))]
             class = "side-view-collapse-folder",
             click = collapse_folder(manager, path),

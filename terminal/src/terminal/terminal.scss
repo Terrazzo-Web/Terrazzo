@@ -65,12 +65,10 @@
 
     .close-icon {
         height: 15px;
-        filter: invert(1);
         visibility: hidden;
 
         &:hover {
             background-color: var(--link-color);
-            filter: invert(0);
         }
 
         @include trz-bg-transition;

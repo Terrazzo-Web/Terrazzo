@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
@@ -24,6 +25,7 @@ pub struct MenuState {
     pub before: DropListPtr,
     pub drag_handle: RefCell<Option<MouseEventHandle>>,
     pub dblclick_handle: RefCell<Option<MouseEventHandle>>,
+    pointer_down: Cell<Option<(i32, i32)>>,
 }
 
 impl Default for MenuState {
@@ -33,6 +35,7 @@ impl Default for MenuState {
             before: Default::default(),
             drag_handle: Default::default(),
             dblclick_handle: Default::default(),
+            pointer_down: Default::default(),
         }
     }
 }
@@ -54,8 +57,14 @@ pub fn menu(tile: TilePtr) -> XElement {
                 class = style::MENU_ICON,
                 src = icons::menu(),
                 title = "Choose an app",
-                click = move |_| {
+                click = move |ev: MouseEvent| {
                     autoclone!(tile, hide_menu);
+                    // A drag can finish with a click on the moving launcher.
+                    if let Some((x, y)) = tile.menu.pointer_down.take() {
+                        if (ev.client_x() - x).abs() > 4 || (ev.client_y() - y).abs() > 4 {
+                            return;
+                        }
+                    }
                     let batch = Batch::use_batch("show-app-picker");
                     hide_menu.cancel();
                     tile.menu.show.set(false);
@@ -63,6 +72,10 @@ pub fn menu(tile: TilePtr) -> XElement {
                     drop(batch);
                 },
                 mousedown = move |ev: MouseEvent| {
+                    autoclone!(tile);
+                    tile.menu
+                        .pointer_down
+                        .set(Some((ev.client_x(), ev.client_y())));
                     if let Some(drag_handle) = &drag_handle {
                         ev.prevent_default();
                         drag_handle(ev);

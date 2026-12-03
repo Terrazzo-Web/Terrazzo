@@ -74,7 +74,7 @@ body {
 }
 
 @mixin trz-icon($display: block,
-    $size: 15px,
+    $size: 20px,
     $filter: invert(1)) {
     display: $display;
     height: $size;

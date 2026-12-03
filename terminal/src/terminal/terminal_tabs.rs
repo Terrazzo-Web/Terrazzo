@@ -17,7 +17,7 @@ use crate::terminal::terminal_tabs::add_tab::create_terminal;
 use crate::terminal_id::TerminalId;
 use crate::tiles::app::App;
 
-mod add_tab;
+pub(super) mod add_tab;
 mod move_tab;
 
 terrazzo_css::import_style!(style, "terminal_tabs.scss");

@@ -114,11 +114,13 @@ fn install_icons() {
     #[cfg(feature = "converter")]
     {
         install_icon(super::icons::converter());
-        install_icon(super::icons::copy());
     }
 
     #[cfg(any(feature = "converter", feature = "text-editor"))]
-    install_icon(super::icons::done());
+    {
+        install_icon(super::icons::copy());
+        install_icon(super::icons::done());
+    }
 
     #[cfg(feature = "port-forward")]
     {

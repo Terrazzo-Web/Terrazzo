@@ -1,0 +1,79 @@
+div.default-header {
+    @include trz-header;
+    border: 1px solid var(--color);
+    box-sizing: border-box;
+    flex: 0 0 auto;
+}
+
+div.default-app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    container-type: size;
+}
+
+div.app-picker {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
+    padding: 3cqmin;
+    gap: 2cqmin;
+    overflow: auto;
+}
+
+h2.app-picker-title {
+    flex: 0 0 auto;
+    margin: 0;
+    text-align: center;
+    font-size: 18px;
+}
+
+div.app-choices {
+    display: grid;
+    flex: 1 1 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(100px, 1fr);
+    gap: 3cqmin;
+}
+
+button.app-choice {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2cqmin;
+    min-width: 0;
+    padding: 3cqmin;
+    border: 1px solid var(--color);
+    border-radius: 8px;
+    color: var(--color);
+    background: var(--background-color);
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    container-type: size;
+
+    &:hover {
+        background: color-mix(in srgb, var(--link-color) 20%, var(--background-color));
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--link-color);
+        outline-offset: 2px;
+    }
+
+    img.app-choice-icon {
+        @include trz-icon2;
+        width: min(65cqw, calc(100cqh - 28px));
+        height: min(65cqw, calc(100cqh - 28px));
+        object-fit: contain;
+    }
+}
+
+@container (width < 300px) {
+    div.app-choices {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

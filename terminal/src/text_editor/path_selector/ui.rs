@@ -61,12 +61,27 @@ fn path_selector_impl(
     #[signal] mut force_edit_path: bool,
 ) -> XElement {
     let show_input = kind == PathSelector::FilePath || force_edit_path;
+    let icon = XSignal::new("path-selector-icon", kind.icon());
+
+    #[template(wrap = true)]
+    fn icon_src(#[signal] mut icon: &'static str) -> XAttributeValue {
+        icon
+    }
+
     tag(
         class = style::PATH_SELECTOR,
         style = (!show_input).then_some("width: auto;"),
         img(
             class = style::PATH_SELECTOR_ICON,
-            src = kind.icon(),
+            src %= icon_src(icon.clone()),
+            mouseover = move |_| {
+                autoclone!(icon);
+                icon.set(icons::copy());
+            },
+            mouseout = move |_| {
+                autoclone!(icon);
+                icon.set(kind.icon());
+            },
             title = match kind {
                 PathSelector::BasePath => "Copy full path",
                 PathSelector::FilePath => "Copy relative path",

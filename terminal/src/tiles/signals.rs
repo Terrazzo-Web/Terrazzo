@@ -318,7 +318,7 @@ impl Tile {
     pub fn split_horz(
         &self,
         show_menu_mut: MutableSignal<bool>,
-        hide_menu: Cancellable<Duration>,
+        hide_menu: Option<Cancellable<Duration>>,
     ) -> impl Fn(MouseEvent) + 'static {
         self.split(show_menu_mut, hide_menu, Direction::Horizontal)
     }
@@ -326,7 +326,7 @@ impl Tile {
     pub fn split_vert(
         &self,
         show_menu_mut: MutableSignal<bool>,
-        hide_menu: Cancellable<Duration>,
+        hide_menu: Option<Cancellable<Duration>>,
     ) -> impl Fn(MouseEvent) + 'static {
         self.split(show_menu_mut, hide_menu, Direction::Vertical)
     }
@@ -334,7 +334,7 @@ impl Tile {
     pub fn tabify(
         &self,
         show_menu_mut: MutableSignal<bool>,
-        hide_menu: Cancellable<Duration>,
+        hide_menu: Option<Cancellable<Duration>>,
     ) -> impl Fn(MouseEvent) + 'static {
         self.split(show_menu_mut, hide_menu, Direction::Tabbed)
     }
@@ -342,12 +342,14 @@ impl Tile {
     pub fn float(
         &self,
         show_menu_mut: MutableSignal<bool>,
-        hide_menu: Cancellable<Duration>,
+        hide_menu: Option<Cancellable<Duration>>,
     ) -> impl Fn(MouseEvent) + 'static {
         let tile_id = self.id;
         move |_| {
             let batch = Batch::use_batch("float-tile");
-            hide_menu.cancel();
+            if let Some(hide_menu) = &hide_menu {
+                hide_menu.cancel();
+            }
             show_menu_mut.set(false);
             drop(batch);
             spawn_local(async move { RootTree::update(super::api::float(tile_id).await) })
@@ -357,13 +359,15 @@ impl Tile {
     fn split(
         &self,
         show_menu_mut: MutableSignal<bool>,
-        hide_menu: Cancellable<Duration>,
+        hide_menu: Option<Cancellable<Duration>>,
         direction: Direction,
     ) -> impl Fn(MouseEvent) + 'static {
         let tile_id = self.id;
         move |_| {
             let batch = Batch::use_batch("select-app");
-            hide_menu.cancel();
+            if let Some(hide_menu) = &hide_menu {
+                hide_menu.cancel();
+            }
             show_menu_mut.set(false);
             drop(batch);
             spawn_local(async move {

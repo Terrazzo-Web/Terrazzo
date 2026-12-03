@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
@@ -24,6 +25,7 @@ pub struct MenuState {
     pub before: DropListPtr,
     pub drag_handle: RefCell<Option<MouseEventHandle>>,
     pub dblclick_handle: RefCell<Option<MouseEventHandle>>,
+    pointer_down: Cell<Option<(i32, i32)>>,
 }
 
 impl Default for MenuState {
@@ -33,6 +35,7 @@ impl Default for MenuState {
             before: Default::default(),
             drag_handle: Default::default(),
             dblclick_handle: Default::default(),
+            pointer_down: Default::default(),
         }
     }
 }
@@ -42,6 +45,7 @@ impl Default for MenuState {
 #[template(tag = div)]
 pub fn menu(tile: TilePtr) -> XElement {
     let hide_menu = Duration::from_millis(500).cancellable();
+    let choose_app = Duration::from_millis(300).cancellable();
     let drag_handle = tile.menu.drag_handle.borrow().clone();
     let dblclick_handle = tile.menu.dblclick_handle.borrow().clone();
     div(
@@ -53,13 +57,34 @@ pub fn menu(tile: TilePtr) -> XElement {
             img(
                 class = style::MENU_ICON,
                 src = icons::menu(),
+                title = "Choose an app",
+                // Let a double-click maximize the tile without replacing its app.
+                click = choose_app.clone().wrap(move |ev: MouseEvent| {
+                    autoclone!(tile, hide_menu);
+                    // A drag can finish with a click on the moving launcher.
+                    if let Some((x, y)) = tile.menu.pointer_down.take()
+                        && ((ev.client_x() - x).abs() > 4 || (ev.client_y() - y).abs() > 4)
+                    {
+                        return;
+                    }
+                    let batch = Batch::use_batch("show-app-picker");
+                    hide_menu.cancel();
+                    tile.menu.show.set(false);
+                    tile.app.set(App::Default);
+                    drop(batch);
+                }),
                 mousedown = move |ev: MouseEvent| {
+                    autoclone!(tile);
+                    tile.menu
+                        .pointer_down
+                        .set(Some((ev.client_x(), ev.client_y())));
                     if let Some(drag_handle) = &drag_handle {
                         ev.prevent_default();
                         drag_handle(ev);
                     }
                 },
                 dblclick = move |ev: MouseEvent| {
+                    choose_app.cancel();
                     if let Some(dblclick_handle) = &dblclick_handle {
                         ev.prevent_default();
                         dblclick_handle(ev);
@@ -90,72 +115,21 @@ fn menu_items(
     hide_menu: Cancellable<Duration>,
 ) -> XElement {
     if show_menu {
-        let mut items: Vec<XElement> = vec![];
-        #[cfg(feature = "terminal")]
-        items.push(menu_item(
-            App::Terminal,
-            tile.app.clone(),
-            show_menu_mut.clone(),
-            hide_menu.clone(),
-        ));
-        #[cfg(feature = "text-editor")]
-        items.push(menu_item(
-            App::TextEditor,
-            tile.app.clone(),
-            show_menu_mut.clone(),
-            hide_menu.clone(),
-        ));
-        #[cfg(feature = "converter")]
-        items.push(menu_item(
-            App::Converter,
-            tile.app.clone(),
-            show_menu_mut.clone(),
-            hide_menu.clone(),
-        ));
-        #[cfg(feature = "port-forward")]
-        items.push(menu_item(
-            App::PortForward,
-            tile.app.clone(),
-            show_menu_mut.clone(),
-            hide_menu.clone(),
-        ));
+        let mut items: Vec<XElement> = App::APPS
+            .iter()
+            .copied()
+            .map(|app| {
+                menu_item(
+                    app,
+                    tile.app.clone(),
+                    show_menu_mut.clone(),
+                    hide_menu.clone(),
+                )
+            })
+            .collect();
         items.push(li(
             class = style::SPLITS,
-            div(img(
-                class = style::SPLIT_ICON,
-                #[cfg(not(feature = "client-prod"))]
-                class = "split-horizontal",
-                src = icons::split_horz(),
-                click = tile.split_horz(show_menu_mut.clone(), hide_menu.clone()),
-            )),
-            div(img(
-                class = style::SPLIT_ICON,
-                #[cfg(not(feature = "client-prod"))]
-                class = "split-vertical",
-                src = icons::split_vert(),
-                click = tile.split_vert(show_menu_mut.clone(), hide_menu.clone()),
-            )),
-            div(img(
-                class = style::SPLIT_ICON,
-                #[cfg(not(feature = "client-prod"))]
-                class = "split-tabbed",
-                src = icons::collection(),
-                click = tile.tabify(show_menu_mut.clone(), hide_menu.clone()),
-            )),
-            div(img(
-                class = style::SPLIT_ICON,
-                #[cfg(not(feature = "client-prod"))]
-                class = "float-tile",
-                src = icons::window_stack(),
-                click = tile.float(show_menu_mut.clone(), hide_menu.clone()),
-            )),
-            div(img(
-                class = style::SPLIT_ICON,
-                #[cfg(not(feature = "client-prod"))]
-                class = "tile-close",
-                src = icons::close_app(),
-                click = tile.close(),
-            )),
+            tile_controls(tile.clone(), show_menu_mut.clone(), Some(hide_menu.clone())),
         ));
         tag(
             class = style::MENU_ITEMS,
@@ -169,6 +143,57 @@ fn menu_items(
     } else {
         tag(style::visibility = "hidden", style::display = "none")
     }
+}
+
+#[html]
+pub fn tile_controls(
+    tile: TilePtr,
+    show_menu: MutableSignal<bool>,
+    hide_menu: Option<Cancellable<Duration>>,
+) -> XElement {
+    div(
+        class = style::TILE_CONTROLS,
+        div(img(
+            class = style::SPLIT_ICON,
+            #[cfg(not(feature = "client-prod"))]
+            class = "split-horizontal",
+            src = icons::split_horz(),
+            title = "Split into side-by-side tiles",
+            click = tile.split_horz(show_menu.clone(), hide_menu.clone()),
+        )),
+        div(img(
+            class = style::SPLIT_ICON,
+            #[cfg(not(feature = "client-prod"))]
+            class = "split-vertical",
+            src = icons::split_vert(),
+            title = "Split into top and bottom tiles",
+            click = tile.split_vert(show_menu.clone(), hide_menu.clone()),
+        )),
+        div(img(
+            class = style::SPLIT_ICON,
+            #[cfg(not(feature = "client-prod"))]
+            class = "split-tabbed",
+            title = "Add a new tab to this tile",
+            src = icons::collection(),
+            click = tile.tabify(show_menu.clone(), hide_menu.clone()),
+        )),
+        div(img(
+            class = style::SPLIT_ICON,
+            #[cfg(not(feature = "client-prod"))]
+            class = "float-tile",
+            title = "Detach this tile as a floating panel",
+            src = icons::window_stack(),
+            click = tile.float(show_menu.clone(), hide_menu.clone()),
+        )),
+        div(img(
+            class = style::SPLIT_ICON,
+            #[cfg(not(feature = "client-prod"))]
+            class = "tile-close",
+            src = icons::close_app(),
+            title = "Close this tile",
+            click = tile.close(),
+        )),
+    )
 }
 
 #[autoclone]

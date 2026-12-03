@@ -74,7 +74,7 @@ body {
 }
 
 @mixin trz-icon($display: block,
-    $size: 15px,
+    $size: 20px,
     $filter: invert(1)) {
     display: $display;
     height: $size;
@@ -86,6 +86,11 @@ body {
 
 #main {
     height: 100%;
+}
+
+// App SVGs define their own colors.
+@mixin trz-icon2 {
+    @include trz-icon($filter: none);
 }
 
 @mixin trz-menu {

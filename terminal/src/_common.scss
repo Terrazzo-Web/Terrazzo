@@ -93,7 +93,8 @@ body {
     @include trz-icon;
 
     &[src$="/icons/terminal-dash.svg"],
-    &[src$="/icons/layout-text-sidebar-reverse.svg"] {
+    &[src$="/icons/layout-text-sidebar-reverse.svg"],
+    &[src$="/icons/regex.svg"] {
         filter: none;
     }
 }

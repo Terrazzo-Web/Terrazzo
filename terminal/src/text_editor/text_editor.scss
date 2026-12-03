@@ -49,6 +49,13 @@ div.text_editor {
                 @include trz-bg-transition;
             }
 
+            img.path-selector-icon {
+                @include trz-icon2;
+                margin-left: var(--padding);
+                margin-right: var(--padding);
+                padding: 3px;
+            }
+
             img.create-entry-icon:hover,
             img.create-entry-icon.active {
                 filter: invert(0);

@@ -14,6 +14,11 @@
         @include trz-header;
 
         img.copy-icon {
+            @include trz-icon2;
+            margin-right: var(--padding);
+        }
+
+        img.copied-icon {
             @include trz-icon;
             margin-right: var(--padding);
         }

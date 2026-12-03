@@ -63,7 +63,7 @@ impl Label {
         match this {
             Label::Ready => div(img(class = style::COPY_ICON, src = icons::copy()), "Copy"),
             Label::Copying => div("Copying"),
-            Label::Copied => div(img(class = style::COPY_ICON, src = icons::done()), "Copied"),
+            Label::Copied => div(img(class = style::COPIED_ICON, src = icons::done()), "Copied"),
             Label::Failed => div("Failed"),
         }
     }

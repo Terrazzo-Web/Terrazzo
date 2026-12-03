@@ -131,10 +131,10 @@ test.describe('Floating terminal tile', () => {
             await expect.poll(async () => {
                 const bounds = await maximized.boundingBox();
                 return bounds && Math.max(
-                    Math.abs(bounds.x - viewport.width * 0.05),
-                    Math.abs(bounds.y - viewport.height * 0.05),
-                    Math.abs(bounds.width - viewport.width * 0.9),
-                    Math.abs(bounds.height - viewport.height * 0.9),
+                    Math.abs(bounds.x - viewport.width * 0.02),
+                    Math.abs(bounds.y - viewport.height * 0.02),
+                    Math.abs(bounds.width - viewport.width * 0.96),
+                    Math.abs(bounds.height - viewport.height * 0.96),
                 );
             }).toBeLessThan(1);
         };

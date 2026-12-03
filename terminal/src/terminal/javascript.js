@@ -37,9 +37,26 @@ class TerminalJs {
         this.terminal.loadAddon(this.fitAddon);
         this.terminal.loadAddon(this.webLinksAddon);
         this.terminal.open(node);
+        this.node = node;
+        // Showing a tab (including an ancestor tab) restores its layout box.
+        // Only retry a pending request; activation alone does not require a fit.
+        this.resizeObserver = new ResizeObserver(() => this.fitPending());
+        this.resizeObserver.observe(node);
     }
     fit() {
+        this.resizePending = true;
+        this.fitPending();
+    }
+    fitPending() {
+        if (this.disposed || !this.resizePending || !this.node?.getClientRects().length) {
+            return;
+        }
+        const dimensions = this.fitAddon.proposeDimensions();
+        if (!dimensions || dimensions.cols <= 0 || dimensions.rows <= 0) {
+            return;
+        }
         this.fitAddon.fit();
+        this.resizePending = false;
     }
     focus() {
         this.terminal.focus();
@@ -106,6 +123,7 @@ class TerminalJs {
     }
     dispose() {
         this.disposed = true;
+        this.resizeObserver?.disconnect();
         clearTimeout(this.snapshotTimer);
         this.terminal.dispose();
         this.webLinksAddon.dispose();

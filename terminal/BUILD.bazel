@@ -145,6 +145,7 @@ playwright_matrix_test(
 )
 
 playwright_matrix_test(
+    extra_data = ["src/terminal/javascript.js"],
     overrides = {
         "terminal-integration-test-debug": {
             "target_server": ":terminal-server-debug",

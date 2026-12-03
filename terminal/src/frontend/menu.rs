@@ -113,41 +113,7 @@ fn menu_items(
             .collect();
         items.push(li(
             class = style::SPLITS,
-            div(img(
-                class = style::SPLIT_ICON,
-                #[cfg(not(feature = "client-prod"))]
-                class = "split-horizontal",
-                src = icons::split_horz(),
-                click = tile.split_horz(show_menu_mut.clone(), hide_menu.clone()),
-            )),
-            div(img(
-                class = style::SPLIT_ICON,
-                #[cfg(not(feature = "client-prod"))]
-                class = "split-vertical",
-                src = icons::split_vert(),
-                click = tile.split_vert(show_menu_mut.clone(), hide_menu.clone()),
-            )),
-            div(img(
-                class = style::SPLIT_ICON,
-                #[cfg(not(feature = "client-prod"))]
-                class = "split-tabbed",
-                src = icons::collection(),
-                click = tile.tabify(show_menu_mut.clone(), hide_menu.clone()),
-            )),
-            div(img(
-                class = style::SPLIT_ICON,
-                #[cfg(not(feature = "client-prod"))]
-                class = "float-tile",
-                src = icons::window_stack(),
-                click = tile.float(show_menu_mut.clone(), hide_menu.clone()),
-            )),
-            div(img(
-                class = style::SPLIT_ICON,
-                #[cfg(not(feature = "client-prod"))]
-                class = "tile-close",
-                src = icons::close_app(),
-                click = tile.close(),
-            )),
+            tile_controls(tile.clone(), show_menu_mut.clone(), Some(hide_menu.clone())),
         ));
         tag(
             class = style::MENU_ITEMS,
@@ -161,6 +127,57 @@ fn menu_items(
     } else {
         tag(style::visibility = "hidden", style::display = "none")
     }
+}
+
+#[html]
+pub fn tile_controls(
+    tile: TilePtr,
+    show_menu: MutableSignal<bool>,
+    hide_menu: Option<Cancellable<Duration>>,
+) -> XElement {
+    div(
+        class = style::TILE_CONTROLS,
+        div(img(
+            class = style::SPLIT_ICON,
+            #[cfg(not(feature = "client-prod"))]
+            class = "split-horizontal",
+            src = icons::split_horz(),
+            title = "Split into side-by-side tiles",
+            click = tile.split_horz(show_menu.clone(), hide_menu.clone()),
+        )),
+        div(img(
+            class = style::SPLIT_ICON,
+            #[cfg(not(feature = "client-prod"))]
+            class = "split-vertical",
+            src = icons::split_vert(),
+            title = "Split into top and bottom tiles",
+            click = tile.split_vert(show_menu.clone(), hide_menu.clone()),
+        )),
+        div(img(
+            class = style::SPLIT_ICON,
+            #[cfg(not(feature = "client-prod"))]
+            class = "split-tabbed",
+            title = "Add a new tab to this tile",
+            src = icons::collection(),
+            click = tile.tabify(show_menu.clone(), hide_menu.clone()),
+        )),
+        div(img(
+            class = style::SPLIT_ICON,
+            #[cfg(not(feature = "client-prod"))]
+            class = "float-tile",
+            title = "Detach this tile as a floating panel",
+            src = icons::window_stack(),
+            click = tile.float(show_menu.clone(), hide_menu.clone()),
+        )),
+        div(img(
+            class = style::SPLIT_ICON,
+            #[cfg(not(feature = "client-prod"))]
+            class = "tile-close",
+            src = icons::close_app(),
+            title = "Close this tile",
+            click = tile.close(),
+        )),
+    )
 }
 
 #[autoclone]

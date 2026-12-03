@@ -60,13 +60,19 @@ ul.menu-items {
 div.menu>ul.menu-items>li.splits {
     background-color: var(--background-color);
     cursor: default;
+}
+
+div.tile-controls {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 2px;
 
     .split-icon {
-        @include trz-icon;
+        @include trz-icon2;
         padding: 2px;
 
         &:hover {
-            filter: invert(0);
             background-color: var(--link-color);
             cursor: pointer;
         }

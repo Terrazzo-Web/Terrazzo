@@ -13,6 +13,7 @@ pub(super) fn default_app(tile: TilePtr) -> XElement {
         div(
             class = style::DEFAULT_HEADER,
             crate::frontend::menu::menu(tile.clone()),
+            crate::frontend::menu::tile_controls(tile.clone(), tile.menu.show.clone().into(), None),
         ),
         div(
             class = style::APP_PICKER,

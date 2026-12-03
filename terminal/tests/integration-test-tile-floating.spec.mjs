@@ -27,7 +27,7 @@ test.describe('Floating terminal tile', () => {
         await expect(tiles).toHaveCount(1);
         const originalBounds = await tiles.first().boundingBox();
         await tiles.first().locator('.app-menu-trigger').hover();
-        await tiles.first().locator('.split-horizontal').click();
+        await tiles.first().locator('li .split-horizontal').click();
         await expect(tiles).toHaveCount(2);
         await tiles.evaluateAll((nodes) => {
             window.__closingTile = nodes[1];
@@ -37,7 +37,7 @@ test.describe('Floating terminal tile', () => {
         const maximized = page.locator('body > .maximized-tile');
         await expect(maximized).toBeVisible();
         await maximized.locator('.app-menu-trigger').hover();
-        await maximized.locator('.tile-close').click();
+        await maximized.locator('li .tile-close').click();
 
         await expect(maximized).toHaveCount(0);
         await expect(tiles).toHaveCount(1);
@@ -68,7 +68,7 @@ test.describe('Floating terminal tile', () => {
         const initialTile = tiles.first();
 
         await initialTile.locator('.app-menu-trigger').hover();
-        await initialTile.locator('.split-horizontal').click();
+        await initialTile.locator('li .split-horizontal').click();
         await expect(tiles).toHaveCount(2);
 
         const rightTile = tiles.nth(1);
@@ -104,7 +104,7 @@ test.describe('Floating terminal tile', () => {
         await rightTile.locator('.app-menu-trigger').hover();
         // Splitting reparents the live terminal. Wait for the layout below instead
         // of Playwright's unrelated navigation barrier after this DOM change.
-        await rightTile.locator('.split-horizontal').click({ noWaitAfter: true });
+        await rightTile.locator('li .split-horizontal').click({ noWaitAfter: true });
         await expect(tiles).toHaveCount(3);
         await expect(xterms).toHaveCount(2);
         await expect.poll(() => tiles.evaluateAll((nodes) => (
@@ -162,7 +162,7 @@ test.describe('Floating terminal tile', () => {
         const newTile = tiles.filter({ hasNot: page.locator('.xterm') });
         await signpostInTile.dblclick();
         await newTile.locator('.app-menu-trigger').dispatchEvent('mouseover');
-        await newTile.locator('.tile-close').dispatchEvent('click');
+        await newTile.locator('li .tile-close').dispatchEvent('click');
         await expect(tiles).toHaveCount(2);
         await expect(maximized.locator('.xterm')).toBeVisible();
         await maximized.locator('.app-menu-trigger img').first().dblclick();
@@ -177,7 +177,7 @@ test.describe('Floating terminal tile', () => {
         await expect(rightTile.locator('.xterm')).toBeVisible();
         // Add the other split direction to exercise clipping by mixed nested ancestors.
         await rightTile.locator('.app-menu-trigger').hover();
-        await rightTile.locator('.split-vertical').click({ noWaitAfter: true });
+        await rightTile.locator('li .split-vertical').click({ noWaitAfter: true });
         await expect(tiles).toHaveCount(3);
         await rightTile.locator('.xterm').evaluate((node) => {
             window.__nestedXterm = node;
@@ -193,11 +193,11 @@ test.describe('Floating terminal tile', () => {
         await tiles.filter({ hasNot: page.locator('.xterm') })
             .locator('.app-menu-trigger').hover();
         await tiles.filter({ hasNot: page.locator('.xterm') })
-            .locator('.tile-close').click({ noWaitAfter: true });
+            .locator('li .tile-close').click({ noWaitAfter: true });
         await expect(tiles).toHaveCount(2);
         await signpostInTile.dblclick();
         await maximized.locator('.app-menu-trigger').hover();
-        await maximized.locator('.float-tile').dispatchEvent('click');
+        await maximized.locator('li .float-tile').dispatchEvent('click');
         await expect(maximized).toHaveCount(0);
 
         const floatingTile = page.locator('.floating-tile');

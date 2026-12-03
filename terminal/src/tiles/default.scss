@@ -65,7 +65,7 @@ button.app-choice {
     }
 
     img.app-choice-icon {
-        @include trz-app-icon;
+        @include trz-icon2;
         width: min(65cqw, calc(100cqh - 28px));
         height: min(65cqw, calc(100cqh - 28px));
         object-fit: contain;

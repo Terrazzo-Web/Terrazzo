@@ -43,7 +43,7 @@ ul.menu-items {
         flex-direction: row;
 
         img.app-icon {
-            @include trz-app-icon;
+            @include trz-icon2;
             margin-right: var(--padding);
         }
     }

@@ -89,7 +89,7 @@ body {
 }
 
 // App SVGs define their own colors.
-@mixin trz-app-icon {
+@mixin trz-icon2 {
     @include trz-icon($filter: none);
 }
 

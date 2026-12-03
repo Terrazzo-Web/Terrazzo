@@ -18,15 +18,29 @@ async function command(page, text, expected) {
 }
 
 async function openEditor(page) {
+    // The default tile renders before the saved tree arrives. Do not select an
+    // app on that temporary tile: the response would replace it again.
+    const restored = page.waitForResponse(async (response) => {
+        if (!/\/get\d+$/.test(response.url())) return false;
+        const tree = await response.json().catch(() => null);
+        return tree && ('Tile' in tree || 'Array' in tree);
+    });
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+    await (await restored).finished();
     const tile = page.locator('.app-tile').first();
     await expect(tile).toBeVisible();
-    await tile.locator('.app-menu-trigger').first().hover();
-    await tile.locator('li').filter({ hasText: /^Text editor$/ }).first().click();
+    if (!(await toggle(page).isVisible())) {
+        await tile.locator('.app-menu-trigger').first().hover();
+        const saved = page.waitForResponse((response) => /\/set_app\d+$/.test(response.url()));
+        await tile.locator('li').filter({ hasText: /^Text editor$/ }).first().click();
+        expect((await saved).ok()).toBeTruthy();
+    }
     await expect(toggle(page)).toBeVisible();
 }
 
 test.describe('Editor terminal', () => {
+    // Each test includes cold debug WASM startup, restoration, and shell I/O.
+    test.setTimeout(90 * SECOND);
     test.beforeEach(async ({ page }) => {
         page.setDefaultTimeout(10 * SECOND);
         await openEditor(page);
@@ -107,7 +121,9 @@ test.describe('Editor terminal', () => {
         await expect(tiles).toHaveCount(2);
         const other = tiles.nth(1);
         await other.locator('.app-menu-trigger').first().hover();
+        const saved = page.waitForResponse((response) => /\/set_app\d+$/.test(response.url()));
         await other.locator('li').filter({ hasText: /^Terminal$/ }).first().click();
+        expect((await saved).ok()).toBeTruthy();
         await expect(other.locator('.add-tab-icon')).toBeVisible();
         await expect(other.locator('.xterm')).toHaveCount(0);
         await page.reload({ waitUntil: 'domcontentloaded' });

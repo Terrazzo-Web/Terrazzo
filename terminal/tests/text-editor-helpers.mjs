@@ -235,12 +235,14 @@ export async function setBasePath(page, baseDir, expectedFileName, timeout = 10 
     ).toBe(true);
 
     try {
-        await page.waitForTimeout(SECOND);
-        const basePathInput = await showBasePathInput(page, timeout);
-        await basePathInput.fill(baseDir);
-        await page.keyboard.press('Tab');
-        await page.waitForTimeout(SECOND);
-        await expect(getFolderFile(page, expectedFileName)).toBeVisible({ timeout });
+        // Restoring paths and opening a file can replace the input with its
+        // display while we are editing it. Reopen it and retry the whole action.
+        await expect(async () => {
+            const basePathInput = await showBasePathInput(page, timeout);
+            await basePathInput.fill(baseDir, { timeout });
+            await basePathInput.press('Tab', { timeout });
+            await expect(getFolderFile(page, expectedFileName)).toBeVisible({ timeout });
+        }).toPass({ timeout: 3 * timeout });
     } catch (error) {
         const displayedEntries = await listDisplayedFolderEntries(page).catch((listError) => [
             `<failed to read displayed entries: ${listError.message}>`,

@@ -22,7 +22,9 @@ use self::diagnostics::info;
 use self::diagnostics::warn;
 use super::terminal_tab::TerminalTab;
 pub(crate) use super::terminal_tabs::TerminalTabs;
+use crate::api::client_address::ClientAddress;
 use crate::api::shared::terminal_schema::TerminalDef;
+use crate::assets::icons;
 use crate::terminal::api::selected_tab;
 use crate::terminal::client as terminal_api;
 use crate::terminal_id::TerminalId;
@@ -103,6 +105,7 @@ pub fn render_terminals(state: TerminalsState, #[signal] terminal_tabs: Terminal
         div(
             key = "terminals",
             class = style::TERMINALS,
+            class = (!terminal_tabs.tab_descriptors().is_empty()).then_some(style::HAS_TERMINALS),
             #[cfg(not(feature = "client-prod"))]
             class = "terminals",
             tabs(
@@ -121,6 +124,29 @@ pub fn render_terminals(state: TerminalsState, #[signal] terminal_tabs: Terminal
                     ..TabsOptions::default()
                 }),
             ),
+            if terminal_tabs.tab_descriptors().is_empty()
+                && state.tile.app.get_value_untracked() == App::Terminal
+            {
+                Some(div(
+                    class = style::EMPTY_TERMINAL,
+                    button(
+                        r#type = "button",
+                        class = style::OPEN_TERMINAL,
+                        title = "Open a terminal",
+                        aria_label = "Open a terminal",
+                        img(src = icons::terminal(), alt = "Open a terminal"),
+                        click = move |_| {
+                            autoclone!(state);
+                            super::terminal_tabs::add_tab::create_terminal(
+                                state.clone(),
+                                ClientAddress::default(),
+                            );
+                        },
+                    ),
+                ))
+            } else {
+                None
+            }..,
             dragover = move |ev: web_sys::DragEvent| {
                 autoclone!(state);
                 let is_from_other_tile = || {

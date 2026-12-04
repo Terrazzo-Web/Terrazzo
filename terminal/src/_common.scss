@@ -164,7 +164,7 @@ body {
         animation: trz-focus-flash 1.5s ease;
     }
 
-    &:not(:focus-within) {
+    &:not(:focus-within):not(:hover) {
         opacity: 0.7;
     }
 

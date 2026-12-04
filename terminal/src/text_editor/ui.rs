@@ -61,7 +61,7 @@ mod code_mirror;
 pub mod drag;
 mod editor;
 mod editor_render;
-mod folder;
+pub(super) mod folder;
 mod html_viewer;
 mod image_viewer;
 mod milkdown;
@@ -678,21 +678,29 @@ impl TextEditorManager {
     fn save_side_view_on_change(self: &Ptr<Self>) -> Consumers {
         let tile_id = self.tile.id;
         let remote = self.remote.clone();
-        let this = self.clone();
-        self.side_view.add_subscriber(move |side_view| {
-            if this.search.is_active.get_value_untracked()
-                || this.side_view_mode.get_value_untracked() == SideViewMode::Git
-            {
-                return;
-            }
-            spawn_local(async move {
-                autoclone!(remote);
-                let side_view = Self::stored_side_view(side_view);
-                let () = state::side_view::set(Some(tile_id), remote, side_view)
-                    .await
-                    .unwrap_or_else(|error| warn!("Failed to save: {error}"));
-            })
-        })
+        let mut consumers = Consumers::default();
+        for (side_view, mode) in [
+            (self.side_view.clone(), SideViewMode::Files),
+            (self.files_side_view.clone(), SideViewMode::Git),
+        ] {
+            let this = self.clone();
+            let remote = remote.clone();
+            consumers = consumers.append(side_view.add_subscriber(move |side_view| {
+                if this.search.is_active.get_value_untracked()
+                    || this.side_view_mode.get_value_untracked() != mode
+                {
+                    return;
+                }
+                spawn_local(async move {
+                    autoclone!(remote);
+                    let side_view = Self::stored_side_view(side_view);
+                    let () = state::side_view::set(Some(tile_id), remote, side_view)
+                        .await
+                        .unwrap_or_else(|error| warn!("Failed to save: {error}"));
+                })
+            }));
+        }
+        consumers
     }
 
     fn save_editor_path_on_change(self: &Ptr<Self>) -> Consumers {

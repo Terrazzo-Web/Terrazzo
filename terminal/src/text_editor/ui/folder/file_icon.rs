@@ -1,7 +1,7 @@
 //! File associations are resolved entirely in the browser.
 use crate::assets::icons;
 
-pub(super) fn file_icon(name: &str, is_dir: bool) -> icons::Icon {
+pub(in crate::text_editor) fn file_icon(name: &str, is_dir: bool) -> icons::Icon {
     if is_dir {
         return icons::filetype_folder_base();
     }

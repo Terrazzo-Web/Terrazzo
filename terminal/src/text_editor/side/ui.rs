@@ -157,7 +157,13 @@ fn show_side_view_folder(
                 dragover_class.set(None);
                 on_move_drop(event);
             },
-            img(src = icons::folder(), class = style::ICON),
+            img(
+                src = crate::text_editor::ui::folder::file_icon::file_icon(
+                    &name.to_string_lossy(),
+                    true,
+                ),
+                class = style::ICON,
+            ),
             div(
                 class %= selected_item(manager.path.file.clone(), path.file.clone()),
                 class %= get_dragover_class(dragover_class.clone()),
@@ -213,7 +219,10 @@ fn show_side_view_file(
         dragstart = on_move_dragstart(path),
         #[cfg(not(feature = "client-prod"))]
         data_file_path = path.file.to_owned_string(),
-        img(src = icons::file(), class = style::ICON),
+        img(
+            src = crate::text_editor::ui::folder::file_icon::file_icon(name, false),
+            class = style::ICON,
+        ),
         div(
             class %= selected_item(manager.path.file.clone(), path.file.clone()),
             span(class = name_display_class(properties), "{name}"),

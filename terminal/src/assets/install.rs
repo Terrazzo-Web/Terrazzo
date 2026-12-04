@@ -54,7 +54,6 @@ fn install_icons() {
         install_icon(super::icons::collapse_vert());
         install_icon(super::icons::diff());
         install_icon(super::icons::download());
-        install_icon(super::icons::file());
         install_icon(super::icons::filetype_rust());
         install_icon(super::icons::filetype_javascript());
         install_icon(super::icons::filetype_typescript());
@@ -100,7 +99,6 @@ fn install_icons() {
         install_icon(super::icons::filetype_document());
         install_icon(super::icons::filetype_folder_base());
 
-        install_icon(super::icons::folder());
         install_icon(super::icons::git());
         install_icon(super::icons::hdd());
         install_icon(super::icons::loading());

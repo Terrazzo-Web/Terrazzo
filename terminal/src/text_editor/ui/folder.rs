@@ -32,7 +32,7 @@ use crate::text_editor::notify::server_fn::FileEventKind;
 use crate::text_editor::notify::ui::NotifyRegistration;
 use crate::tiles::app::App;
 
-mod file_icon;
+pub(in crate::text_editor) mod file_icon;
 
 terrazzo_css::import_style!(style, "folder.scss");
 

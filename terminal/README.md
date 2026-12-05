@@ -65,14 +65,15 @@ CPU architectures need separate builds. Normal runtime tools such as Bash and
 the commands you run in terminals must still be installed. TLS connections use
 the system's CA certificates.
 
-The `Standalone Linux terminal` GitHub Actions workflow builds and validates
-the executable on pull requests. The archive version comes from
+The `Standalone Linux terminal` GitHub Actions workflow runs only on demand
+using `workflow_dispatch`. The archive version comes from
 `[workspace.package].version` in the root `Cargo.toml`; replace `0.2.25` above
-with the downloaded release's version. Push a `v*` tag (for example `v0.2.25`) to
-publish the archive and checksum to a GitHub release. Manual workflow runs
-also provide downloadable build artifacts; runs on a branch do not publish a
-release. Builds reject executables that require a dynamic loader or shared
-libraries and smoke-test `--help` on Ubuntu and Alpine.
+with the downloaded release's version. Manually dispatch the workflow on a
+`v*` tag (for example `gh workflow run terminal-release.yml --ref v0.2.25`) to
+publish the archive and checksum to a GitHub release. Runs on a branch provide
+downloadable build artifacts without publishing a release. Pull requests and
+tag pushes do not trigger this workflow. Builds reject executables that require
+a dynamic loader or shared libraries and smoke-test `--help` on Ubuntu and Alpine.
 
 To reproduce the build on an x86-64 Linux Docker host:
 

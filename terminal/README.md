@@ -46,6 +46,43 @@ editor terminal. A custom command must be compatible with the startup Bash shell
 Config changes affect new terminals. Changing the editor base folder leaves
 existing shells in their current directory.
 
+## Standalone Linux download
+
+Download `terrazzo-terminal-x86_64-musl-0.2.25.tar.gz` and `SHA256SUMS`
+from the [GitHub releases](https://github.com/Terrazzo-Web/Terrazzo/releases),
+then run:
+
+```sh
+sha256sum --check SHA256SUMS
+tar -xzf terrazzo-terminal-x86_64-musl-0.2.25.tar.gz
+./terrazzo-terminal --help
+./terrazzo-terminal
+```
+
+The executable includes the web client and statically links musl and OpenSSL.
+It targets x86-64 Linux, including glibc and musl distributions; ARM and other
+CPU architectures need separate builds. Normal runtime tools such as Bash and
+the commands you run in terminals must still be installed. TLS connections use
+the system's CA certificates.
+
+The `Standalone Linux terminal` GitHub Actions workflow runs only on demand
+using `workflow_dispatch`. The archive version comes from
+`[workspace.package].version` in the root `Cargo.toml`; replace `0.2.25` above
+with the downloaded release's version. Manually dispatch the workflow on a
+`v*` tag (for example `gh workflow run terminal-release.yml --ref v0.2.25`) to
+publish the archive and checksum to a GitHub release. Runs on a branch provide
+downloadable build artifacts without publishing a release. Pull requests and
+tag pushes do not trigger this workflow. Builds reject executables that require
+a dynamic loader or shared libraries and smoke-test `--help` on Ubuntu and Alpine.
+
+To reproduce the build on an x86-64 Linux Docker host:
+
+```sh
+docker build --file .github/docker/terminal-musl.Dockerfile \
+  --target executable --output type=local,dest=dist .
+./dist/terrazzo-terminal --help
+```
+
 ## Running with Cargo
 
 Prerequisites:

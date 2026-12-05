@@ -1,0 +1,79 @@
+name: Standalone Linux terminal
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Build standalone musl executable and embedded web client
+        run: |
+          docker build --file .github/docker/terminal-musl.Dockerfile \
+            --target executable --output type=local,dest=dist .
+
+      - name: Verify static linking and smoke-test on glibc and musl
+        run: |
+          set -euo pipefail
+          binary=dist/terrazzo-terminal
+          file "$binary"
+          if readelf --program-headers "$binary" | grep -q INTERP; then
+            echo 'Executable requires a dynamic loader' >&2
+            exit 1
+          fi
+          if readelf --dynamic "$binary" | grep -q NEEDED; then
+            echo 'Executable requires shared libraries' >&2
+            exit 1
+          fi
+          "$binary" --help
+          docker run --rm --network none \
+            --mount "type=bind,src=$PWD/dist,dst=/binary,readonly" \
+            alpine:3.22 /binary/terrazzo-terminal --help
+
+      - name: Package executable and checksum
+        id: package
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+          archive="terrazzo-terminal-x86_64-musl-${version}.tar.gz"
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+          cd dist
+          tar -czf "$archive" terrazzo-terminal
+          sha256sum "$archive" > SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: terrazzo-terminal-x86_64-musl
+          path: |
+            dist/${{ steps.package.outputs.archive }}
+            dist/SHA256SUMS
+          if-no-files-found: error
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: terrazzo-terminal-x86_64-musl
+          path: dist
+
+      - name: Publish GitHub release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --verify-tag --generate-notes
+          fi
+          gh release upload "$RELEASE_TAG" dist/*.tar.gz dist/SHA256SUMS --clobber

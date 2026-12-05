@@ -87,6 +87,39 @@ test.describe('Terminal', () => {
         await closeAllTabs(page);
     });
 
+    for (const activity of ['resize', 'select tab', 'enter tile']) {
+        test(`recovers a failed terminal attachment on ${activity}`, async ({ page }) => {
+            test.setTimeout(60 * SECOND);
+            await getAddTabButton(page).click();
+            await getAddTabButton(page).click();
+            await runTerminalCommand(page, "recovery_token=original_shell; printf 'READY:%s\\n' \"$recovery_token\"", 'READY:original_shell');
+            await page.mouse.move(900, 0);
+            await page.route('**/api/fn/write*', route => route.abort('failed'), { times: 1 });
+            await page.keyboard.type('x');
+            await expect(getActiveTerminal(page)).toHaveCount(0, { timeout: 10 * SECOND });
+
+            if (activity === 'resize') {
+                await page.setViewportSize({ width: 1100, height: 800 });
+            } else if (activity === 'select tab') {
+                await getTabs(page).first().click();
+                await getTabs(page).last().click();
+            } else {
+                await page.locator('div.terminals').hover({ position: { x: 10, y: 10 } });
+            }
+            await expect(getActiveTerminal(page)).toBeVisible({ timeout: 10 * SECOND });
+            await runTerminalCommand(page, "printf 'RECOVERED:%s\\n' \"$recovery_token\"", 'RECOVERED:original_shell');
+        });
+    }
+
+    test('shows login when a terminal failure reveals an expired session', async ({ page }) => {
+        await getAddTabButton(page).click();
+        await runTerminalCommand(page, "printf 'AUTH_READY\\n'", 'AUTH_READY');
+        await page.route('**/api/login*', route => route.fulfill({ status: 401, body: 'Expired session' }));
+        await page.route('**/api/fn/write*', route => route.fulfill({ status: 401, body: 'Expired session' }));
+        await page.keyboard.type('x');
+        await expect(page.locator('input[type="password"]')).toBeVisible({ timeout: 10 * SECOND });
+    });
+
     test('loads /static/common.css with the expected mime type', async ({ request }) => {
         await expectStaticAssetLoads(request, '/static/common.css', /^text\/css\b/i);
     });

@@ -27,6 +27,7 @@ jsonwebtoken = { workspace = true }
 libc = { workspace = true }
 lru = { workspace = true }
 mime_guess = { workspace = true }
+mimalloc = { workspace = true }
 nix = { workspace = true, features = ["signal"] }
 notify = { workspace = true }
 oid-registry = { workspace = true }

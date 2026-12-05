@@ -6,7 +6,30 @@ mod arguments;
 mod attributes;
 mod html;
 use server_fn_macro::server_macro_impl;
+#[cfg(feature = "server")]
+mod assets;
 mod template;
+
+/// Include a file as precompressed bytes for the static asset declaration macros.
+#[cfg(feature = "server")]
+#[proc_macro]
+pub fn include_compressed(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
+    assets::include(input, assets::AssetType::Other)
+}
+
+/// Compile SCSS and include the CSS as precompressed bytes.
+#[cfg(feature = "server")]
+#[proc_macro]
+pub fn include_compressed_scss(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
+    assets::include(input, assets::AssetType::Scss)
+}
+
+/// Include a directory of assets, compressing each file independently.
+#[cfg(feature = "server")]
+#[proc_macro]
+pub fn include_compressed_dir(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
+    assets::include_dir(input)
+}
 
 #[proc_macro_attribute]
 pub fn html(

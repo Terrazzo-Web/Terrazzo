@@ -106,6 +106,7 @@ web-sys = { workspace = true, features = [
   "Window",
 ] }
 x509-parser = { workspace = true }
+zstd = { workspace = true }
 
 # This crate only collects dependencies and features for Bazel's crate universe.
 # Its dependencies are intentionally unused by the empty Rust library.

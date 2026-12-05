@@ -23,13 +23,11 @@ axum = { workspace = true, optional = true, features = [
 ] }
 futures = { workspace = true, optional = true }
 http = { workspace = true, optional = true }
-include_directory = { workspace = true, optional = true }
 mime = { workspace = true, optional = true }
 mime_guess = { workspace = true, optional = true }
 nameth = { workspace = true, optional = true }
 pin-project = { workspace = true, optional = true }
 rsass = { workspace = true, optional = true }
-rsass-macros = { workspace = true, optional = true }
 scopeguard = { workspace = true, optional = true }
 terrazzo-client = { workspace = true, optional = true }
 terrazzo-css = { workspace = true, optional = true }
@@ -74,10 +72,8 @@ client = [
 server = [
   "dep:axum",
   "dep:http",
-  "dep:include_directory",
   "dep:mime",
   "dep:mime_guess",
-  "dep:rsass-macros",
   "dep:tracing",
   "terrazzo-macro/server",
 ]

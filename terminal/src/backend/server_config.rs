@@ -12,8 +12,10 @@ use terrazzo::axum::middleware::Next;
 use terrazzo::axum::response::IntoResponse;
 use terrazzo::axum::response::Response;
 use terrazzo::axum::routing::get;
+use terrazzo::http::HeaderMap;
 use terrazzo::http::StatusCode;
 use terrazzo::http::header::AUTHORIZATION;
+use terrazzo::http::header::IF_NONE_MATCH;
 use terrazzo::http::uri::Scheme;
 use terrazzo::static_assets;
 use tower_http::sensitive_headers::SetSensitiveRequestHeadersLayer;
@@ -148,7 +150,13 @@ impl GatewayConfig for TerminalBackendServer {
             let protected_routes = Router::new()
                 .route(
                     "/static/{*file}",
-                    get(|Path(path): Path<String>| static_assets::get(&path)),
+                    get(|Path(path): Path<String>, headers: HeaderMap| {
+                        static_assets::get_with_cache_control(
+                            &path,
+                            "no-cache",
+                            headers.get(IF_NONE_MATCH),
+                        )
+                    }),
                 )
                 .nest_service(
                     "/api",
@@ -169,7 +177,16 @@ impl GatewayConfig for TerminalBackendServer {
                 )
                 .route_layer(middleware::from_fn(require_secure_connection));
             let router = router
-                .route("/", get(|| static_assets::get("index.html")))
+                .route(
+                    "/",
+                    get(|headers: HeaderMap| {
+                        static_assets::get_with_cache_control(
+                            "index.html",
+                            "no-cache",
+                            headers.get(IF_NONE_MATCH),
+                        )
+                    }),
+                )
                 .merge(protected_routes)
                 .merge(active_challenges.route());
             let router = router.layer(SetSensitiveRequestHeadersLayer::new(once(AUTHORIZATION)));

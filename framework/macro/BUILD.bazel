@@ -20,4 +20,9 @@ rust_rules(
     crate_features = ["server"],
     crate_name = "terrazzo_macro",
     rule = "proc_macro",
+    deps = [
+        "@crate_macro_server//:rsass",
+        "@crate_macro_server//:sha2",
+        "@crate_macro_server//:zstd",
+    ],
 )

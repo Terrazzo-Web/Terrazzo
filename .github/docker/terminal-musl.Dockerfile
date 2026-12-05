@@ -1,5 +1,5 @@
 # Build on musl so native dependencies use the same libc as Rust.
-FROM alpine:3.22 AS build
+FROM alpine:3.25 AS build
 RUN apk add --no-cache \
     bash binaryen build-base ca-certificates cmake curl git linux-headers \
     openssl-dev openssl-libs-static perl pkgconf protobuf-dev

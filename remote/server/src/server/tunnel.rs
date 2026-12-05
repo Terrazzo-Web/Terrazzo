@@ -71,10 +71,8 @@ impl Server {
         client_name: ClientName,
         connection: impl AsyncRead + AsyncWrite + Unpin + Send + Sync + 'static,
     ) -> Result<(), TunnelError> {
-        let tls_stream = self
-            .tls_client
-            .borrow()
-            .clone()
+        let tls_client = self.tls_client.borrow().clone();
+        let tls_stream = tls_client
             .map_err(TunnelError::IssuerConfig)?
             .connect(
                 ServerName::DnsName(DnsName::try_from(client_name.to_string())?),

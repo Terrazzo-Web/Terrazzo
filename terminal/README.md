@@ -349,8 +349,8 @@ Configure timings in the existing `[server]` section (defaults shown):
 
 ```toml
 [server]
-nanny_check_interval = "5m"
-nanny_restart_delay = "1s"
+nanny_check_interval = "1h"
+nanny_restart_delay = "5s"
 ```
 
 Override these with `--nanny-check-interval 10m` or `--nanny-restart-delay 500ms`.

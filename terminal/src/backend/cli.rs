@@ -11,11 +11,11 @@ pub struct Cli {
     #[arg(long, short, value_enum, default_value_t = Action::Run)]
     pub action: Action,
 
-    /// Time between nanny update checks (e.g. 5m). Defaults to 5m.
+    /// Time between nanny update checks (e.g. 1h). Defaults to 1h.
     #[arg(long, value_parser = parse_positive_duration)]
     pub nanny_check_interval: Option<Duration>,
 
-    /// Delay before the nanny restarts an exited terminal (e.g. 1s). Defaults to 1s.
+    /// Delay before the nanny restarts an exited terminal (e.g. 5s). Defaults to 5s.
     #[arg(long, value_parser = humantime::parse_duration)]
     pub nanny_restart_delay: Option<Duration>,
 

@@ -103,6 +103,7 @@ inventory = { version = "0.3.25" }
 jsonwebtoken = { version = "12.0.0", features = ["aws_lc_rs"] }
 libc = { version = "0.2.191" }
 lru = { version = "0.19.2" }
+mimalloc = { version = "0.1.52", default-features = false }
 mime = { version = "0.3.18" }
 mime_guess = { version = "2.0.5" }
 nix = { version = "0.32.0" }

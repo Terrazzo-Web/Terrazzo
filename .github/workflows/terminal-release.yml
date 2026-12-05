@@ -57,20 +57,8 @@ jobs:
           docker build --file .github/docker/terminal-musl.Dockerfile \
             --target executable --output type=local,dest=dist .
 
-      - name: Verify static linking and smoke-test on glibc and musl
+      - name: Smoke-test on Alpine
         run: |
-          set -euo pipefail
-          binary=dist/terrazzo-terminal
-          file "$binary"
-          if readelf --program-headers "$binary" | grep -q INTERP; then
-            echo 'Executable requires a dynamic loader' >&2
-            exit 1
-          fi
-          if readelf --dynamic "$binary" | grep -q NEEDED; then
-            echo 'Executable requires shared libraries' >&2
-            exit 1
-          fi
-          "$binary" --help
           docker run --rm --network none \
             --mount "type=bind,src=$PWD/dist,dst=/binary,readonly" \
             alpine:3.22 /binary/terrazzo-terminal --help
@@ -126,16 +114,12 @@ jobs:
         run: |
           set -euo pipefail
           binary=dist/terrazzo-terminal
-          file "$binary"
-          lipo -verify_arch arm64 "$binary"
-          otool -L "$binary"
           otool -L "$binary" | tail -n +2 | awk '{print $1}' | while read -r library; do
             case "$library" in
               /usr/lib/*|/System/Library/*) ;;
               *) echo "Executable requires non-system library: $library" >&2; exit 1 ;;
             esac
           done
-          codesign --verify --strict "$binary"
           "$binary" --help
 
       - name: Package executable

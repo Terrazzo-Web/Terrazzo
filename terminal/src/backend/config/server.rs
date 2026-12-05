@@ -14,6 +14,12 @@ use crate::backend::config::p2p::IceServerConfig;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ServerConfig<T: ConfigTypes = RuntimeTypes> {
+    /// Time between nanny update checks; defaults to 1h. Read at nanny startup.
+    pub nanny_check_interval: T::Duration,
+
+    /// Delay before restarting an exited terminal; defaults to 5s. Read at nanny startup.
+    pub nanny_restart_delay: T::Duration,
+
     /// The TCP host to listen to.
     pub host: T::String,
 

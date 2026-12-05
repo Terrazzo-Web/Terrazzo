@@ -1,4 +1,4 @@
-name: Standalone Linux terminal
+name: Standalone terminal
 
 on:
   workflow_dispatch:
@@ -6,8 +6,47 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: terminal-release
+  cancel-in-progress: false
+
 jobs:
-  build:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Read release version
+        id: version
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check version is unpublished and tag matches this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          tags=$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[].tag_name')
+          if grep -Fxq "$RELEASE_TAG" <<< "$tags"; then
+            echo "Version $RELEASE_TAG already has a GitHub release" >&2
+            exit 1
+          fi
+          tag=$(git ls-remote origin "refs/tags/$RELEASE_TAG")
+          if [ -n "$tag" ]; then
+            git fetch --no-tags origin "refs/tags/$RELEASE_TAG"
+            if [ "$(git rev-parse 'FETCH_HEAD^{commit}')" != "$GITHUB_SHA" ]; then
+              echo "Tag $RELEASE_TAG already points to a different commit" >&2
+              exit 1
+            fi
+          fi
+
+  build-linux:
+    needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -54,26 +93,88 @@ jobs:
             dist/SHA256SUMS
           if-no-files-found: error
 
+  build-macos:
+    needs: prepare
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      TARGET: aarch64-apple-darwin
+      ARCH: aarch64
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Install build tools
+        run: |
+          brew install openssl@3 protobuf
+          rustup show active-toolchain
+          cargo install --locked wasm-pack --version 0.15.0
+          cargo install --path utils/css/cli --locked
+
+      - name: Build standalone macOS executable and embedded web client
+        run: |
+          export OPENSSL_DIR="$(brew --prefix openssl@3)"
+          export OPENSSL_STATIC=1
+          cargo build --locked --release --target "$TARGET" \
+            --package terrazzo-terminal --bin terrazzo-terminal \
+            --features prod
+          mkdir -p dist
+          cp "target/$TARGET/release/terrazzo-terminal" dist/
+          strip dist/terrazzo-terminal
+          codesign --force --sign - dist/terrazzo-terminal
+
+      - name: Verify system-only linking and smoke-test on macOS
+        run: |
+          set -euo pipefail
+          binary=dist/terrazzo-terminal
+          file "$binary"
+          lipo -verify_arch arm64 "$binary"
+          otool -L "$binary"
+          otool -L "$binary" | tail -n +2 | awk '{print $1}' | while read -r library; do
+            case "$library" in
+              /usr/lib/*|/System/Library/*) ;;
+              *) echo "Executable requires non-system library: $library" >&2; exit 1 ;;
+            esac
+          done
+          codesign --verify --strict "$binary"
+          "$binary" --help
+
+      - name: Package executable
+        id: package
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+          archive="terrazzo-terminal-${ARCH}-macos-${version}.tar.gz"
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+          tar -czf "dist/$archive" -C dist terrazzo-terminal
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: terrazzo-terminal-aarch64-macos
+          path: dist/${{ steps.package.outputs.archive }}
+          if-no-files-found: error
+
   publish:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [prepare, build-linux, build-macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: terrazzo-terminal-x86_64-musl
+          pattern: terrazzo-terminal-*
+          merge-multiple: true
           path: dist
+
+      - name: Generate checksums for all platforms
+        run: |
+          cd dist
+          sha256sum *.tar.gz > SHA256SUMS
 
       - name: Publish GitHub release assets
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           set -euo pipefail
-          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" --verify-tag --generate-notes
-          fi
-          gh release upload "$RELEASE_TAG" dist/*.tar.gz dist/SHA256SUMS --clobber
+          gh release create "$RELEASE_TAG" dist/*.tar.gz dist/SHA256SUMS \
+            --target "$GITHUB_SHA" --generate-notes

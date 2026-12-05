@@ -317,32 +317,28 @@ SCSS.
 
 ## Automatic upgrades with the nanny
 
-On x86-64 Linux, run the terminal under its foreground supervisor:
+On x86-64 Linux:
 
 ```sh
 ./terrazzo-terminal --action nanny --config-file /path/to/config.toml
 ```
 
-The nanny starts a separate terminal process with the same arguments (changing
-`--action nanny` to `--action run`), environment and working directory. It restarts the child after an
-exit or kill, with a one-second delay, and checks GitHub releases at startup and
-every five minutes. SIGINT or SIGTERM stops both the nanny and its child.
-Use your service manager to background the nanny.
+The nanny restarts the terminal when it exits and installs newer stable GitHub
+releases, keeping the same configuration. Upgrades interrupt active sessions
+and require a writable binary directory. SIGINT or SIGTERM stops both processes.
 
-Only newer stable `v<version>` releases containing the matching
-`terrazzo-terminal-x86_64-musl-<version>.tar.gz` and `SHA256SUMS` assets qualify.
-Branch workflow artifacts, drafts, prereleases and releases for other platforms
-are ignored. Download and checksum failures leave the running child alone.
-After verifying SHA-256, the nanny stages the executable in a private directory
-beside the installed binary, stops and reaps the old child, atomically replaces
-the installed executable, and launches the replacement. If launching fails, it restores and restarts the
-previous binary. Upgrades survive nanny restarts. The binary's directory must be
-writable. The nanny itself continues running until you stop it; subsequent
-terminal children use the new binary.
-Active terminal sessions are interrupted by an upgrade.
+Configure timings in the existing `[server]` section (defaults shown):
 
-The supervisor tests use a localhost HTTP release server and shell scripts as
-terminal binaries, without accessing GitHub or starting the terminal UI:
+```toml
+[server]
+nanny_check_interval = "5m"
+nanny_restart_delay = "1s"
+```
+
+Override these with `--nanny-check-interval 10m` or `--nanny-restart-delay 500ms`.
+The check interval must be positive. Restart the nanny to apply config changes.
+
+Run the mocked upgrade tests with:
 
 ```sh
 bazel test //terminal:nanny-test --test_output=errors

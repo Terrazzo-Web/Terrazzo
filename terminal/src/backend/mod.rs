@@ -1,6 +1,6 @@
 #![cfg(feature = "server")]
 
-use std::future::ready;
+use std::ops::ControlFlow;
 use std::ops::Deref;
 use std::path::Path;
 use std::path::PathBuf;
@@ -11,15 +11,11 @@ use std::time::Duration;
 use std::time::SystemTime;
 
 use clap::Parser as _;
-use futures::FutureExt as _;
 use futures::future::Either;
-use futures::future::Shared;
 use nameth::NamedEnumValues as _;
 use nameth::nameth;
 use scopeguard::defer;
 use terrazzo::autoclone;
-use tokio::signal::unix::SignalKind;
-use tokio::signal::unix::signal;
 use tokio::sync::oneshot;
 use tracing::Instrument as _;
 use tracing::debug;
@@ -38,18 +34,13 @@ use trz_gateway_common::dynamic_config::has_diff::DiffArc;
 use trz_gateway_common::dynamic_config::has_diff::DiffOption;
 use trz_gateway_common::handle::ServerHandle;
 use trz_gateway_common::handle::ServerStopError;
-use trz_gateway_common::security_configuration::SecurityConfig;
+use trz_gateway_common::notify_once;
 use trz_gateway_common::security_configuration::certificate::CertificateConfig;
-use trz_gateway_common::security_configuration::either::EitherConfig;
-use trz_gateway_common::security_configuration::trusted_store::native::NativeTrustedStoreConfig;
 use trz_gateway_common::x509::time::asn1_to_system_time;
 use trz_gateway_server::server::GatewayError;
 use trz_gateway_server::server::Server as GatewayServer;
-use trz_gateway_server::server::acme::active_challenges::ActiveChallenges;
-use trz_gateway_server::server::acme::certificate_config::AcmeCertificateConfig;
 
 use self::agent::AgentTunnelConfig;
-use self::auth::AuthConfig;
 use self::cli::Action;
 use self::cli::Cli;
 use self::config::Config;
@@ -60,12 +51,9 @@ use self::config::kill::KillServerError;
 use self::config::mesh::DynamicMeshConfig;
 use self::config::password::SetPasswordError;
 use self::daemonize::DaemonizeServerError;
-use self::root_ca_config::PrivateRootCa;
 use self::root_ca_config::PrivateRootCaError;
 use self::server_config::TerminalBackendServer;
 use self::tls_config::TlsConfigError;
-use self::tls_config::make_tls_config;
-use crate::assets;
 
 mod agent;
 pub mod auth;
@@ -73,8 +61,10 @@ mod cli;
 pub mod client_service;
 pub mod config;
 mod daemonize;
+mod nanny;
 pub mod protos;
 mod root_ca_config;
+mod run_server_graph;
 mod server_config;
 pub mod throttling_stream;
 mod tls_config;
@@ -128,7 +118,7 @@ pub fn run_server() -> Result<(), RunServerError> {
 
     #[cfg(feature = "debug")]
     if cli.action == Action::ListAssets {
-        assets::install::install_assets();
+        crate::assets::install::install_assets();
         terrazzo::static_assets::echo_asset_dependencies(env!("CARGO_MANIFEST_DIR"));
         return Ok(());
     }
@@ -139,6 +129,16 @@ pub fn run_server() -> Result<(), RunServerError> {
         ConfigFile::default()
     }
     .merge(&cli);
+
+    if cli.action == Action::Nanny {
+        #[cfg(feature = "logs-panel")]
+        crate::logs::init_tracing()?;
+        return nanny::run(
+            config.server.nanny_check_interval,
+            config.server.nanny_restart_delay,
+        )
+        .map_err(RunServerError::Nanny);
+    }
 
     #[cfg(debug_assertions)]
     println!("Config: {config:#?}");
@@ -180,109 +180,24 @@ async fn run_server_async(cli: Cli, config: Config) -> Result<(), RunServerError
         return Ok(server_config.set_password(cli.password_stdin)?);
     }
 
-    let backend_config = {
-        let root_ca = PrivateRootCa::load(&config)?;
-        let active_challenges = ActiveChallenges::default();
+    crate::tiles::api::state::initialize(server_config.with(|config| config.tiles_file.clone()))
+        .await
+        .map_err(RunServerError::Tiles)?;
 
-        let tls_config = {
-            let root_ca = root_ca.clone();
-            let active_challenges = active_challenges.clone();
-            let dynamic_acme_config = config.letsencrypt.clone();
-            let joined_config = config.letsencrypt.zip(
-                &config
-                    .server
-                    .view_diff(|server_config| server_config.certificate_renewal_threshold),
-            );
-            joined_config.view(move |(letsencrypt, certificate_renewal_threshold)| {
-                debug!("Refresh TLS config");
-                if let Some(letsencrypt) = &**letsencrypt {
-                    EitherConfig::Right(SecurityConfig {
-                        trusted_store: NativeTrustedStoreConfig,
-                        certificate: AcmeCertificateConfig::new(
-                            dynamic_acme_config.clone(),
-                            letsencrypt.clone(),
-                            active_challenges.clone(),
-                            *certificate_renewal_threshold,
-                        ),
-                    })
-                } else {
-                    EitherConfig::Left(make_tls_config(&root_ca).unwrap())
-                }
-            })
-        };
-
-        TerminalBackendServer {
-            config,
-            root_ca,
-            tls_config,
-            auth_config: server_config
-                .view(|server| DiffArc::from(AuthConfig::new(server)))
-                .into(),
-            active_challenges,
-        }
-    };
-
-    assets::install::install_assets();
-    let config = backend_config.config.clone();
-    let (server, server_handle, crash) = GatewayServer::run(backend_config).await?;
-    let server = Arc::new(Server::new(server, config.clone()));
-
-    #[cfg(feature = "remote-fn")]
-    {
-        use self::client_service::remote_fn_service;
-
-        remote_fn_service::set_remote_fn_server(Arc::downgrade(&server));
-
-        #[cfg(feature = "remote-fn-unary")]
-        remote_fn_service::unary::setup();
-
-        #[cfg(feature = "remote-fn-streaming")]
-        remote_fn_service::streaming::setup();
-    }
-
-    let crash = crash
-        .then(|crash| {
-            let crash = crash
-                .map(|crash| format!("Crashed: {crash}"))
-                .unwrap_or_else(|_| "Server task dropped".to_owned());
-            ready(crash)
-        })
-        .shared();
-
-    let client_handle = async {
-        match run_client_async(cli, config, server.clone()).await {
-            Ok(client_handle) => Ok(Some(client_handle)),
-            Err(RunClientError::ClientNotEnabled) => Ok(None),
-            Err(error) => Err(error),
-        }
-    };
-    let client_handle = tokio::select! {
-        h = client_handle => h,
-        crash = crash.clone() => Err(RunClientError::Aborted(crash)),
-    }?;
-
-    let mut terminate = signal(SignalKind::terminate()).map_err(RunServerError::Signal)?;
-    tokio::select! {
-        biased;
-        crash = crash.clone() => {
-            server_handle.stop(crash).await?;
-        }
-        _ = terminate.recv() => {
-            server_handle.stop("Quit").await?;
-        }
-    }
-    drop(server);
-
-    if let Some(client_handle) = client_handle {
-        client_handle.stop("Quit").await?;
-    }
-
-    Ok(())
+    let result = run_server_graph::Run { cli, config }.run().await;
+    crate::tiles::api::state::wait_for_pending_tile_saves().await;
+    result
 }
 
 #[nameth]
 #[derive(thiserror::Error, Debug)]
 pub enum RunServerError {
+    #[error("Nanny: {0}")]
+    Nanny(Box<dyn std::error::Error + Send + Sync>),
+
+    #[error("Failed to initialize tile persistence: {0}")]
+    Tiles(crate::tiles::api::state::TilesStateError),
+
     #[error("[{n}] --password-stdin requires --action set-password", n = self.name())]
     PasswordStdinRequiresSetPassword,
 
@@ -350,15 +265,33 @@ async fn run_client_async(
         if let Some(mesh) = (**mesh).clone() {
             let auth_code = Arc::new(Mutex::new(auth_code.clone()));
 
-            let (abort_client_tx, abort_client_rx) = oneshot::channel();
-            let abort_client_rx = abort_client_rx.shared();
+            let (abort_client_tx, abort_client_rx) = notify_once::channel();
             let client_task = async move {
-                autoclone!(server, terminated_all_tx, dynamic_mesh_config);
-                let Some(agent_config) = AgentTunnelConfig::new(auth_code, &mesh, &server).await
-                else {
-                    info!("Gateway client disabled");
-                    return Err(RunClientError::ClientNotEnabled);
-                };
+                autoclone!(server);
+                autoclone!(terminated_all_tx);
+                autoclone!(dynamic_mesh_config);
+                autoclone!(abort_client_tx);
+                let agent_config = mesh.retry_strategy.clone().process(|| async move {
+                    autoclone!(auth_code, mesh, server, abort_client_tx);
+                    match AgentTunnelConfig::new(auth_code, &mesh, &server).await {
+                        Ok(config) => ControlFlow::Break(config),
+                        Err(error) => {
+                            if !error.is_retryable() {
+                                let _ = abort_client_tx.send(());
+                            }
+                            ControlFlow::Continue(error)
+                        }
+                    }
+                });
+                let agent_config = std::pin::pin!(agent_config);
+                let agent_config =
+                    match futures::future::select(agent_config, abort_client_rx.clone()).await {
+                        Either::Left((agent_config, _abort)) => agent_config,
+                        Either::Right((_abort, _agent_config)) => {
+                            info!("Gateway client initialization canceled");
+                            return Ok::<(), RunClientError>(());
+                        }
+                    };
                 let agent_config = Arc::new(agent_config);
                 info!(?agent_config, "Gateway client enabled");
 
@@ -378,7 +311,7 @@ async fn run_client_async(
                 let client = Client::new(agent_config)?;
                 let client_handle = client.run().await?;
                 let client_handle_task = async move {
-                    let _ = abort_client_rx.await;
+                    let () = abort_client_rx.or_default().await;
                     match client_handle.stop("Updated mesh config").await {
                         Ok(()) => debug!("The client was successfully stopped"),
                         Err(error) => warn!("Failed to stop client: {error}"),
@@ -407,7 +340,7 @@ async fn run_client_async(
 }
 
 async fn schedule_client_certificate_renewal(
-    abort_client_rx: Shared<oneshot::Receiver<()>>,
+    abort_client_rx: notify_once::Receiver<()>,
     dynamic_mesh_config: DynamicMeshConfig,
     client_certificate_renewal: Duration,
     client_config: impl TunnelConfig,

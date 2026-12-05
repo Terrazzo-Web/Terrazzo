@@ -3,6 +3,7 @@ div.side {
     overflow: auto;
     padding: 5px;
     background-color: var(--background-color);
+    border-right: 1px dotted gray;
 
     ul {
         list-style: none;
@@ -23,12 +24,11 @@ div.side {
 
         img.button-icon,
         img.button-hover-icon {
-            @include trz-icon;
+            @include trz-icon2;
             cursor: pointer;
 
             &:hover {
                 background-color: var(--link-color);
-                filter: invert(0);
             }
 
             @include trz-bg-transition;
@@ -81,7 +81,7 @@ div.side {
     }
 
     img.icon {
-        @include trz-icon;
+        @include trz-icon2;
         margin-right: var(--padding);
     }
 

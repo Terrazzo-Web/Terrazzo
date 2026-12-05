@@ -318,6 +318,11 @@ fn apply_server_config(config: &DiffArc<DynConfig>, new: &ServerConfig) {
             let result = get_or_init(old, &mut result);
             result.terminal_shell = new.terminal_shell.clone();
         }
+        if new.terminal_cd != old.terminal_cd {
+            info!("Changed: terminal_cd");
+            let result = get_or_init(old, &mut result);
+            result.terminal_cd = new.terminal_cd.clone();
+        }
         if new.trash != old.trash {
             info!("Changed: trash");
             let result = get_or_init(old, &mut result);
@@ -352,11 +357,14 @@ fn apply_server_config(config: &DiffArc<DynConfig>, new: &ServerConfig) {
     }
 }
 
-fn apply_letsencrypt_config(config: &DiffArc<DynConfig>, new: &DiffOption<DiffArc<AcmeConfig>>) {
+fn apply_letsencrypt_config(
+    config: &DiffArc<DynConfig>,
+    new: &DiffOption<DiffArc<AcmeConfig<Arc<Path>>>>,
+) {
     let is_letsencrypt_changed =
         config
             .letsencrypt
-            .try_set(|old: &DiffOption<DiffArc<AcmeConfig>>| {
+            .try_set(|old: &DiffOption<DiffArc<AcmeConfig<Arc<Path>>>>| {
                 match (old.as_deref(), new.as_deref()) {
                     (None, None) => false,
                     (None, Some(_)) | (Some(_), None) => true,

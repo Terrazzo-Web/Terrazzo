@@ -11,24 +11,38 @@ use super::notify::ui::NotifyService;
 use super::search::state::EditorSearchState;
 use super::search::state::SearchState;
 use super::side::SideViewNode;
+use super::state::PreviewMode;
 use super::synchronized_state::SynchronizedState;
 use crate::frontend::mousemove::MousemoveManager;
 use crate::frontend::remotes::Remote;
 use crate::tiles::signals::TilePtr;
 
 pub(super) struct TextEditorManager {
+    pub flush_editor: std::cell::RefCell<Option<Ptr<dyn Fn()>>>,
     pub tile: TilePtr,
     pub remote: Remote,
     pub path: FilePath<XSignal<Arc<Path>>>,
     pub force_edit_path: XSignal<bool>,
     pub editor_state: XSignal<EditorState>,
     pub show_editor_diff: XSignal<bool>,
+    pub collapse_unchanged: XSignal<bool>,
     pub show_html_preview: XSignal<PreviewMode>,
     pub synchronized_state: XSignal<SynchronizedState>,
     pub side_view: XSignal<Option<Arc<SideViewNode>>>,
+    pub side_view_mode: XSignal<SideViewMode>,
+    pub files_side_view: XSignal<Option<Arc<SideViewNode>>>,
+    pub git_side_view: XSignal<Option<Arc<SideViewNode>>>,
+    pub is_git_repo: XSignal<bool>,
     pub notify_service: Ptr<NotifyService>,
     pub search: Ptr<SearchState>,
     pub side_view_resize_manager: MousemoveManager,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum SideViewMode {
+    #[default]
+    Files,
+    Git,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -37,6 +51,37 @@ pub(super) enum EditorState {
     Search(EditorSearchState),
     #[default]
     Empty,
+}
+
+impl TextEditorManager {
+    pub(super) fn flush_editor(&self) {
+        let flush = self.flush_editor.borrow().clone();
+        if let Some(flush) = flush {
+            flush();
+        }
+    }
+
+    pub(super) fn update_content(&self, path: &FilePath<Arc<Path>>, content: Arc<str>) {
+        let EditorState::Data(editor) = self.editor_state.get_value_untracked() else {
+            return;
+        };
+        if &editor.path != path {
+            return;
+        }
+        editor.data.update(|file| {
+            let fsio::File::TextFile { .. } = &**file else {
+                return None;
+            };
+            let mut file = file.clone();
+            if let fsio::File::TextFile {
+                content: current, ..
+            } = Arc::make_mut(&mut file)
+            {
+                *current = content;
+            }
+            Some(file)
+        });
+    }
 }
 
 impl EditorState {
@@ -52,7 +97,8 @@ impl EditorState {
 #[derive(Clone)]
 pub(super) struct EditorDataState {
     pub path: FilePath<Arc<Path>>,
-    pub data: Arc<fsio::File>,
+    // Content updates notify document consumers without replacing the mounted editor.
+    pub data: XSignal<Arc<fsio::File>>,
     pub cursor_position: Option<fsio::CursorPosition>,
 }
 
@@ -68,14 +114,6 @@ impl EditorDataState {
     pub(super) fn supports_preview(&self) -> bool {
         self.is_html() || self.is_markdown()
     }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) enum PreviewMode {
-    #[default]
-    Preview,
-    Editor,
-    SideBySide,
 }
 
 impl PreviewMode {

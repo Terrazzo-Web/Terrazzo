@@ -4,8 +4,20 @@ div.text_editor {
     display: flex;
     flex-direction: column;
 
-    .is_focusable {
+    &.is_focusable {
         @include trz-focusable;
+    }
+
+    .diff-controls {
+        display: inline-flex;
+        flex-direction: row;
+        align-items: center;
+        flex-shrink: 0;
+
+        > span {
+            display: inline-flex;
+            align-items: center;
+        }
     }
 
     div.header {
@@ -27,13 +39,20 @@ div.text_editor {
                 margin-right: var(--padding);
                 padding: 3px;
 
+                &.path-selector-icon:hover,
                 &.search-icon:hover {
-                    filter: invert(0);
                     background-color: var(--link-color);
                     cursor: pointer;
                 }
 
                 @include trz-bg-transition;
+            }
+
+            img.path-selector-icon {
+                @include trz-icon2;
+                margin-left: var(--padding);
+                margin-right: var(--padding);
+                padding: 3px;
             }
 
             img.create-entry-icon:hover,
@@ -97,16 +116,27 @@ div.text_editor {
             margin-right: var(--padding);
         }
 
+        img.refresh-editor {
+            @include trz-icon;
+
+            &:hover {
+                filter: invert(0);
+            }
+        }
+
+        img.toggle-editor-diff,
+        img.toggle-html-preview {
+            @include trz-icon2;
+        }
+
         img.refresh-editor,
         img.toggle-editor-diff,
         img.toggle-html-preview {
-            @include trz-icon;
             margin-left: var(--padding);
             margin-right: var(--padding);
             padding: 3px;
 
             &:hover {
-                filter: invert(0);
                 background-color: var(--link-color);
                 cursor: pointer;
             }
@@ -116,7 +146,6 @@ div.text_editor {
 
         img.toggle-editor-diff.active,
         img.toggle-html-preview.active {
-            filter: invert(0);
             background-color: var(--link-color);
             cursor: pointer;
         }

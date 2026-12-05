@@ -7,6 +7,7 @@ use std::time::Duration;
 use tracing::warn;
 use trz_gateway_common::dynamic_config::has_diff::DiffArc;
 use trz_gateway_common::dynamic_config::has_diff::DiffOption;
+use trz_gateway_server::server::acme::AcmeConfig;
 
 use super::Config;
 use super::ConfigFile;
@@ -31,7 +32,7 @@ impl ConfigFile {
         Config(ConfigImpl {
             server: merge_server_config(&self.server, cli).into(),
             mesh: merge_mesh_config(self.mesh.as_deref(), cli).into(),
-            letsencrypt: self.letsencrypt.clone(),
+            letsencrypt: merge_letsencrypt_config(self.letsencrypt.as_deref()),
         })
     }
 }
@@ -45,9 +46,17 @@ impl Config {
         } = self.deref();
         ConfigFile(ConfigImpl {
             server: DiffArc::from(ServerConfig {
+                nanny_check_interval: Some(
+                    humantime::format_duration(server.nanny_check_interval).to_string(),
+                ),
+                nanny_restart_delay: Some(
+                    humantime::format_duration(server.nanny_restart_delay).to_string(),
+                ),
                 host: Some(server.host.clone()),
                 ports: server.ports.clone(),
                 terminal_shell: server.terminal_shell.clone(),
+                terminal_cd: server.terminal_cd.clone(),
+                tiles_file: server.tiles_file.as_ref().map(collapse_tilde),
                 trash: Some(collapse_tilde(&server.trash)),
                 git_trash: server.git_trash.as_ref().map(collapse_tilde),
                 tantivy_cache: Some(server.tantivy_cache.clone()),
@@ -86,7 +95,7 @@ impl Config {
                 DiffArc::from(MeshConfig {
                     client_name: Some(mesh.client_name.clone()),
                     gateway_url: Some(mesh.gateway_url.clone()),
-                    sni_override: mesh.sni_override.clone(),
+                    gateway_sni_override: mesh.gateway_sni_override.clone(),
                     gateway_pki: mesh.gateway_pki.as_ref().map(collapse_tilde),
                     client_certificate: Some(collapse_tilde(&mesh.client_certificate)),
                     retry_strategy: Some(mesh.retry_strategy.clone()),
@@ -109,10 +118,41 @@ impl Config {
                     }),
                 })
             })),
-            letsencrypt: letsencrypt.clone(),
+            letsencrypt: DiffOption::from(letsencrypt.as_deref().map(|letsencrypt| {
+                DiffArc::from(AcmeConfig {
+                    environment: letsencrypt.environment,
+                    credentials: letsencrypt.credentials.clone(),
+                    contact: letsencrypt.contact.clone(),
+                    domains: letsencrypt.domains.clone(),
+                    certificate: letsencrypt.certificate.clone(),
+                    private_key: Some(collapse_tilde(&letsencrypt.private_key)),
+                })
+            })),
         })
     }
 }
+
+fn merge_letsencrypt_config(
+    letsencrypt: Option<&AcmeConfig<ConfigFileTypesPath>>,
+) -> DiffOption<DiffArc<AcmeConfig<Arc<Path>>>> {
+    DiffOption::from(letsencrypt.map(|letsencrypt| {
+        DiffArc::from(AcmeConfig {
+            environment: letsencrypt.environment,
+            credentials: letsencrypt.credentials.clone(),
+            contact: letsencrypt.contact.clone(),
+            domains: letsencrypt.domains.clone(),
+            certificate: letsencrypt.certificate.clone(),
+            private_key: letsencrypt
+                .private_key
+                .as_deref()
+                .map(expand_tilde)
+                .unwrap_or_else(|| terrazzo_home().join("letsencrypt.key"))
+                .into(),
+        })
+    }))
+}
+
+type ConfigFileTypesPath = <ConfigFileTypes as super::types::ConfigTypes>::Path;
 
 fn merge_server_config(
     server: &ServerConfig<ConfigFileTypes>,
@@ -127,6 +167,15 @@ fn merge_server_config(
         vec![PORT]
     };
     ServerConfig {
+        nanny_check_interval: cli
+            .nanny_check_interval
+            .or_else(|| parse_duration(server.nanny_check_interval.as_deref()))
+            .filter(|duration| !duration.is_zero())
+            .unwrap_or(Duration::from_secs(3600)),
+        nanny_restart_delay: cli
+            .nanny_restart_delay
+            .or_else(|| parse_duration(server.nanny_restart_delay.as_deref()))
+            .unwrap_or(Duration::from_secs(5)),
         host: {
             let host = cli.host.as_deref();
             let host = host.or(server.host.as_deref());
@@ -137,6 +186,17 @@ fn merge_server_config(
             .terminal_shell
             .clone()
             .or_else(|| server.terminal_shell.clone()),
+        terminal_cd: server.terminal_cd.clone(),
+        tiles_file: server
+            .tiles_file
+            .as_deref()
+            .map(expand_tilde)
+            .or_else(|| {
+                cli.config_file
+                    .as_deref()
+                    .map(|path| path.with_file_name("tiles.json"))
+            })
+            .map(Arc::from),
         trash: {
             let trash = cli.trash.as_deref();
             let trash = trash.or(server.trash.as_deref()).map(expand_tilde);
@@ -218,13 +278,14 @@ fn merge_mesh_config(
 ) -> Option<DiffArc<MeshConfig<RuntimeTypes>>> {
     let client_name = cli.client_name.as_ref().cloned();
     let gateway_url = cli.gateway_url.as_ref().cloned();
-    let sni_override = cli.sni_override.as_ref().cloned();
+    let gateway_sni_override = cli.gateway_sni_override.as_ref().cloned();
     let gateway_pki = cli.gateway_pki.as_deref();
     let client_certificate = cli.client_certificate.as_deref();
     Some(DiffArc::from(MeshConfig {
         client_name: client_name.or(mesh.and_then(|m| m.client_name.to_owned()))?,
         gateway_url: gateway_url.or(mesh.and_then(|m| m.gateway_url.to_owned()))?,
-        sni_override: sni_override.or_else(|| mesh.and_then(|m| m.sni_override.to_owned())),
+        gateway_sni_override: gateway_sni_override
+            .or_else(|| mesh.and_then(|m| m.gateway_sni_override.to_owned())),
         gateway_pki: gateway_pki
             .map(expand_tilde)
             .or_else(|| mesh.and_then(|m| m.gateway_pki.as_deref().map(expand_tilde)))
@@ -293,6 +354,7 @@ mod tests {
     use trz_gateway_common::p2p::GOOGLE_STUN;
     use trz_gateway_common::retry_strategy::RetryStrategy;
 
+    use super::Cli;
     use super::Config;
     use super::ConfigFile;
     use super::ConfigImpl;
@@ -301,6 +363,101 @@ mod tests {
     use crate::backend::config::types::RuntimeTypes;
     use crate::backend::home;
     use crate::backend::terrazzo_home;
+
+    #[test]
+    fn nanny_timing_defaults_cli_overrides_and_config_round_trip() {
+        use clap::Parser as _;
+
+        let defaults = ConfigFile::default().merge(&Cli::default());
+        assert_eq!(
+            defaults.server.nanny_check_interval,
+            Duration::from_secs(3600)
+        );
+        assert_eq!(defaults.server.nanny_restart_delay, Duration::from_secs(5));
+
+        let file = || {
+            toml::from_str::<ConfigFile>(
+                "[server]\nports = []\nnanny_check_interval = '10m'\nnanny_restart_delay = '250ms'\n",
+            )
+            .unwrap()
+        };
+        let config = file().merge(&Cli::default());
+        assert_eq!(config.server.nanny_check_interval, Duration::from_secs(600));
+        assert_eq!(
+            config.server.nanny_restart_delay,
+            Duration::from_millis(250)
+        );
+        let serialized = toml::to_string(&config.to_config_file()).unwrap();
+        let round_trip = toml::from_str::<ConfigFile>(&serialized)
+            .unwrap()
+            .merge(&Cli::default());
+        assert_eq!(
+            round_trip.server.nanny_check_interval,
+            config.server.nanny_check_interval
+        );
+        assert_eq!(
+            round_trip.server.nanny_restart_delay,
+            config.server.nanny_restart_delay
+        );
+
+        let cli = Cli::try_parse_from([
+            "terminal",
+            "--action",
+            "nanny",
+            "--nanny-check-interval",
+            "30s",
+            "--nanny-restart-delay",
+            "0s",
+        ])
+        .unwrap();
+        let config = file().merge(&cli);
+        assert_eq!(config.server.nanny_check_interval, Duration::from_secs(30));
+        assert_eq!(config.server.nanny_restart_delay, Duration::ZERO);
+        for value in ["0s", "invalid"] {
+            assert!(Cli::try_parse_from(["terminal", "--nanny-check-interval", value]).is_err());
+        }
+        assert!(Cli::try_parse_from(["terminal", "--nanny-restart-delay", "invalid"]).is_err());
+        let config =
+            toml::from_str::<ConfigFile>("[server]\nports = []\nnanny_check_interval = '0s'\n")
+                .unwrap()
+                .merge(&Cli::default());
+        assert_eq!(
+            config.server.nanny_check_interval,
+            Duration::from_secs(3600)
+        );
+    }
+
+    #[test]
+    fn tiles_file_defaults_and_override() {
+        let cli = Cli {
+            config_file: Some("/tmp/terrazzo/config.toml".into()),
+            ..Default::default()
+        };
+        let config = ConfigFile::default().merge(&cli);
+        assert_eq!(
+            config.server.tiles_file.as_deref(),
+            Some(Path::new("/tmp/terrazzo/tiles.json"))
+        );
+        assert!(
+            ConfigFile::default()
+                .merge(&Cli::default())
+                .server
+                .tiles_file
+                .is_none()
+        );
+        let file: ConfigFile =
+            toml::from_str("[server]\nports = []\ntiles_file = '/tmp/custom-tiles.json'\n")
+                .unwrap();
+        let config = file.merge(&cli);
+        assert_eq!(
+            config.server.tiles_file.as_deref(),
+            Some(Path::new("/tmp/custom-tiles.json"))
+        );
+        assert_eq!(
+            config.to_config_file().merge(&cli).server.tiles_file,
+            config.server.tiles_file
+        );
+    }
 
     #[test]
     fn expand_tilde() {
@@ -344,12 +501,42 @@ mod tests {
     }
 
     #[test]
+    fn letsencrypt_private_key_defaults_and_round_trips_as_a_path() {
+        let config_file: ConfigFile = toml::from_str(
+            r#"
+[letsencrypt]
+environment = "Staging"
+contact = "mailto:test@example.com"
+domains = ["example.com"]
+certificate = "PUBLIC CERTIFICATE"
+"#,
+        )
+        .unwrap();
+
+        let config = config_file.merge(&Default::default());
+        let letsencrypt = config.letsencrypt.as_ref().unwrap();
+        assert_eq!(
+            letsencrypt.private_key.as_ref(),
+            terrazzo_home().join("letsencrypt.key")
+        );
+
+        let serialized = toml::to_string(&config.to_config_file()).unwrap();
+        assert!(serialized.contains("private_key = \"~/.terrazzo/letsencrypt.key\""));
+        assert!(serialized.contains("certificate = \"PUBLIC CERTIFICATE\""));
+        assert!(!serialized.contains("PRIVATE KEY"));
+    }
+
+    #[test]
     fn config_file_round_trip_preserves_watcher_and_polling() {
         let config = Config::from(ConfigImpl {
             server: DiffArc::from(ServerConfig::<RuntimeTypes> {
+                nanny_check_interval: Duration::from_secs(3600),
+                nanny_restart_delay: Duration::from_secs(5),
+                tiles_file: None,
                 host: "localhost".into(),
                 ports: vec![3000],
                 terminal_shell: Some("echo test; exec /bin/bash -i".into()),
+                terminal_cd: Some("cd -- {path}".into()),
                 trash: terrazzo_home().join("trash").into(),
                 git_trash: Some(Path::new(".trash").into()),
                 tantivy_cache: Path::new(".search-cache").into(),
@@ -375,6 +562,10 @@ mod tests {
         assert_eq!(
             round_trip.server.terminal_shell.as_deref(),
             Some("echo test; exec /bin/bash -i")
+        );
+        assert_eq!(
+            round_trip.server.terminal_cd.as_deref(),
+            Some("cd -- {path}")
         );
         assert_eq!(&*round_trip.server.trash, terrazzo_home().join("trash"));
         assert_eq!(

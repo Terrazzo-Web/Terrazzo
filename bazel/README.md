@@ -213,6 +213,12 @@ The wrapper starts the requested server, points Playwright at it, and supplies
 the target server's mirrored manifest and data files. Release-style tests are
 usually tagged `opt_mode` so CI can run them with `-c opt`.
 
+Browser tests reserve two CPU cores (`cpu:2`) and use one Playwright worker.
+
+CI retains server logs and failure traces for seven days in
+`bazel-test-diagnostics-<os>-<attempt>` artifacts. Open a trace with
+`npx playwright show-trace trace.zip`.
+
 ## Useful commands
 
 ```sh

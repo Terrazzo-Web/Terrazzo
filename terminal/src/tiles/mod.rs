@@ -1,6 +1,10 @@
 pub mod api;
 pub mod app;
+#[cfg(feature = "client")]
+mod default;
 pub mod id;
+#[cfg(feature = "client")]
+mod maximize;
 pub mod signals;
 pub mod state;
 #[cfg(feature = "client")]

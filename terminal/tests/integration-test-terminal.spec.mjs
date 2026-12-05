@@ -1,4 +1,7 @@
 import { test, expect } from '@playwright/test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
 
 const SECOND = 1000;
 const BASE_URL = (process.env.BASE_URL ?? 'http://127.0.0.1:3000')
@@ -84,6 +87,39 @@ test.describe('Terminal', () => {
         await closeAllTabs(page);
     });
 
+    for (const activity of ['resize', 'select tab', 'enter tile']) {
+        test(`recovers a failed terminal attachment on ${activity}`, async ({ page }) => {
+            test.setTimeout(60 * SECOND);
+            await getAddTabButton(page).click();
+            await getAddTabButton(page).click();
+            await runTerminalCommand(page, "recovery_token=original_shell; printf 'READY:%s\\n' \"$recovery_token\"", 'READY:original_shell');
+            await page.mouse.move(900, 0);
+            await page.route('**/api/fn/write*', route => route.abort('failed'), { times: 1 });
+            await page.keyboard.type('x');
+            await expect(getActiveTerminal(page)).toHaveCount(0, { timeout: 10 * SECOND });
+
+            if (activity === 'resize') {
+                await page.setViewportSize({ width: 1100, height: 800 });
+            } else if (activity === 'select tab') {
+                await getTabs(page).first().click();
+                await getTabs(page).last().click();
+            } else {
+                await page.locator('div.terminals').hover({ position: { x: 10, y: 10 } });
+            }
+            await expect(getActiveTerminal(page)).toBeVisible({ timeout: 10 * SECOND });
+            await runTerminalCommand(page, "printf 'RECOVERED:%s\\n' \"$recovery_token\"", 'RECOVERED:original_shell');
+        });
+    }
+
+    test('shows login when a terminal failure reveals an expired session', async ({ page }) => {
+        await getAddTabButton(page).click();
+        await runTerminalCommand(page, "printf 'AUTH_READY\\n'", 'AUTH_READY');
+        await page.route('**/api/login*', route => route.fulfill({ status: 401, body: 'Expired session' }));
+        await page.route('**/api/fn/write*', route => route.fulfill({ status: 401, body: 'Expired session' }));
+        await page.keyboard.type('x');
+        await expect(page.locator('input[type="password"]')).toBeVisible({ timeout: 10 * SECOND });
+    });
+
     test('loads /static/common.css with the expected mime type', async ({ request }) => {
         await expectStaticAssetLoads(request, '/static/common.css', /^text\/css\b/i);
     });
@@ -95,10 +131,44 @@ test.describe('Terminal', () => {
         await expectStaticAssetLoads(request, '/static/icons/send-fill.svg', /^image\/svg\+xml\b/i);
     });
 
+    test('defers hidden terminal resizes until its ancestor is visible', async ({ page }) => {
+        await getAddTabButton(page).click();
+        await runTerminalCommand(page, 'echo resize-ready', 'resize-ready');
+        // Let initialization and any outstanding resize debounce finish first.
+        await page.waitForTimeout(500);
+        await page.evaluate(() => {
+            window.__resizeFits = 0;
+            const fit = JsDeps.FitAddon.prototype.fit;
+            JsDeps.FitAddon.prototype.fit = function () {
+                window.__resizeFits++;
+                return fit.call(this);
+            };
+            window.__resizeAncestor = document.querySelector('.terminals').closest('.app-tile');
+            window.__resizeAncestor.style.display = 'none';
+        });
+        await expect(getActiveTerminal(page)).toBeHidden();
+        for (let i = 0; i < 3; i++) {
+            await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+        }
+        await page.waitForTimeout(500);
+        expect(await page.evaluate(() => window.__resizeFits)).toBe(0);
+
+        await page.evaluate(() => { window.__resizeAncestor.style.display = ''; });
+        await expect.poll(() => page.evaluate(() => window.__resizeFits)).toBe(1);
+
+        // A later hide/show with no resize request must not fit again.
+        await page.evaluate(() => { window.__resizeAncestor.style.display = 'none'; });
+        await expect(getActiveTerminal(page)).toBeHidden();
+        await page.evaluate(() => { window.__resizeAncestor.style.display = ''; });
+        await expect(getActiveTerminal(page)).toBeVisible();
+        await page.waitForTimeout(250);
+        expect(await page.evaluate(() => window.__resizeFits)).toBe(1);
+    });
+
     test('opens a new terminal tab and runs a command', async ({ page }) => {
         const addTabButton = getAddTabButton(page);
         await addTabButton.waitFor({ timeout: 10 * SECOND });
-        await expect(addTabButton).toHaveCSS('height', '15px');
+        await expect(addTabButton).toHaveCSS('height', '20px');
         await expect(addTabButton).toHaveCSS('filter', 'invert(1)');
         await addTabButton.click();
 
@@ -277,5 +347,96 @@ test.describe('Terminal', () => {
         await expect(tabs).toHaveCount(1);
         await closeTab(tabs.nth(0));
         await expect(tabs).toHaveCount(0);
+    });
+});
+
+const source = await readFile(process.env.BAZEL
+    ? `${process.env.TEST_SRCDIR}/${process.env.TEST_WORKSPACE}/terminal/src/terminal/javascript.js`
+    : new URL('../src/terminal/javascript.js', import.meta.url), 'utf8');
+
+test.describe('Terminal pending resize', () => {
+    function fixture() {
+        let observer;
+        let fits = 0;
+        let disconnected = false;
+        const node = {
+            visible: true,
+            getClientRects() { return this.visible ? [{}] : []; },
+        };
+        const context = vm.createContext({
+            clearTimeout,
+            JsDeps: {
+                Terminal: class {
+                    loadAddon() { }
+                    attachCustomKeyEventHandler() { }
+                    open() { }
+                    dispose() { }
+                },
+                SerializeAddon: class { },
+                WebLinksAddon: class { dispose() { } },
+                FitAddon: class {
+                    proposeDimensions() { return this.dimensions; }
+                    dimensions = { cols: 80, rows: 24 };
+                    fit() { fits++; }
+                    dispose() { }
+                },
+            },
+            ResizeObserver: class {
+                constructor(callback) { observer = callback; }
+                observe(observed) { assert.equal(observed, node); }
+                disconnect() { disconnected = true; }
+            },
+        });
+        const TerminalJs = vm.runInContext(source.replace(/export\s*\{[^}]*\};?\s*$/, '') + '\nTerminalJs;', context);
+        const terminal = new TerminalJs();
+        terminal.open(node);
+        return { terminal, node, notify: () => observer(), fits: () => fits, disconnected: () => disconnected };
+    }
+
+    test('fits visible content immediately and does not fit on clean activation', () => {
+        const f = fixture();
+        f.terminal.fit();
+        assert.equal(f.fits(), 1);
+        f.node.visible = false;
+        f.notify();
+        f.node.visible = true;
+        f.notify();
+        assert.equal(f.fits(), 1);
+    });
+
+    test('coalesces hidden resize requests and retries only once layout is restored', () => {
+        const f = fixture();
+        f.node.visible = false;
+        f.terminal.fit();
+        f.terminal.fit();
+        f.terminal.fit();
+        f.notify(); // Still hidden, e.g. through an ancestor tab.
+        assert.equal(f.fits(), 0);
+        f.node.visible = true;
+        f.notify();
+        assert.equal(f.fits(), 1);
+        f.notify();
+        assert.equal(f.fits(), 1);
+    });
+
+    test('keeps resize pending while dimensions are unavailable', () => {
+        const f = fixture();
+        f.terminal.fitAddon.dimensions = undefined;
+        f.terminal.fit();
+        assert.equal(f.fits(), 0);
+        f.terminal.fitAddon.dimensions = { cols: 100, rows: 30 };
+        f.notify();
+        assert.equal(f.fits(), 1);
+    });
+
+    test('disconnects observation and ignores queued callbacks after disposal', () => {
+        const f = fixture();
+        f.node.visible = false;
+        f.terminal.fit();
+        f.terminal.dispose();
+        assert.equal(f.disconnected(), true);
+        f.node.visible = true;
+        f.notify();
+        assert.equal(f.fits(), 0);
     });
 });

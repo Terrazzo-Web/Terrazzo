@@ -22,6 +22,7 @@ div.floating-tile {
 
     &:hover {
         opacity: 100%;
+        transition: opacity 0.2s ease;
     }
 }
 
@@ -142,13 +143,12 @@ li.tile-tab-title {
 
     .close-icon {
         height: 15px;
-        filter: invert(0);
         visibility: hidden;
         position: absolute;
         right: -22px;
 
         &:hover {
-            filter: invert(1);
+            opacity: 1;
         }
 
         margin-left: var(--half-padding);
@@ -161,10 +161,10 @@ li.tile-tab-title {
     }
 
     &.selected:hover .close-icon {
-        filter: invert(0.6);
+        opacity: 0.6;
 
         &:hover {
-            filter: invert(1);
+            opacity: 1;
         }
     }
 }

@@ -25,6 +25,81 @@ editing, conversion tools, and port-forward management.
 - **Remotes and persisted state**: selected remotes, tile state, editor paths,
   converter input, and related UI state are kept through the app's state layer.
 
+## Text editor terminal
+
+The terminal button in the editor header opens a terminal in the current base
+folder on the editor's remote. Closing its tab or exiting the shell turns the
+button off. Turning the button off closes its terminals. Reopening the editor
+restores existing terminals without changing their working directory.
+
+Configure the directory command beside `terminal-shell` in the server config (currently TOML):
+
+```toml
+[server]
+terminal-cd = "cd -- {path}"
+```
+
+This is the default when omitted. `{path}` is an absolute path already quoted for
+a POSIX shell; do not add quotes around the placeholder. The command runs before
+`terminal-shell` (or the default interactive shell), only when creating a new
+editor terminal. A custom command must be compatible with the startup Bash shell.
+Config changes affect new terminals. Changing the editor base folder leaves
+existing shells in their current directory.
+
+## Standalone Linux and macOS downloads
+
+Download `terrazzo-terminal-x86_64-musl-0.2.25.tar.gz` and `SHA256SUMS`
+from the [GitHub releases](https://github.com/Terrazzo-Web/Terrazzo/releases),
+then run:
+
+```sh
+sha256sum --check SHA256SUMS
+tar -xzf terrazzo-terminal-x86_64-musl-0.2.25.tar.gz
+./terrazzo-terminal --help
+./terrazzo-terminal
+```
+
+Available archives (replace `0.2.25` with the release version):
+
+| Platform | Archive |
+| --- | --- |
+| Linux x86-64 (glibc or musl) | `terrazzo-terminal-x86_64-musl-0.2.25.tar.gz` |
+| macOS Apple Silicon | `terrazzo-terminal-aarch64-macos-0.2.25.tar.gz` |
+
+On macOS, download the matching archive and use `shasum -a 256` to compare its
+checksum with its entry in `SHA256SUMS`, then extract and run it as above.
+The macOS executable is built on macOS 15, statically links OpenSSL, and uses
+only system dynamic libraries. It is ad-hoc signed, without notarization.
+
+All executables include the web client. The Linux executable statically links
+musl and OpenSSL. Linux ARM requires a separate build. Normal runtime tools such
+as Bash and the commands you run in terminals must still be installed. TLS
+connections use the system's CA certificates.
+
+The `Standalone terminal` GitHub Actions workflow runs only on demand
+using `workflow_dispatch`. The archive version comes from
+`[workspace.package].version` in the root `Cargo.toml`; replace `0.2.25` above
+with the downloaded release's version. Manually dispatch the workflow on the
+branch to release (for example `gh workflow run terminal-release.yml --ref main`).
+It checks that the version has no existing GitHub release, builds both platforms,
+then creates the matching `v<version>` tag at the workflow's commit and publishes
+both archives and a combined `SHA256SUMS`. An existing release fails the workflow
+before building. An existing tag is accepted only if it points to the same commit.
+Release runs are serialized to prevent concurrent publishing. Pull requests and
+tag pushes do not trigger this workflow. Linux builds
+reject executables that require a dynamic loader or shared libraries and
+smoke-test `--help` on Ubuntu and Alpine. The macOS build verifies the
+architecture, signature, and system-only dynamic dependencies, then smoke-tests
+`--help` on its native runner.
+
+To reproduce the build on an x86-64 Linux Docker host:
+
+```sh
+docker build --file .github/docker/terminal-musl.Dockerfile \
+  --target executable --output type=local,dest=dist .
+./dist/terrazzo-terminal --help
+```
+
 ## Running with Cargo
 
 Prerequisites:
@@ -256,3 +331,33 @@ SCSS.
 - `assets/`: HTML bootstrap, JavaScript assets, icons, PDF.js files, and static
   browser assets.
 - `tests/`: Playwright integration tests and test configs.
+
+## Automatic upgrades with the nanny
+
+On x86-64 Linux (glibc or musl) or Apple Silicon macOS:
+
+```sh
+./terrazzo-terminal --action nanny --config-file /path/to/config.toml
+```
+
+The nanny restarts the terminal when it exits and installs newer stable GitHub
+releases for its OS and architecture, keeping the same configuration.
+Upgrades interrupt active sessions
+and require a writable binary directory. SIGINT or SIGTERM stops both processes.
+
+Configure timings in the existing `[server]` section (defaults shown):
+
+```toml
+[server]
+nanny_check_interval = "1h"
+nanny_restart_delay = "5s"
+```
+
+Override these with `--nanny-check-interval 10m` or `--nanny-restart-delay 500ms`.
+The check interval must be positive. Restart the nanny to apply config changes.
+
+Run the mocked upgrade tests with:
+
+```sh
+bazel test //terminal:nanny-test --test_output=errors
+```

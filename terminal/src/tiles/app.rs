@@ -27,6 +27,20 @@ pub enum App {
     PortForward,
 }
 
+impl App {
+    /// Apps available for selection, excluding the Default app picker.
+    pub const APPS: &'static [Self] = &[
+        #[cfg(feature = "terminal")]
+        Self::Terminal,
+        #[cfg(feature = "text-editor")]
+        Self::TextEditor,
+        #[cfg(feature = "converter")]
+        Self::Converter,
+        #[cfg(feature = "port-forward")]
+        Self::PortForward,
+    ];
+}
+
 impl std::fmt::Display for App {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -42,4 +56,14 @@ impl std::fmt::Display for App {
         }
         .fmt(f)
     }
+}
+
+/// Persisted settings for the apps hosted by a tile.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct AppConfig {
+    #[cfg(feature = "text-editor")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub editor_path:
+        Option<crate::text_editor::file_path::FilePath<std::sync::Arc<std::path::Path>>>,
 }

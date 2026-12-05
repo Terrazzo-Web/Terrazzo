@@ -12,6 +12,7 @@ use super::SvnProperties;
 use super::SvnStatus;
 use crate::text_editor::file_path::FilePath;
 use crate::text_editor::fsio::ROOT_FILE_PATH;
+use crate::text_editor::manager::SideViewMode;
 use crate::text_editor::manager::TextEditorManager;
 use crate::text_editor::ui::RemoveBehavior;
 
@@ -24,7 +25,11 @@ impl TextEditorManager {
         path: &FilePath<Arc<Path>>,
         make: impl FnOnce(Option<&SideViewNode>) -> Option<SideViewNode>,
     ) {
-        self.side_view.update(|side_view| {
+        let side_view = match self.side_view_mode.get_value_untracked() {
+            SideViewMode::Files => &self.side_view,
+            SideViewMode::Git => &self.files_side_view,
+        };
+        side_view.update(|side_view| {
             let new_node = super::add_node(self, side_view.as_deref(), path, make);
             new_node.map(|new_node| Some(Arc::new(new_node)))
         });

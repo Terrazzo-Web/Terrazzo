@@ -15,6 +15,7 @@ clap = { workspace = true }
 cms = { workspace = true }
 const_format = { workspace = true }
 dashmap = { workspace = true }
+flate2 = { workspace = true }
 futures = { workspace = true }
 hickory-client = { workspace = true }
 http-body-util = { workspace = true }
@@ -26,6 +27,7 @@ inventory = { workspace = true }
 jsonwebtoken = { workspace = true }
 libc = { workspace = true }
 lru = { workspace = true }
+mimalloc = { workspace = true }
 mime_guess = { workspace = true }
 nix = { workspace = true, features = ["signal"] }
 notify = { workspace = true }
@@ -43,12 +45,14 @@ rsass = { workspace = true }
 rsass-macros = { workspace = true }
 rustls-native-certs = { workspace = true }
 scopeguard = { workspace = true }
+semver = { workspace = true }
 serde-saphyr = { workspace = true }
 serde-wasm-bindgen = { workspace = true }
 sha2 = { workspace = true }
 simple_asn1 = { workspace = true }
 static_assertions = { workspace = true }
 tantivy = { workspace = true }
+tar = { workspace = true }
 thiserror = { workspace = true }
 tls-parser = { workspace = true }
 tokio = { workspace = true }
@@ -102,3 +106,20 @@ web-sys = { workspace = true, features = [
   "Window",
 ] }
 x509-parser = { workspace = true }
+
+# This crate only collects dependencies and features for Bazel's crate universe.
+# Its dependencies are intentionally unused by the empty Rust library.
+# Cargo does not allow package overrides when inheriting workspace lints.
+[lints.cargo]
+unused_dependencies = "allow"
+
+[lints.rust]
+unused = "deny"
+warnings = "deny"
+unused_crate_dependencies = "deny"
+
+[lints.clippy]
+enum_variant_names = "allow"
+needless_return = "allow"
+too_many_arguments = "allow"
+type_complexity = "allow"

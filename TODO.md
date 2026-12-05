@@ -1,9 +1,8 @@
 # TODO
-- Reconnect on wakeup
 - Config in YAML
-- Static assets should be served compressed and compressed at compilation time
+- Config app allows editing config. But we can edit the config text file so...
+- Port picker auto-suggests ports where there is a listener
+- Reconnect on wakeup
 - Authentication
-- Upload and download work across remotes
 - File synchronization tool
-- File search on git repos searches everywhere, not folder by folder
 - How does vscode propagate auth context?

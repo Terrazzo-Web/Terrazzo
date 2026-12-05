@@ -468,9 +468,10 @@ mod tests {
 
     #[tokio::test]
     async fn images_load_as_metadata_and_transfer_as_base64() {
-        use crate::text_editor::fsio::File;
         use base64::Engine as _;
         use base64::prelude::BASE64_STANDARD;
+
+        use crate::text_editor::fsio::File;
 
         let tempdir = tempfile::tempdir().unwrap();
         let bytes = [0, 255, 128, 13, 10, 42];
@@ -506,9 +507,10 @@ mod tests {
 
     #[tokio::test]
     async fn svg_loads_as_text_and_transfers_as_image() {
-        use crate::text_editor::fsio::File;
         use base64::Engine as _;
         use base64::prelude::BASE64_STANDARD;
+
+        use crate::text_editor::fsio::File;
 
         let tempdir = tempfile::tempdir().unwrap();
         let content = "<svg xmlns=\"http://www.w3.org/2000/svg\"/>";

@@ -57,7 +57,8 @@ impl Server {
     ) -> Result<String, GetCertificateError> {
         let issuer_config = self
             .issuer_config
-            .get()
+            .borrow()
+            .clone()
             .map_err(GetCertificateError::IssuerConfig)?;
         let now = SystemTime::now();
         let mut validity = issuer_config.validity;

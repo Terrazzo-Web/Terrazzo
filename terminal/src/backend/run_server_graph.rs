@@ -21,8 +21,6 @@ mod graph {
     use tokio::signal::unix::signal;
     use tracing::debug;
     use trz_gateway_common::dynamic_config::DynamicConfig;
-    use trz_gateway_common::dynamic_config::has_diff::DiffArc;
-    use trz_gateway_common::dynamic_config::mode::RO;
     use trz_gateway_common::handle::ServerHandle;
     use trz_gateway_common::security_configuration::SecurityConfig;
     use trz_gateway_common::security_configuration::either::EitherConfig;
@@ -84,7 +82,7 @@ mod graph {
     /// Returns no handle when the client is disabled.
     async fn client_handle(
         cli: Arc<Cli>,
-        config: DiffArc<DynConfig>,
+        config: Arc<DynConfig>,
         running_server: &RunningServer,
     ) -> Result<Option<ServerHandle<()>>, RunClientError> {
         let server = &running_server.server;
@@ -106,7 +104,7 @@ mod graph {
     /// Shares the crash notification between client initialization and shutdown.
     async fn running_server(
         backend_config: TerminalBackendServer,
-        config: DiffArc<DynConfig>,
+        config: Arc<DynConfig>,
     ) -> Result<RunningServer, RunServerError> {
         assets::install::install_assets();
         let (server, server_handle, crash) = GatewayServer::run(backend_config).await?;
@@ -144,14 +142,14 @@ mod graph {
 
     /// Assembles the gateway configuration with dynamically refreshed authentication.
     fn backend_config(
-        config: DiffArc<DynConfig>,
+        config: Arc<DynConfig>,
         root_ca: PrivateRootCa,
         tls_config: Arc<DynamicConfig<TlsConfig, RO>>,
         active_challenges: ActiveChallenges,
     ) -> TerminalBackendServer {
         let auth_config = config
             .server
-            .view(|server| DiffArc::from(AuthConfig::new(server)))
+            .view(|server| Arc::from(AuthConfig::new(server)))
             .into();
         TerminalBackendServer {
             config,
@@ -165,7 +163,7 @@ mod graph {
     /// Builds a dynamic TLS configuration from ACME settings and the renewal threshold.
     /// Uses the private root CA when Let's Encrypt is disabled.
     fn tls_config(
-        config: &DiffArc<DynConfig>,
+        config: &Arc<DynConfig>,
         root_ca: PrivateRootCa,
         active_challenges: ActiveChallenges,
     ) -> Arc<DynamicConfig<TlsConfig, RO>> {
@@ -194,7 +192,7 @@ mod graph {
     }
 
     /// Loads or creates the private root CA used to issue client certificates.
-    fn root_ca(config: &DiffArc<DynConfig>) -> Result<PrivateRootCa, PrivateRootCaError> {
+    fn root_ca(config: &Arc<DynConfig>) -> Result<PrivateRootCa, PrivateRootCaError> {
         PrivateRootCa::load(config)
     }
 

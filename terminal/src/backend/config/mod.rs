@@ -6,9 +6,6 @@ use std::sync::Arc;
 use serde::Deserialize;
 use serde::Serialize;
 use trz_gateway_common::dynamic_config::DynamicConfig;
-use trz_gateway_common::dynamic_config::has_diff::DiffArc;
-use trz_gateway_common::dynamic_config::has_diff::DiffOption;
-use trz_gateway_common::dynamic_config::mode::RO;
 use trz_gateway_server::server::acme::AcmeConfig;
 use trz_gateway_server::server::acme::DynamicAcmeConfig;
 
@@ -44,7 +41,7 @@ impl Deref for ConfigFile {
 }
 
 pub struct DynConfig {
-    config: Arc<DynamicConfig<DiffArc<Config>>>,
+    config: Arc<DynamicConfig<Arc<Config>>>,
     pub server: DynamicServerConfig,
     pub mesh: DynamicMeshConfig,
     pub letsencrypt: DynamicAcmeConfig<Arc<Path>>,
@@ -54,7 +51,7 @@ pub struct DynConfig {
 }
 
 impl Deref for DynConfig {
-    type Target = Arc<DynamicConfig<DiffArc<Config>>>;
+    type Target = Arc<DynamicConfig<Arc<Config>>>;
 
     fn deref(&self) -> &Self::Target {
         &self.config
@@ -81,9 +78,9 @@ impl From<ConfigImpl<RuntimeTypes>> for Config {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ConfigImpl<T: ConfigTypes> {
-    pub server: DiffArc<ServerConfig<T>>,
-    pub mesh: DiffOption<DiffArc<MeshConfig<T>>>,
-    pub letsencrypt: DiffOption<DiffArc<AcmeConfig<T::Path>>>,
+    pub server: Arc<ServerConfig<T>>,
+    pub mesh: Option<Arc<MeshConfig<T>>>,
+    pub letsencrypt: Option<Arc<AcmeConfig<T::Path>>>,
 }
 
 impl Default for ConfigImpl<ConfigFileTypes> {

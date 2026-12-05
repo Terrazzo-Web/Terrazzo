@@ -16,16 +16,14 @@ use tracing::info;
 use tracing::info_span;
 use tracing::warn;
 use trz_gateway_common::dynamic_config::DynamicConfig;
-use trz_gateway_common::dynamic_config::has_diff::DiffArc;
-use trz_gateway_common::dynamic_config::mode;
 
 use crate::backend::auth::AuthConfig;
 use crate::backend::config::DynConfig;
 
 #[autoclone]
 pub fn login_routes(
-    config: &DiffArc<DynConfig>,
-    auth_config: &DiffArc<DynamicConfig<DiffArc<AuthConfig>, mode::RO>>,
+    config: &Arc<DynConfig>,
+    auth_config: &Arc<DynamicConfig<Arc<AuthConfig>>>,
 ) -> Router {
     Router::new().route(
         "/login",
@@ -38,8 +36,8 @@ pub fn login_routes(
 
 #[autoclone]
 async fn login(
-    config: DiffArc<DynConfig>,
-    auth_config: DiffArc<DynamicConfig<DiffArc<AuthConfig>, mode::RO>>,
+    config: Arc<DynConfig>,
+    auth_config: Arc<DynamicConfig<Arc<AuthConfig>>>,
     cookies: CookieJar,
     headers: HeaderMap,
     Json(password): Json<Option<String>>,

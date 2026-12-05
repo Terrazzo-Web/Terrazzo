@@ -7,19 +7,18 @@ use openssl::x509::store::X509Store;
 use super::CertificateConfig;
 use super::X509CertificateInfo;
 use crate::dynamic_config::DynamicConfig;
-use crate::dynamic_config::mode::Mode;
 use crate::security_configuration::trusted_store::TrustedStoreConfig;
 
 /// Adaptor for [CertificateConfig] based on a certificate configured [dynamically](DynamicConfig).
-pub struct DynamicCertificate<C, M: Mode>(Arc<DynamicConfig<C, M>>);
+pub struct DynamicCertificate<C>(Arc<DynamicConfig<C>>);
 
-impl<C, M: Mode> From<Arc<DynamicConfig<C, M>>> for DynamicCertificate<C, M> {
-    fn from(value: Arc<DynamicConfig<C, M>>) -> Self {
+impl<C> From<Arc<DynamicConfig<C>>> for DynamicCertificate<C> {
+    fn from(value: Arc<DynamicConfig<C>>) -> Self {
         Self(value)
     }
 }
 
-impl<C: CertificateConfig, M: Mode> CertificateConfig for DynamicCertificate<C, M> {
+impl<C: CertificateConfig> CertificateConfig for DynamicCertificate<C> {
     type Error = C::Error;
 
     fn intermediates(&self) -> Result<Arc<Vec<X509>>, Self::Error> {
@@ -35,7 +34,7 @@ impl<C: CertificateConfig, M: Mode> CertificateConfig for DynamicCertificate<C, 
     }
 }
 
-impl<C: TrustedStoreConfig, M: Mode> TrustedStoreConfig for DynamicCertificate<C, M> {
+impl<C: TrustedStoreConfig> TrustedStoreConfig for DynamicCertificate<C> {
     type Error = C::Error;
 
     fn root_certificates(&self) -> Result<Arc<X509Store>, Self::Error> {
@@ -43,7 +42,7 @@ impl<C: TrustedStoreConfig, M: Mode> TrustedStoreConfig for DynamicCertificate<C
     }
 }
 
-impl<C: Clone + std::fmt::Debug, M: Mode> std::fmt::Debug for DynamicCertificate<C, M> {
+impl<C: Clone + std::fmt::Debug> std::fmt::Debug for DynamicCertificate<C> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_tuple("DynamicCertificate")
             .field(&self.0.get())

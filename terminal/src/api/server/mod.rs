@@ -4,8 +4,6 @@ use std::sync::Arc;
 
 use terrazzo::axum::Router;
 use trz_gateway_common::dynamic_config::DynamicConfig;
-use trz_gateway_common::dynamic_config::has_diff::DiffArc;
-use trz_gateway_common::dynamic_config::mode;
 
 use crate::api::server::common::login::login_routes;
 use crate::api::server::common::remotes::remotes_routes;
@@ -16,8 +14,8 @@ use crate::backend::config::DynConfig;
 mod common;
 
 pub fn api_routes(
-    config: &DiffArc<DynConfig>,
-    auth_config: &DiffArc<DynamicConfig<DiffArc<AuthConfig>, mode::RO>>,
+    config: &Arc<DynConfig>,
+    auth_config: &Arc<DynamicConfig<Arc<AuthConfig>>>,
     server: &Arc<Server>,
 ) -> Router {
     let router = Router::new()

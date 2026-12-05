@@ -14,15 +14,13 @@ use tower::Service;
 use tracing::debug;
 use tracing::warn;
 use trz_gateway_common::dynamic_config::DynamicConfig;
-use trz_gateway_common::dynamic_config::has_diff::DiffArc;
-use trz_gateway_common::dynamic_config::mode;
 
 use crate::backend::auth::AuthConfig;
 use crate::backend::auth::Claims;
 
 #[derive(Clone)]
 pub struct AuthLayer {
-    pub auth_config: DiffArc<DynamicConfig<DiffArc<AuthConfig>, mode::RO>>,
+    pub auth_config: Arc<DynamicConfig<Arc<AuthConfig>>>,
 }
 
 impl<S> Layer<S> for AuthLayer {
@@ -72,7 +70,7 @@ where
 }
 
 fn refresh_auth_token(
-    auth_config: &DynamicConfig<DiffArc<AuthConfig>, mode::RO>,
+    auth_config: &DynamicConfig<Arc<AuthConfig>>,
     token_data: TokenData<Claims>,
     response: Response<Body>,
 ) -> Response<Body> {

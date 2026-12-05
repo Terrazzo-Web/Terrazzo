@@ -30,8 +30,6 @@ use trz_gateway_client::load_client_certificate::make_client_certificate;
 use trz_gateway_client::load_client_certificate::store_client_certificate;
 use trz_gateway_client::tunnel_config::TunnelConfig;
 use trz_gateway_common::crypto_provider::crypto_provider;
-use trz_gateway_common::dynamic_config::has_diff::DiffArc;
-use trz_gateway_common::dynamic_config::has_diff::DiffOption;
 use trz_gateway_common::handle::ServerHandle;
 use trz_gateway_common::handle::ServerStopError;
 use trz_gateway_common::notify_once;
@@ -79,15 +77,15 @@ const MIN_CERTIFICATE_RENEWAL_DELAY: Duration = if cfg!(debug_assertions) {
 
 pub struct Server {
     gateway: Arc<GatewayServer>,
-    config: DiffArc<DynConfig>,
+    config: Arc<DynConfig>,
 }
 
 impl Server {
-    pub fn new(gateway: Arc<GatewayServer>, config: DiffArc<DynConfig>) -> Self {
+    pub fn new(gateway: Arc<GatewayServer>, config: Arc<DynConfig>) -> Self {
         Self { gateway, config }
     }
 
-    pub fn config(&self) -> &DiffArc<DynConfig> {
+    pub fn config(&self) -> &Arc<DynConfig> {
         &self.config
     }
 }
@@ -251,7 +249,7 @@ pub struct EnableTracingError;
 #[autoclone]
 async fn run_client_async(
     cli: Arc<Cli>,
-    config: DiffArc<DynConfig>,
+    config: Arc<DynConfig>,
     server: Arc<Server>,
 ) -> Result<ServerHandle<()>, RunClientError> {
     let (shutdown_rx, terminated_tx, handle) = ServerHandle::new("Dynamic Client");
@@ -323,7 +321,7 @@ async fn run_client_async(
                 return Ok(());
             };
             tokio::spawn(client_task.instrument(info_span!("Client")));
-            DiffOption::from(DiffArc::from(abort_client_tx))
+            Option::from(Arc::from(abort_client_tx))
         } else {
             None.into()
         }

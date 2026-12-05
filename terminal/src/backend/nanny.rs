@@ -76,16 +76,24 @@ impl Github {
     ) -> Result<Option<(Version, PathBuf)>> {
         let releases: Vec<Release> = serde_json::from_slice(&self.download(&self.url).await?)?;
         // Releases for other components, incomplete uploads and prereleases are ignored.
+        let mut latest = None;
         let mut releases: Vec<_> = releases
             .into_iter()
             .filter_map(|release| {
+                debug!("Found release {}", release.tag_name);
                 let version = Version::parse(release.tag_name.strip_prefix('v')?).ok()?;
                 let archive = format!("terrazzo-terminal-{RELEASE_PLATFORM}-{version}.tar.gz");
                 if release.draft || release.prerelease || !version.pre.is_empty() {
                     return None;
                 }
+                if latest
+                    .as_ref()
+                    .map(|latest| latest < &version)
+                    .unwrap_or(true)
+                {
+                    latest = Some(version.clone());
+                }
                 if version <= current {
-                    debug!("Current version {version} is newer than latest candidate {version}");
                     return None;
                 }
 
@@ -102,6 +110,13 @@ impl Github {
                 ))
             })
             .collect();
+
+        if let Some(latest) = latest
+            && current <= latest
+        {
+            debug!("Current version {current} is up-to-date with latest {latest}");
+        }
+
         releases.sort_by(|a, b| Ord::cmp(&b.0, &a.0));
         let Some((version, name, archive, checksum)) = releases.into_iter().next() else {
             return Ok(None);
@@ -172,7 +187,8 @@ async fn supervise(
 ) -> Result<()> {
     tokio::pin!(shutdown);
     let mut child = spawn(&binary, &args)?;
-    let mut checks = tokio::time::interval(interval);
+    // The explicit startup check covers t0; periodic checks start at t0 + interval.
+    let mut checks = tokio::time::interval_at(tokio::time::Instant::now() + interval, interval);
     checks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     // Keep supervision responsive while networking or unpacking an update.
     let mut update = Box::pin(source.check(version.clone(), directory));

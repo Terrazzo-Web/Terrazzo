@@ -1,0 +1,9 @@
+.git
+bazel-*
+**/target
+**/node_modules
+**/pkg
+dist
+.aws
+.agents
+.codex

@@ -343,3 +343,33 @@ SCSS.
 - `assets/`: HTML bootstrap, JavaScript assets, icons, PDF.js files, and static
   browser assets.
 - `tests/`: Playwright integration tests and test configs.
+
+## Automatic upgrades with the nanny
+
+On x86-64 Linux (glibc or musl) or Apple Silicon macOS:
+
+```sh
+./terrazzo-terminal --action nanny --config-file /path/to/config.toml
+```
+
+The nanny restarts the terminal when it exits and installs newer stable GitHub
+releases for its OS and architecture, keeping the same configuration.
+Upgrades interrupt active sessions
+and require a writable binary directory. SIGINT or SIGTERM stops both processes.
+
+Configure timings in the existing `[server]` section (defaults shown):
+
+```toml
+[server]
+nanny_check_interval = "1h"
+nanny_restart_delay = "5s"
+```
+
+Override these with `--nanny-check-interval 10m` or `--nanny-restart-delay 500ms`.
+The check interval must be positive. Restart the nanny to apply config changes.
+
+Run the mocked upgrade tests with:
+
+```sh
+bazel test //terminal:nanny-test --test_output=errors
+```

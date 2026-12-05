@@ -87,6 +87,7 @@ cms = { version = "0.2.3" }
 const_format = { version = "0.2.37" }
 darling = { version = "0.24.1" }
 dashmap = { version = "6.2.1" }
+flate2 = { version = "1.1.11" }
 fluent-asserter = { version = "0.1.9" }
 futures = { version = "0.3.34" }
 heck = { version = "0.5.0" }
@@ -132,6 +133,7 @@ rustix = { version = "1.1.6" }
 rustls = { version = "0.23.48" }
 rustls-native-certs = { version = "0.8.5" }
 scopeguard = { version = "1.2.0" }
+semver = { version = "1.0.28" }
 serde = { version = "1.0.229", features = ["derive", "rc"] }
 serde-saphyr = { version = "2.2.0" }
 serde-wasm-bindgen = { version = "0.6.5" }
@@ -144,6 +146,7 @@ siphasher = { version = "1.0.4" }
 static_assertions = { version = "1.1.0" }
 syn = { version = "3.0.10" }
 tantivy = { version = "0.27.0" }
+tar = { version = "0.4.46" }
 tempfile = { version = "3.27.0" }
 thiserror = { version = "2.0.21" }
 tls-parser = { version = "0.12.2" }

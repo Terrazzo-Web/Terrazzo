@@ -46,6 +46,12 @@ impl Config {
         } = self.deref();
         ConfigFile(ConfigImpl {
             server: DiffArc::from(ServerConfig {
+                nanny_check_interval: Some(
+                    humantime::format_duration(server.nanny_check_interval).to_string(),
+                ),
+                nanny_restart_delay: Some(
+                    humantime::format_duration(server.nanny_restart_delay).to_string(),
+                ),
                 host: Some(server.host.clone()),
                 ports: server.ports.clone(),
                 terminal_shell: server.terminal_shell.clone(),
@@ -161,6 +167,15 @@ fn merge_server_config(
         vec![PORT]
     };
     ServerConfig {
+        nanny_check_interval: cli
+            .nanny_check_interval
+            .or_else(|| parse_duration(server.nanny_check_interval.as_deref()))
+            .filter(|duration| !duration.is_zero())
+            .unwrap_or(Duration::from_secs(3600)),
+        nanny_restart_delay: cli
+            .nanny_restart_delay
+            .or_else(|| parse_duration(server.nanny_restart_delay.as_deref()))
+            .unwrap_or(Duration::from_secs(5)),
         host: {
             let host = cli.host.as_deref();
             let host = host.or(server.host.as_deref());
@@ -350,6 +365,69 @@ mod tests {
     use crate::backend::terrazzo_home;
 
     #[test]
+    fn nanny_timing_defaults_cli_overrides_and_config_round_trip() {
+        use clap::Parser as _;
+
+        let defaults = ConfigFile::default().merge(&Cli::default());
+        assert_eq!(
+            defaults.server.nanny_check_interval,
+            Duration::from_secs(3600)
+        );
+        assert_eq!(defaults.server.nanny_restart_delay, Duration::from_secs(5));
+
+        let file = || {
+            toml::from_str::<ConfigFile>(
+                "[server]\nports = []\nnanny_check_interval = '10m'\nnanny_restart_delay = '250ms'\n",
+            )
+            .unwrap()
+        };
+        let config = file().merge(&Cli::default());
+        assert_eq!(config.server.nanny_check_interval, Duration::from_secs(600));
+        assert_eq!(
+            config.server.nanny_restart_delay,
+            Duration::from_millis(250)
+        );
+        let serialized = toml::to_string(&config.to_config_file()).unwrap();
+        let round_trip = toml::from_str::<ConfigFile>(&serialized)
+            .unwrap()
+            .merge(&Cli::default());
+        assert_eq!(
+            round_trip.server.nanny_check_interval,
+            config.server.nanny_check_interval
+        );
+        assert_eq!(
+            round_trip.server.nanny_restart_delay,
+            config.server.nanny_restart_delay
+        );
+
+        let cli = Cli::try_parse_from([
+            "terminal",
+            "--action",
+            "nanny",
+            "--nanny-check-interval",
+            "30s",
+            "--nanny-restart-delay",
+            "0s",
+        ])
+        .unwrap();
+        let config = file().merge(&cli);
+        assert_eq!(config.server.nanny_check_interval, Duration::from_secs(30));
+        assert_eq!(config.server.nanny_restart_delay, Duration::ZERO);
+        for value in ["0s", "invalid"] {
+            assert!(Cli::try_parse_from(["terminal", "--nanny-check-interval", value]).is_err());
+        }
+        assert!(Cli::try_parse_from(["terminal", "--nanny-restart-delay", "invalid"]).is_err());
+        let config =
+            toml::from_str::<ConfigFile>("[server]\nports = []\nnanny_check_interval = '0s'\n")
+                .unwrap()
+                .merge(&Cli::default());
+        assert_eq!(
+            config.server.nanny_check_interval,
+            Duration::from_secs(3600)
+        );
+    }
+
+    #[test]
     fn tiles_file_defaults_and_override() {
         let cli = Cli {
             config_file: Some("/tmp/terrazzo/config.toml".into()),
@@ -452,6 +530,8 @@ certificate = "PUBLIC CERTIFICATE"
     fn config_file_round_trip_preserves_watcher_and_polling() {
         let config = Config::from(ConfigImpl {
             server: DiffArc::from(ServerConfig::<RuntimeTypes> {
+                nanny_check_interval: Duration::from_secs(3600),
+                nanny_restart_delay: Duration::from_secs(5),
                 tiles_file: None,
                 host: "localhost".into(),
                 ports: vec![3000],

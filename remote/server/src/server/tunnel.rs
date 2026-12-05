@@ -73,7 +73,8 @@ impl Server {
     ) -> Result<(), TunnelError> {
         let tls_stream = self
             .tls_client
-            .get()
+            .borrow()
+            .clone()
             .map_err(TunnelError::IssuerConfig)?
             .connect(
                 ServerName::DnsName(DnsName::try_from(client_name.to_string())?),

@@ -7,7 +7,6 @@ use self::certificate::CertificateConfig;
 use self::trusted_store::TrustedStoreConfig;
 use crate::certificate_info::X509CertificateInfo;
 use crate::dynamic_config::DynamicConfig;
-use crate::dynamic_config::mode::Mode;
 use crate::is_global::IsGlobal;
 
 pub mod certificate;
@@ -68,17 +67,16 @@ impl<T: TrustedStoreConfig + CertificateConfig> HasSecurityConfig for T {}
 /// A trait similar to [HasSecurityConfig] but dynamic.
 pub trait HasDynamicSecurityConfig {
     type HasSecurityConfig: HasSecurityConfig + Clone + std::fmt::Debug;
-    fn as_dyn(&self) -> Arc<DynamicConfig<Self::HasSecurityConfig, impl Mode>>;
+    fn as_dyn(&self) -> Arc<DynamicConfig<Self::HasSecurityConfig>>;
 }
 
-impl<T, M> HasDynamicSecurityConfig for Arc<DynamicConfig<T, M>>
+impl<T> HasDynamicSecurityConfig for Arc<DynamicConfig<T>>
 where
     T: HasSecurityConfig + Clone + std::fmt::Debug,
-    M: Mode,
 {
     type HasSecurityConfig = T;
 
-    fn as_dyn(&self) -> Arc<DynamicConfig<Self::HasSecurityConfig, impl Mode>> {
+    fn as_dyn(&self) -> Arc<DynamicConfig<Self::HasSecurityConfig>> {
         self.clone()
     }
 }

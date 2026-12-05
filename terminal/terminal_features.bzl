@@ -77,6 +77,7 @@ SERVER_DEPS = [
     "@crates//:futures",
     "@crates//:humantime",
     "@crates//:jsonwebtoken",
+    "@crates//:mimalloc",
     "@crates//:nix",
     "@crates//:notify",
     "@crates//:openssl",

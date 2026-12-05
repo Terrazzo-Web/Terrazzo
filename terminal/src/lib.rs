@@ -1,3 +1,7 @@
+// The allocator is installed by the server binary.
+#[cfg(feature = "server")]
+use mimalloc as _;
+
 mod api;
 mod assets;
 mod backend;

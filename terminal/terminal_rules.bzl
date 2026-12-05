@@ -142,7 +142,7 @@ def terminal_rules(
             },
         },
         rule = "binary",
-        deps = ["@crates//:tracing"],
+        deps = ["@crates//:mimalloc", "@crates//:tracing"],
     )
 
 def _generate_terminal_assets_impl(ctx):

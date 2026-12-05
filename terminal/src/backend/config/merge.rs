@@ -31,7 +31,7 @@ impl ConfigFile {
     pub fn merge(self, cli: &Cli) -> Config {
         Config(ConfigImpl {
             server: merge_server_config(&self.server, cli).into(),
-            mesh: merge_mesh_config(self.mesh.as_deref(), cli).into(),
+            mesh: merge_mesh_config(self.mesh.as_deref()).into(),
             letsencrypt: merge_letsencrypt_config(self.letsencrypt.as_deref()),
         })
     }
@@ -167,14 +167,10 @@ fn merge_server_config(
         vec![PORT]
     };
     ServerConfig {
-        nanny_check_interval: cli
-            .nanny_check_interval
-            .or_else(|| parse_duration(server.nanny_check_interval.as_deref()))
+        nanny_check_interval: parse_duration(server.nanny_check_interval.as_deref())
             .filter(|duration| !duration.is_zero())
             .unwrap_or(Duration::from_secs(3600)),
-        nanny_restart_delay: cli
-            .nanny_restart_delay
-            .or_else(|| parse_duration(server.nanny_restart_delay.as_deref()))
+        nanny_restart_delay: parse_duration(server.nanny_restart_delay.as_deref())
             .unwrap_or(Duration::from_secs(5)),
         host: {
             let host = cli.host.as_deref();
@@ -182,10 +178,7 @@ fn merge_server_config(
             host.unwrap_or(HOST).to_owned()
         },
         ports,
-        terminal_shell: cli
-            .terminal_shell
-            .clone()
-            .or_else(|| server.terminal_shell.clone()),
+        terminal_shell: server.terminal_shell.clone(),
         terminal_cd: server.terminal_cd.clone(),
         tiles_file: server
             .tiles_file
@@ -197,22 +190,16 @@ fn merge_server_config(
                     .map(|path| path.with_file_name("tiles.json"))
             })
             .map(Arc::from),
-        trash: {
-            let trash = cli.trash.as_deref();
-            let trash = trash.or(server.trash.as_deref()).map(expand_tilde);
-            trash.unwrap_or_else(|| terrazzo_home().join("trash"))
-        }
-        .into(),
-        git_trash: {
-            let git_trash = cli.git_trash.as_deref();
-            git_trash.or(server.git_trash.as_deref()).map(expand_tilde)
-        }
-        .map(Arc::from),
-        tantivy_cache: cli
-            .tantivy_cache
+        trash: server
+            .trash
             .as_deref()
-            .map(Arc::from)
-            .or_else(|| server.tantivy_cache.clone())
+            .map(expand_tilde)
+            .unwrap_or_else(|| terrazzo_home().join("trash"))
+            .into(),
+        git_trash: server.git_trash.as_deref().map(expand_tilde).map(Arc::from),
+        tantivy_cache: server
+            .tantivy_cache
+            .clone()
             .unwrap_or_else(|| Path::new(".tantivy-cache").into()),
         search_index_refresh: parse_duration(server.search_index_refresh.as_deref())
             .unwrap_or(Duration::from_secs(60 * 60)),
@@ -225,14 +212,12 @@ fn merge_server_config(
             pidfile.unwrap_or_else(|| terrazzo_home().join(format!("terminal-{port}.pid")))
         }
         .into(),
-        private_root_ca: {
-            let private_root_ca = cli.private_root_ca.as_deref();
-            let private_root_ca = private_root_ca
-                .or(server.private_root_ca.as_deref())
-                .map(expand_tilde);
-            private_root_ca.unwrap_or_else(|| terrazzo_home().join("root_ca"))
-        }
-        .into(),
+        private_root_ca: server
+            .private_root_ca
+            .as_deref()
+            .map(expand_tilde)
+            .unwrap_or_else(|| terrazzo_home().join("root_ca"))
+            .into(),
         password: server.password.clone(),
         token_lifetime: parse_duration(server.token_lifetime.as_deref())
             .unwrap_or(DEFAULT_TOKEN_LIFETIME),
@@ -274,25 +259,16 @@ fn parse_duration(duration: Option<&str>) -> Option<Duration> {
 
 fn merge_mesh_config(
     mesh: Option<&MeshConfig<ConfigFileTypes>>,
-    cli: &Cli,
 ) -> Option<DiffArc<MeshConfig<RuntimeTypes>>> {
-    let client_name = cli.client_name.as_ref().cloned();
-    let gateway_url = cli.gateway_url.as_ref().cloned();
-    let gateway_sni_override = cli.gateway_sni_override.as_ref().cloned();
-    let gateway_pki = cli.gateway_pki.as_deref();
-    let client_certificate = cli.client_certificate.as_deref();
     Some(DiffArc::from(MeshConfig {
-        client_name: client_name.or(mesh.and_then(|m| m.client_name.to_owned()))?,
-        gateway_url: gateway_url.or(mesh.and_then(|m| m.gateway_url.to_owned()))?,
-        gateway_sni_override: gateway_sni_override
-            .or_else(|| mesh.and_then(|m| m.gateway_sni_override.to_owned())),
-        gateway_pki: gateway_pki
-            .map(expand_tilde)
-            .or_else(|| mesh.and_then(|m| m.gateway_pki.as_deref().map(expand_tilde)))
+        client_name: mesh.and_then(|m| m.client_name.to_owned())?,
+        gateway_url: mesh.and_then(|m| m.gateway_url.to_owned())?,
+        gateway_sni_override: mesh.and_then(|m| m.gateway_sni_override.to_owned()),
+        gateway_pki: mesh
+            .and_then(|m| m.gateway_pki.as_deref().map(expand_tilde))
             .map(Arc::from),
-        client_certificate: client_certificate
-            .map(expand_tilde)
-            .or_else(|| mesh.and_then(|m| m.client_certificate.as_deref().map(expand_tilde)))
+        client_certificate: mesh
+            .and_then(|m| m.client_certificate.as_deref().map(expand_tilde))
             .unwrap_or_else(|| terrazzo_home().join("client_certificate"))
             .into(),
         retry_strategy: mesh

@@ -193,6 +193,18 @@ Cargo-side demo integration validation is also part of merge validation:
 ./demo/scripts/integration-test.sh target/release/demo-server
 ```
 
+## Embedded assets
+
+Existing `declare_asset!`, `declare_scss_asset!`, and `declare_assets_dir!` declarations
+compress each file with Zstandard 22 during compilation. Release responses
+always use `Content-Encoding: zstd`, regardless of the request's `Accept-Encoding`.
+Debug builds read files from disk without compression or cache headers.
+
+Release responses use `Cache-Control: no-cache` and a content-based ETag.
+A matching `If-None-Match` returns 304; otherwise the complete Zstandard asset
+is returned. Browsers fetch changed content after a server upgrade. Old responses cached under the previous year-long `immutable`
+policy may require a one-time hard reload.
+
 ## Editing CSS
 
 Terminal styles are authored as SCSS files under `terminal/src/`. Do not edit

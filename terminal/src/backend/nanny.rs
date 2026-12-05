@@ -14,6 +14,9 @@ use tokio::process::Child;
 use tokio::process::Command;
 use tokio::signal::unix::SignalKind;
 use tokio::signal::unix::signal;
+use tracing::debug;
+use tracing::info;
+use tracing::warn;
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 type Result<T> = std::result::Result<T, Error>;
@@ -73,18 +76,27 @@ impl Github {
     ) -> Result<Option<(Version, PathBuf)>> {
         let releases: Vec<Release> = serde_json::from_slice(&self.download(&self.url).await?)?;
         // Releases for other components, incomplete uploads and prereleases are ignored.
+        let mut latest = None;
         let mut releases: Vec<_> = releases
             .into_iter()
             .filter_map(|release| {
+                debug!("Found release {}", release.tag_name);
                 let version = Version::parse(release.tag_name.strip_prefix('v')?).ok()?;
                 let archive = format!("terrazzo-terminal-{RELEASE_PLATFORM}-{version}.tar.gz");
-                if release.draft
-                    || release.prerelease
-                    || !version.pre.is_empty()
-                    || version <= current
-                {
+                if release.draft || release.prerelease || !version.pre.is_empty() {
                     return None;
                 }
+                if latest
+                    .as_ref()
+                    .map(|latest| latest < &version)
+                    .unwrap_or(true)
+                {
+                    latest = Some(version.clone());
+                }
+                if version <= current {
+                    return None;
+                }
+
                 let archive = release.assets.iter().find(|asset| asset.name == archive)?;
                 let checksum = release
                     .assets
@@ -98,10 +110,20 @@ impl Github {
                 ))
             })
             .collect();
-        releases.sort_by(|a, b| b.0.cmp(&a.0));
+
+        if let Some(latest) = latest
+            && current <= latest
+        {
+            debug!("Current version {current} is up-to-date with latest {latest}");
+        }
+
+        releases.sort_by(|a, b| Ord::cmp(&b.0, &a.0));
         let Some((version, name, archive, checksum)) = releases.into_iter().next() else {
             return Ok(None);
         };
+
+        info!("A new version is available: {version}");
+
         let sums = String::from_utf8(self.download(&checksum).await?)?;
         let expected = sums
             .lines()
@@ -165,7 +187,8 @@ async fn supervise(
 ) -> Result<()> {
     tokio::pin!(shutdown);
     let mut child = spawn(&binary, &args)?;
-    let mut checks = tokio::time::interval(interval);
+    // The explicit startup check covers t0; periodic checks start at t0 + interval.
+    let mut checks = tokio::time::interval_at(tokio::time::Instant::now() + interval, interval);
     checks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     // Keep supervision responsive while networking or unpacking an update.
     let mut update = Box::pin(source.check(version.clone(), directory));
@@ -177,7 +200,7 @@ async fn supervise(
                 return Ok(());
             }
             status = child.wait() => {
-                tracing::warn!(?status, "Terminal exited; restarting");
+                warn!(?status, "Terminal exited; restarting");
                 tokio::select! {
                     _ = &mut shutdown => return Ok(()),
                     _ = tokio::time::sleep(restart_delay) => {}
@@ -191,12 +214,12 @@ async fn supervise(
                         // Preserve the installed inode for rollback before touching the child.
                         let backup = directory.join("previous");
                         if let Err(error) = std::fs::hard_link(&binary, &backup) {
-                            tracing::warn!(%error, "Cannot back up executable; skipping update");
+                            warn!(%error, "Cannot back up executable; skipping update");
                             continue;
                         }
                         stop(&mut child).await?;
                         if let Err(error) = std::fs::rename(&next_binary, &binary) {
-                            tracing::warn!(%error, "Cannot install update; restoring previous binary");
+                            warn!(%error, "Cannot install update; restoring previous binary");
                             std::fs::remove_file(&backup)?;
                             child = spawn(&binary, &args)?;
                             continue;
@@ -208,17 +231,17 @@ async fn supervise(
                                 std::fs::remove_file(&backup)?;
                                 version = next_version;
                                 update = Box::pin(source.check(version.clone(), directory));
-                                tracing::info!(%version, "Terminal upgraded");
+                                info!(%version, "Terminal upgraded");
                             }
                             Err(error) => {
-                                tracing::warn!(%error, "Cannot launch update; restoring previous binary");
+                                warn!(%error, "Cannot launch update; restoring previous binary");
                                 std::fs::rename(&backup, &binary)?;
                                 child = spawn(&binary, &args)?;
                             }
                         }
                     }
                     Ok(None) => {}
-                    Err(error) => tracing::warn!(%error, "Cannot check terminal update"),
+                    Err(error) => warn!(%error, "Cannot check terminal update"),
                 }
             }
             _ = checks.tick(), if !checking => {

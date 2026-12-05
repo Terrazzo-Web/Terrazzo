@@ -953,6 +953,7 @@ dependencies = [
  "wasm-streams 0.7.1",
  "web-sys",
  "x509-parser 0.18.1",
+ "zstd",
 ]
 
 [[package]]
@@ -5231,13 +5232,11 @@ dependencies = [
  "axum",
  "futures",
  "http 1.6.0",
- "include_directory",
  "mime",
  "mime_guess",
  "nameth",
  "pin-project",
  "rsass",
- "rsass-macros",
  "scopeguard",
  "terrazzo-build",
  "terrazzo-client",
@@ -5367,8 +5366,11 @@ dependencies = [
  "prettyplease 0.3.0",
  "proc-macro2",
  "quote",
+ "rsass",
  "server_fn_macro",
+ "sha2",
  "syn 3.0.10",
+ "zstd",
 ]
 
 [[package]]

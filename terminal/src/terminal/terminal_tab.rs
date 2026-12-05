@@ -289,10 +289,9 @@ impl TerminalTabInner {
             self.generation.update(|generation| Some(generation + 1));
             return;
         }
+        // Activity should keep a connected stream alive without requesting a resize.
+        // Window resize and pending visibility changes already handle fitting.
         let _ = self.activity.notify(());
-        if let Some(xtermjs) = self.xtermjs.lock().or_throw("xtermjs").clone() {
-            xtermjs.fit();
-        }
     }
 
     pub fn to_terminal_def(&self) -> TerminalDef {

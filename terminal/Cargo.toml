@@ -29,6 +29,7 @@ clap = { workspace = true, optional = true }
 cms = { workspace = true, optional = true }
 const_format = { workspace = true, optional = true }
 dashmap = { workspace = true, optional = true }
+flate2 = { workspace = true, optional = true }
 futures = { workspace = true, optional = true }
 hickory-client = { workspace = true, optional = true }
 humantime = { workspace = true, optional = true }
@@ -47,9 +48,11 @@ prost = { workspace = true, optional = true }
 prost-types = { workspace = true, optional = true }
 quick_cache = { workspace = true, optional = true }
 regex = { workspace = true, optional = true }
+reqwest = { workspace = true, optional = true }
 rpassword = { workspace = true, optional = true }
 rustls-native-certs = { workspace = true, optional = true }
 scopeguard = { workspace = true, optional = true }
+semver = { workspace = true, optional = true }
 serde = { workspace = true }
 serde-saphyr = { workspace = true, optional = true }
 serde-wasm-bindgen = { workspace = true, optional = true }
@@ -58,6 +61,8 @@ server_fn = { workspace = true }
 sha2 = { workspace = true, optional = true }
 simple_asn1 = { workspace = true, optional = true }
 tantivy = { workspace = true, optional = true }
+tar = { workspace = true, optional = true }
+tempfile = { workspace = true, optional = true }
 terrazzo = { workspace = true, optional = true }
 terrazzo-css = { workspace = true, optional = true }
 terrazzo-pty = { workspace = true, optional = true }
@@ -136,6 +141,7 @@ server = [
   "dep:axum-extra",
   "dep:base64",
   "dep:clap",
+  "dep:flate2",
   "dep:futures",
   "dep:humantime",
   "dep:jsonwebtoken",
@@ -146,9 +152,13 @@ server = [
   "dep:pin-project",
   "dep:prost",
   "dep:prost-types",
+  "dep:reqwest",
   "dep:rpassword",
   "dep:scopeguard",
+  "dep:semver",
   "dep:sha2",
+  "dep:tar",
+  "dep:tempfile",
   "dep:tokio",
   "dep:toml",
   "dep:tonic",

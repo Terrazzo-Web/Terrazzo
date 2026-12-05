@@ -1,5 +1,6 @@
 load("@crates//:defs.bzl", "all_crate_deps")
 load("@rules_rust//cargo:defs.bzl", "cargo_build_script")
+load("@rules_rust//rust:defs.bzl", "rust_test")
 load("//bazel:generated_file.bzl", "generate_file")
 load("//bazel:playwright_rules.bzl", "playwright_matrix_test")
 load("//bazel:scss_rules.bzl", "scss_rule")
@@ -369,4 +370,29 @@ playwright_matrix_test(
     },
     server = "//terminal/integration:exec",
     test = "tests/integration-test-editor-terminal.spec.mjs",
+)
+
+# Test the supervisor without building the web client or starting a real terminal.
+rust_test(
+    name = "nanny-test",
+    srcs = [
+        "src/backend/nanny.rs",
+        "src/backend/nanny/tests.rs",
+    ],
+    crate_root = "src/backend/nanny.rs",
+    edition = "2024",
+    rustc_env = {"CARGO_PKG_VERSION": "0.2.25"},
+    deps = [
+        "@crates//:flate2",
+        "@crates//:nix",
+        "@crates//:reqwest",
+        "@crates//:semver",
+        "@crates//:serde",
+        "@crates//:serde_json",
+        "@crates//:sha2",
+        "@crates//:tar",
+        "@crates//:tempfile",
+        "@crates//:tokio",
+        "@crates//:tracing",
+    ],
 )

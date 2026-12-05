@@ -61,6 +61,7 @@ mod cli;
 pub mod client_service;
 pub mod config;
 mod daemonize;
+mod nanny;
 pub mod protos;
 mod root_ca_config;
 mod run_server_graph;
@@ -113,6 +114,12 @@ pub fn run_server() -> Result<(), RunServerError> {
 
     if cli.password_stdin && cli.action != Action::SetPassword {
         return Err(RunServerError::PasswordStdinRequiresSetPassword);
+    }
+
+    if cli.action == Action::Nanny {
+        #[cfg(feature = "logs-panel")]
+        crate::logs::init_tracing()?;
+        return nanny::run().map_err(RunServerError::Nanny);
     }
 
     #[cfg(feature = "debug")]
@@ -181,6 +188,9 @@ async fn run_server_async(cli: Cli, config: Config) -> Result<(), RunServerError
 #[nameth]
 #[derive(thiserror::Error, Debug)]
 pub enum RunServerError {
+    #[error("Nanny: {0}")]
+    Nanny(Box<dyn std::error::Error + Send + Sync>),
+
     #[error("Failed to initialize tile persistence: {0}")]
     Tiles(crate::tiles::api::state::TilesStateError),
 

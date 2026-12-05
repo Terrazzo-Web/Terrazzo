@@ -289,8 +289,8 @@ impl TerminalTabInner {
             self.generation.update(|generation| Some(generation + 1));
             return;
         }
-        // Activity should keep a connected stream alive without requesting a resize.
-        // Window resize and pending visibility changes already handle fitting.
+        // Activity should wake the stream without resizing a healthy terminal.
+        // The attachment's resize subscription already handles sizing.
         let _ = self.activity.notify(());
     }
 

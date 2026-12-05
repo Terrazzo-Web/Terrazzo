@@ -289,10 +289,9 @@ impl TerminalTabInner {
             self.generation.update(|generation| Some(generation + 1));
             return;
         }
+        // Activity should wake the stream without resizing a healthy terminal.
+        // The attachment's resize subscription already handles sizing.
         let _ = self.activity.notify(());
-        if let Some(xtermjs) = self.xtermjs.lock().or_throw("xtermjs").clone() {
-            xtermjs.fit();
-        }
     }
 
     pub fn to_terminal_def(&self) -> TerminalDef {

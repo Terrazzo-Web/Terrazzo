@@ -46,7 +46,7 @@ editor terminal. A custom command must be compatible with the startup Bash shell
 Config changes affect new terminals. Changing the editor base folder leaves
 existing shells in their current directory.
 
-## Standalone Linux download
+## Standalone Linux and macOS downloads
 
 Download `terrazzo-terminal-x86_64-musl-0.2.25.tar.gz` and `SHA256SUMS`
 from the [GitHub releases](https://github.com/Terrazzo-Web/Terrazzo/releases),
@@ -59,21 +59,38 @@ tar -xzf terrazzo-terminal-x86_64-musl-0.2.25.tar.gz
 ./terrazzo-terminal
 ```
 
-The executable includes the web client and statically links musl and OpenSSL.
-It targets x86-64 Linux, including glibc and musl distributions; ARM and other
-CPU architectures need separate builds. Normal runtime tools such as Bash and
-the commands you run in terminals must still be installed. TLS connections use
-the system's CA certificates.
+Available archives (replace `0.2.25` with the release version):
 
-The `Standalone Linux terminal` GitHub Actions workflow runs only on demand
+| Platform | Archive |
+| --- | --- |
+| Linux x86-64 (glibc or musl) | `terrazzo-terminal-x86_64-musl-0.2.25.tar.gz` |
+| macOS Apple Silicon | `terrazzo-terminal-aarch64-macos-0.2.25.tar.gz` |
+
+On macOS, download the matching archive and use `shasum -a 256` to compare its
+checksum with its entry in `SHA256SUMS`, then extract and run it as above.
+The macOS executable is built on macOS 15, statically links OpenSSL, and uses
+only system dynamic libraries. It is ad-hoc signed, without notarization.
+
+All executables include the web client. The Linux executable statically links
+musl and OpenSSL. Linux ARM requires a separate build. Normal runtime tools such
+as Bash and the commands you run in terminals must still be installed. TLS
+connections use the system's CA certificates.
+
+The `Standalone terminal` GitHub Actions workflow runs only on demand
 using `workflow_dispatch`. The archive version comes from
 `[workspace.package].version` in the root `Cargo.toml`; replace `0.2.25` above
-with the downloaded release's version. Manually dispatch the workflow on a
-`v*` tag (for example `gh workflow run terminal-release.yml --ref v0.2.25`) to
-publish the archive and checksum to a GitHub release. Runs on a branch provide
-downloadable build artifacts without publishing a release. Pull requests and
-tag pushes do not trigger this workflow. Builds reject executables that require
-a dynamic loader or shared libraries and smoke-test `--help` on Ubuntu and Alpine.
+with the downloaded release's version. Manually dispatch the workflow on the
+branch to release (for example `gh workflow run terminal-release.yml --ref main`).
+It checks that the version has no existing GitHub release, builds both platforms,
+then creates the matching `v<version>` tag at the workflow's commit and publishes
+both archives and a combined `SHA256SUMS`. An existing release fails the workflow
+before building. An existing tag is accepted only if it points to the same commit.
+Release runs are serialized to prevent concurrent publishing. Pull requests and
+tag pushes do not trigger this workflow. Linux builds
+reject executables that require a dynamic loader or shared libraries and
+smoke-test `--help` on Ubuntu and Alpine. The macOS build verifies the
+architecture, signature, and system-only dynamic dependencies, then smoke-tests
+`--help` on its native runner.
 
 To reproduce the build on an x86-64 Linux Docker host:
 

@@ -14,6 +14,7 @@ async function expectStaticAssetLoads(request, path, contentTypePattern) {
     const failureDetails = `status=${response.status()} headers=${JSON.stringify(response.headers())}`;
     expect(response.ok(), `${path} should load successfully (${failureDetails})`).toBeTruthy();
     expect(response.headers()['content-type']).toMatch(contentTypePattern);
+    expect(response.headers()['cache-control']).toBe(response.headers()['content-encoding'] === 'zstd' ? 'no-cache' : undefined);
 }
 
 function getAddTabButton(page) {
@@ -122,6 +123,32 @@ test.describe('Terminal', () => {
 
     test('loads /static/common.css with the expected mime type', async ({ request }) => {
         await expectStaticAssetLoads(request, '/static/common.css', /^text\/css\b/i);
+    });
+
+    test('returns 304 for a matching ETag and otherwise the complete asset', async ({ request }) => {
+        for (const path of ['/', '/static/bootstrap.js', '/static/wasm/terrazzo_terminal_bg.wasm']) {
+            const url = `${BASE_URL}${path}`;
+            const response = await request.get(url, { headers: { 'Accept-Encoding': 'br' } });
+            expect(response.status()).toBe(200);
+            const etag = response.headers().etag;
+            const conditional = await request.get(url, {
+                headers: { 'Accept-Encoding': 'identity', 'If-None-Match': etag ?? '"unused"' },
+            });
+            if (etag) {
+                expect(response.headers()['content-encoding']).toBe('zstd');
+                expect(conditional.status()).toBe(304);
+                expect(await conditional.body()).toHaveLength(0);
+            } else {
+                expect(conditional.status()).toBe(200);
+                expect(await conditional.body()).toEqual(await response.body());
+            }
+            const changed = await request.get(url, {
+                headers: { 'Accept-Encoding': 'identity', 'If-None-Match': '"old-server-content"' },
+            });
+            expect(changed.status()).toBe(200);
+            expect(changed.headers()['content-encoding']).toBe(response.headers()['content-encoding']);
+            expect(await changed.body()).toEqual(await response.body());
+        }
     });
 
     test('loads terminal input overlay icons', async ({ request }) => {

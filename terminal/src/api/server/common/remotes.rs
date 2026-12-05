@@ -5,8 +5,6 @@ use terrazzo::axum::Json;
 use terrazzo::axum::Router;
 use terrazzo::axum::routing::get;
 use trz_gateway_common::dynamic_config::DynamicConfig;
-use trz_gateway_common::dynamic_config::has_diff::DiffArc;
-use trz_gateway_common::dynamic_config::mode;
 use trz_gateway_common::id::ClientName;
 
 use crate::api::client_address::ClientAddress;
@@ -18,8 +16,8 @@ use crate::backend::config::DynConfig;
 
 #[autoclone]
 pub fn remotes_routes(
-    config: &DiffArc<DynConfig>,
-    auth_config: &DiffArc<DynamicConfig<DiffArc<AuthConfig>, mode::RO>>,
+    config: &Arc<DynConfig>,
+    auth_config: &Arc<DynamicConfig<Arc<AuthConfig>>>,
     server: &Arc<Server>,
 ) -> Router {
     let mesh = &config.mesh;

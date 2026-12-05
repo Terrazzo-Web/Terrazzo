@@ -6,8 +6,6 @@ use serde::Deserialize;
 use serde::Serialize;
 use trz_gateway_common::certificate_info::CertificateInfo;
 use trz_gateway_common::dynamic_config::DynamicConfig;
-use trz_gateway_common::dynamic_config::has_diff::DiffArc;
-use trz_gateway_common::dynamic_config::has_diff::DiffOption;
 
 use super::types::ConfigTypes;
 use super::types::RuntimeTypes;
@@ -59,18 +57,18 @@ pub struct MeshWebRtcConfig<T: ConfigTypes = RuntimeTypes> {
 }
 
 #[derive(Clone)]
-pub struct DynamicMeshConfig(Arc<DynamicConfig<DiffOption<DiffArc<MeshConfig>>>>);
+pub struct DynamicMeshConfig(Arc<DynamicConfig<Option<Arc<MeshConfig>>>>);
 
 impl Deref for DynamicMeshConfig {
-    type Target = Arc<DynamicConfig<DiffOption<DiffArc<MeshConfig>>>>;
+    type Target = Arc<DynamicConfig<Option<Arc<MeshConfig>>>>;
 
     fn deref(&self) -> &Self::Target {
         &self.0
     }
 }
 
-impl From<Arc<DynamicConfig<DiffOption<DiffArc<MeshConfig>>>>> for DynamicMeshConfig {
-    fn from(value: Arc<DynamicConfig<DiffOption<DiffArc<MeshConfig>>>>) -> Self {
+impl From<Arc<DynamicConfig<Option<Arc<MeshConfig>>>>> for DynamicMeshConfig {
+    fn from(value: Arc<DynamicConfig<Option<Arc<MeshConfig>>>>) -> Self {
         Self(value)
     }
 }

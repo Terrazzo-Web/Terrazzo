@@ -14,10 +14,6 @@ use tracing::info_span;
 use tracing::trace;
 use tracing::warn;
 use trz_gateway_common::dynamic_config::DynamicConfig;
-use trz_gateway_common::dynamic_config::has_diff::DiffArc;
-use trz_gateway_common::dynamic_config::has_diff::DiffOption;
-use trz_gateway_common::dynamic_config::has_diff::HasDiff;
-use trz_gateway_common::dynamic_config::mode::RO;
 use trz_gateway_server::server::acme::AcmeConfig;
 use trz_gateway_server::server::acme::DynamicAcmeConfig;
 
@@ -32,8 +28,8 @@ use crate::backend::config::server::ServerConfig;
 
 impl Config {
     #[autoclone]
-    pub fn into_dyn(self, cli: Arc<Cli>) -> DiffArc<DynConfig> {
-        let config = Arc::from(DynamicConfig::from(DiffArc::from(self)));
+    pub fn into_dyn(self, cli: Arc<Cli>) -> Arc<DynConfig> {
+        let config = Arc::from(DynamicConfig::from(Arc::from(self)));
         let server = DynamicServerConfig::from(config.derive(
             |config| config.server.clone(),
             |config, server_config| {
@@ -41,7 +37,7 @@ impl Config {
                     return None;
                 }
                 debug!("Updated server config");
-                Some(DiffArc::from(Config::from(ConfigImpl {
+                Some(Arc::from(Config::from(ConfigImpl {
                     server: server_config.clone(),
                     ..(**config).clone()
                 })))
@@ -50,11 +46,11 @@ impl Config {
         let mesh = DynamicMeshConfig::from(config.derive(
             |config| config.mesh.clone(),
             |config, mesh_config| {
-                if DiffOption::is_same(&config.mesh, mesh_config) {
+                if Option::is_same(&config.mesh, mesh_config) {
                     return None;
                 }
                 debug!("Updated mesh config");
-                Some(DiffArc::from(Config::from(ConfigImpl {
+                Some(Arc::from(Config::from(ConfigImpl {
                     mesh: mesh_config.clone(),
                     ..(**config).clone()
                 })))
@@ -63,11 +59,11 @@ impl Config {
         let letsencrypt = DynamicAcmeConfig::from(config.derive(
             |config| config.letsencrypt.clone(),
             |config, letsencrypt| {
-                if DiffOption::is_same(&config.letsencrypt, letsencrypt) {
+                if Option::is_same(&config.letsencrypt, letsencrypt) {
                     return None;
                 }
                 debug!("Updated letsencrypt config");
-                Some(DiffArc::from(Config::from(ConfigImpl {
+                Some(Arc::from(Config::from(ConfigImpl {
                     letsencrypt: letsencrypt.clone(),
                     ..(**config).clone()
                 })))
@@ -84,7 +80,7 @@ impl Config {
                     .unwrap_or_else(|error| warn!("Failed to save {config_file_path:?}: {error}"));
             }
         });
-        let config = DiffArc::from(DynConfig {
+        let config = Arc::from(DynConfig {
             server,
             mesh,
             letsencrypt,
@@ -109,11 +105,7 @@ struct ReloadState {
     last_modified: Mutex<Option<SystemTime>>,
 }
 
-async fn run_config_reload_tasks(
-    config_file_path: PathBuf,
-    cli: Arc<Cli>,
-    config: DiffArc<DynConfig>,
-) {
+async fn run_config_reload_tasks(config_file_path: PathBuf, cli: Arc<Cli>, config: Arc<DynConfig>) {
     let span = info_span!("Config file live reload", ?config_file_path);
     async move {
         let state = Arc::new(ReloadState {
@@ -160,7 +152,7 @@ async fn run_config_reload_tasks(
 fn spawn_config_file_watcher(
     config_file_path: PathBuf,
     cli: Arc<Cli>,
-    config: DiffArc<DynConfig>,
+    config: Arc<DynConfig>,
     state: Arc<ReloadState>,
 ) -> notify::Result<()> {
     let watch_path = config_file_path
@@ -209,7 +201,7 @@ fn is_relevant_config_event(event: &notify::Event, config_file_path: &Path) -> b
 async fn poll_config_file(
     config_file_path: PathBuf,
     cli: Arc<Cli>,
-    config: DiffArc<DynConfig>,
+    config: Arc<DynConfig>,
     state: Arc<ReloadState>,
 ) {
     let span = info_span!("Polling config file", ?config_file_path);
@@ -234,7 +226,7 @@ async fn reload_config_file(
     trigger: &'static str,
     config_file_path: &Path,
     cli: &Arc<Cli>,
-    config: &DiffArc<DynConfig>,
+    config: &Arc<DynConfig>,
     state: &ReloadState,
 ) {
     let Some(modified) = config_file_last_modified(config_file_path) else {
@@ -273,7 +265,7 @@ fn config_file_last_modified(config_file_path: &Path) -> Option<SystemTime> {
     metadata.modified().ok()
 }
 
-fn apply_server_config(config: &DiffArc<DynConfig>, new: &ServerConfig) {
+fn apply_server_config(config: &Arc<DynConfig>, new: &ServerConfig) {
     let is_server_changed = config.server.try_set(|old| {
         let mut result = Err(());
         fn get_or_init<'t>(
@@ -349,7 +341,7 @@ fn apply_server_config(config: &DiffArc<DynConfig>, new: &ServerConfig) {
             result.search_index_stale_after = new.search_index_stale_after;
         }
 
-        return result.map(DiffArc::from);
+        return result.map(Arc::from);
     });
     match is_server_changed {
         Ok(()) => info!("ServerConfig has changed"),
@@ -357,14 +349,11 @@ fn apply_server_config(config: &DiffArc<DynConfig>, new: &ServerConfig) {
     }
 }
 
-fn apply_letsencrypt_config(
-    config: &DiffArc<DynConfig>,
-    new: &DiffOption<DiffArc<AcmeConfig<Arc<Path>>>>,
-) {
+fn apply_letsencrypt_config(config: &Arc<DynConfig>, new: &Option<Arc<AcmeConfig<Arc<Path>>>>) {
     let is_letsencrypt_changed =
         config
             .letsencrypt
-            .try_set(|old: &DiffOption<DiffArc<AcmeConfig<Arc<Path>>>>| {
+            .try_set(|old: &Option<Arc<AcmeConfig<Arc<Path>>>>| {
                 match (old.as_deref(), new.as_deref()) {
                     (None, None) => false,
                     (None, Some(_)) | (Some(_), None) => true,

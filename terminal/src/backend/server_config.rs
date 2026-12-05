@@ -23,8 +23,6 @@ use tower_http::trace::TraceLayer;
 use tracing::Level;
 use tracing::enabled;
 use trz_gateway_common::dynamic_config::DynamicConfig;
-use trz_gateway_common::dynamic_config::has_diff::DiffArc;
-use trz_gateway_common::dynamic_config::mode::RO;
 use trz_gateway_common::security_configuration::SecurityConfig;
 use trz_gateway_common::security_configuration::certificate::cache::CachedCertificate;
 use trz_gateway_common::security_configuration::certificate::dynamic::DynamicCertificate;
@@ -49,7 +47,7 @@ use crate::api;
 
 #[nameth]
 pub struct TerminalBackendServer {
-    pub config: DiffArc<DynConfig>,
+    pub config: Arc<DynConfig>,
 
     /// The private Root CA is used to issue client certificates.
     /// But security relies on the signed extension.
@@ -70,7 +68,7 @@ pub struct TerminalBackendServer {
     pub tls_config: std::sync::Arc<DynamicConfig<TlsConfig, RO>>,
 
     /// Configuration for authentication
-    pub auth_config: DiffArc<DynamicConfig<DiffArc<AuthConfig>, RO>>,
+    pub auth_config: Arc<DynamicConfig<Arc<AuthConfig>, RO>>,
 
     pub active_challenges: ActiveChallenges,
 }

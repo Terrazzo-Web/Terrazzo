@@ -95,7 +95,7 @@ jobs:
 
   build-macos:
     needs: prepare
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 90
     env:
       TARGET: aarch64-apple-darwin

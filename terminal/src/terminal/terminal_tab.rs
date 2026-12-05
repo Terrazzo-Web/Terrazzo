@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::ops::Deref;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -47,6 +48,8 @@ pub struct TerminalTabInner {
     pub generation: XSignal<usize>,
     pub xtermjs: Mutex<Option<WithGenerationId<TerminalJsRc>>>,
     pub attachment_cancel: Mutex<Option<oneshot::Sender<()>>>,
+    pub is_connected: Cell<bool>,
+    pub activity: watch::WatchTx,
     #[expect(unused)]
     registrations: Consumers,
 }
@@ -123,6 +126,8 @@ impl TerminalTab {
             generation: XSignal::new("terminal-generation", 0),
             xtermjs: Mutex::new(None),
             attachment_cancel: Mutex::new(None),
+            is_connected: Cell::new(true),
+            activity: watch::WatchTx::new(),
             registrations,
         }))
     }
@@ -233,16 +238,12 @@ fn terminal_item2(this: TerminalTab, state: TerminalsState, generation: usize) -
         html: input_overlay_html,
         textarea: input_overlay_textarea,
     } = InputOverlay::new(send_to_terminal, focus_terminal);
-    let notify_mouse = watch::WatchTx::new();
-    let notify_mouse_rx = notify_mouse.subscribe();
+    let notify_mouse_rx = this.activity.subscribe();
     tag(
         class = style::TERMINAL,
         mouseenter = move |_| {
             autoclone!(this);
-            match notify_mouse.notify(()) {
-                Ok(()) => (),
-                Err(()) => warn!("Stream loop is gone!"),
-            }
+            this.recover();
             if is_input_overlay_open.get_value_untracked() {
                 input_overlay_textarea.try_with(|textarea| {
                     let () = textarea.focus().unwrap_or_else(|error| {
@@ -283,6 +284,17 @@ impl Deref for TerminalTabInner {
 }
 
 impl TerminalTabInner {
+    pub fn recover(&self) {
+        if !self.is_connected.replace(true) {
+            self.generation.update(|generation| Some(generation + 1));
+            return;
+        }
+        let _ = self.activity.notify(());
+        if let Some(xtermjs) = self.xtermjs.lock().or_throw("xtermjs").clone() {
+            xtermjs.fit();
+        }
+    }
+
     pub fn to_terminal_def(&self) -> TerminalDef {
         TerminalDef {
             address: self.address.clone(),

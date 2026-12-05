@@ -8,6 +8,7 @@ use terrazzo::envelope;
 use terrazzo::html;
 use terrazzo::prelude::*;
 use terrazzo::template;
+use terrazzo::widgets::resize_event::ResizeEvent;
 use terrazzo::widgets::tabs::TabsDescriptor as _;
 use terrazzo::widgets::tabs::TabsOptions;
 use terrazzo::widgets::tabs::TabsState as _;
@@ -75,11 +76,16 @@ pub fn terminals(template: XTemplate, tile: TilePtr) -> Consumers {
             let Some(current) = terminal_tabs.lookup_tab(&terminal_id) else {
                 return;
             };
+            current.recover();
             if state.tile.app.get_value_untracked() != App::Terminal {
                 return;
             }
             let client_address = &current.address.via;
             state.tile.remote.set(client_address.clone())
+        }))
+        .append(ResizeEvent::signal().add_subscriber(move |_| {
+            autoclone!(state);
+            state.recover_selected_terminal();
         }))
         .append(REFRESH.add_subscriber(move |()| {
             autoclone!(state);
@@ -108,6 +114,10 @@ pub fn render_terminals(state: TerminalsState, #[signal] terminal_tabs: Terminal
             class = (!terminal_tabs.tab_descriptors().is_empty()).then_some(style::HAS_TERMINALS),
             #[cfg(not(feature = "client-prod"))]
             class = "terminals",
+            mouseenter = move |_| {
+                autoclone!(state);
+                state.recover_selected_terminal();
+            },
             tabs(
                 terminal_tabs.clone(),
                 state.clone(),
@@ -314,6 +324,17 @@ async fn load_selected_terminal_tab(state: TerminalsState) {
 }
 
 impl TerminalsState {
+    fn recover_selected_terminal(&self) {
+        let selected = self.selected_tab.get_value_untracked();
+        if let Some(terminal) = self
+            .terminal_tabs
+            .get_value_untracked()
+            .lookup_tab(&selected)
+        {
+            terminal.recover();
+        }
+    }
+
     pub(crate) fn new(tile: TilePtr) -> Self {
         Self::from(TerminalsStateImpl {
             selected_tab: tile.terminal_ui.selected_tab.clone(),

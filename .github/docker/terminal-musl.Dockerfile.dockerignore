@@ -2,6 +2,8 @@
 bazel-*
 **/target
 **/node_modules
+# This tracked stylesheet is embedded in the standalone executable.
+!terminal/assets/jsdeps/node_modules/@xterm/xterm/css/xterm.css
 **/pkg
 dist
 .aws

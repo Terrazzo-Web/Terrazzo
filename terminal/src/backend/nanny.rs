@@ -19,8 +19,6 @@ type Error = Box<dyn std::error::Error + Send + Sync>;
 type Result<T> = std::result::Result<T, Error>;
 
 const RELEASES: &str = "https://api.github.com/repos/Terrazzo-Web/Terrazzo/releases?per_page=100";
-const CHECK_INTERVAL: Duration = Duration::from_secs(300);
-const RESTART_DELAY: Duration = Duration::from_secs(1);
 const MAX_DOWNLOAD: u64 = 512 * 1024 * 1024;
 
 fn sha256(bytes: &[u8]) -> String {
@@ -156,6 +154,7 @@ async fn supervise(
     source: Github,
     directory: &Path,
     interval: Duration,
+    restart_delay: Duration,
     shutdown: impl Future<Output = ()>,
 ) -> Result<()> {
     tokio::pin!(shutdown);
@@ -175,7 +174,7 @@ async fn supervise(
                 tracing::warn!(?status, "Terminal exited; restarting");
                 tokio::select! {
                     _ = &mut shutdown => return Ok(()),
-                    _ = tokio::time::sleep(RESTART_DELAY) => {}
+                    _ = tokio::time::sleep(restart_delay) => {}
                 }
                 child = spawn(&binary, &args)?;
             }
@@ -242,7 +241,7 @@ fn child_args(args: impl IntoIterator<Item = OsString>) -> Vec<OsString> {
 }
 
 #[tokio::main]
-pub async fn run() -> Result<()> {
+pub async fn run(check_interval: Duration, restart_delay: Duration) -> Result<()> {
     if !cfg!(all(target_os = "linux", target_arch = "x86_64")) {
         return Err("--action nanny requires x86-64 Linux release binaries".into());
     }
@@ -272,7 +271,8 @@ pub async fn run() -> Result<()> {
             url: RELEASES.into(),
         },
         directory.path(),
-        CHECK_INTERVAL,
+        check_interval,
+        restart_delay,
         async {
             tokio::select! { _ = terminate.recv() => {}, _ = interrupt.recv() => {} }
         },
@@ -281,5 +281,5 @@ pub async fn run() -> Result<()> {
 }
 
 #[cfg(test)]
-#[path = "nanny/tests.rs"]
+#[path = "nanny/nanny_tests.rs"]
 mod nanny_tests;

@@ -116,12 +116,6 @@ pub fn run_server() -> Result<(), RunServerError> {
         return Err(RunServerError::PasswordStdinRequiresSetPassword);
     }
 
-    if cli.action == Action::Nanny {
-        #[cfg(feature = "logs-panel")]
-        crate::logs::init_tracing()?;
-        return nanny::run().map_err(RunServerError::Nanny);
-    }
-
     #[cfg(feature = "debug")]
     if cli.action == Action::ListAssets {
         crate::assets::install::install_assets();
@@ -135,6 +129,16 @@ pub fn run_server() -> Result<(), RunServerError> {
         ConfigFile::default()
     }
     .merge(&cli);
+
+    if cli.action == Action::Nanny {
+        #[cfg(feature = "logs-panel")]
+        crate::logs::init_tracing()?;
+        return nanny::run(
+            config.server.nanny_check_interval,
+            config.server.nanny_restart_delay,
+        )
+        .map_err(RunServerError::Nanny);
+    }
 
     #[cfg(debug_assertions)]
     println!("Config: {config:#?}");

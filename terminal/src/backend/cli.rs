@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::time::Duration;
 
 use clap::Parser;
 use clap::ValueEnum;
@@ -9,6 +10,14 @@ pub struct Cli {
     /// Whether to start or stop the terrazzo-terminal daemon.
     #[arg(long, short, value_enum, default_value_t = Action::Run)]
     pub action: Action,
+
+    /// Time between nanny update checks (e.g. 5m). Defaults to 5m.
+    #[arg(long, value_parser = parse_positive_duration)]
+    pub nanny_check_interval: Option<Duration>,
+
+    /// Delay before the nanny restarts an exited terminal (e.g. 1s). Defaults to 1s.
+    #[arg(long, value_parser = humantime::parse_duration)]
+    pub nanny_restart_delay: Option<Duration>,
 
     /// Read the password for `set-password` from stdin instead of prompting.
     #[arg(long)]
@@ -107,4 +116,12 @@ pub enum Action {
     /// Lists all installed asset source paths
     #[cfg(feature = "debug")]
     ListAssets,
+}
+
+fn parse_positive_duration(value: &str) -> Result<Duration, String> {
+    let duration = humantime::parse_duration(value).map_err(|error| error.to_string())?;
+    if duration.is_zero() {
+        return Err("Duration must be greater than zero".into());
+    }
+    Ok(duration)
 }

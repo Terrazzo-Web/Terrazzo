@@ -148,6 +148,7 @@ async fn restarts_killed_child_then_downloads_and_runs_upgrade_with_same_argumen
             source,
             &task_directory,
             Duration::from_millis(40),
+            Duration::from_millis(20),
             async {
                 let _ = stopped.await;
             },
@@ -262,6 +263,7 @@ async fn failed_upgrade_launch_restores_previous_binary() {
             source,
             &task_directory,
             Duration::from_millis(100),
+            Duration::from_millis(20),
             async {
                 let _ = stopped.await;
             },

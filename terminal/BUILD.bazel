@@ -377,7 +377,7 @@ rust_test(
     name = "nanny-test",
     srcs = [
         "src/backend/nanny.rs",
-        "src/backend/nanny/tests.rs",
+        "src/backend/nanny/nanny_tests.rs",
     ],
     crate_root = "src/backend/nanny.rs",
     edition = "2024",

@@ -34,6 +34,7 @@ jobs:
   bazel-build:
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
     name: Bazel build and test
@@ -58,6 +59,15 @@ jobs:
         run: |
           export PROTOC=$(which protoc)
           bazel test --lockfile_mode=error --action_env=PROTOC --flaky_test_attempts=3 --test_output=errors --verbose_failures -c opt $(bazel query 'attr("tags", "opt_mode", //...)')
+      - name: Upload Bazel test diagnostics
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: bazel-test-diagnostics-${{ matrix.os }}-${{ github.run_attempt }}
+          path: bazel-testlogs/**
+          retention-days: 7
+          if-no-files-found: warn
+
       - name: Buildifier check
         run: bazel run //bazel:buildifier_check
   publish-dry-run:

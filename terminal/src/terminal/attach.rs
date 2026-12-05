@@ -45,16 +45,19 @@ pub fn attach(
     let _span = info_span!("XTermJS", %terminal_id).entered();
     let element = template.element();
     if let Some(IS_ATTACHED) = element.get_attribute(XTERMJS_ATTR).as_deref() {
-        if terminal_tab.selected.get_value_untracked()
-            && let Some(xtermjs) = terminal_tab
-                .xtermjs
-                .lock()
-                .or_throw("xtermjs.lock()")
-                .clone()
-        {
-            info!("Focus and fit size");
-            xtermjs.focus();
-            xtermjs.fit();
+        match terminal_tab.xtermjs.lock().or_throw("xtermjs").clone() {
+            Some(xtermjs) => {
+                if terminal_tab.selected.get_value_untracked() {
+                    info!("Focus and fit size");
+                    xtermjs.focus();
+                    xtermjs.fit();
+                }
+            }
+            None => warn!(
+                %terminal_id,
+                is_connected = terminal_tab.is_connected.get(),
+                "Terminal is marked attached but its Xterm handle is missing"
+            ),
         }
         return Consumers::default();
     }
@@ -65,6 +68,20 @@ pub fn attach(
     info!("Attaching XTermJS");
     let xtermjs = WithGenerationId::from(TerminalJsRc::new());
     *terminal_tab.xtermjs.lock().or_throw("xtermjs") = Some(xtermjs.clone());
+    terminal_tab.is_connected.set(true);
+    let attachment_cleanup = scopeguard::guard(
+        (terminal_tab.clone(), element.clone(), xtermjs.generation_id),
+        |(terminal_tab, element, generation_id)| {
+            let mut lock = terminal_tab.xtermjs.lock().or_throw("xtermjs");
+            if let Some(xtermjs) = &*lock
+                && xtermjs.generation_id <= generation_id
+            {
+                *lock = None;
+                terminal_tab.is_connected.set(false);
+                let _ = element.remove_attribute(XTERMJS_ATTR);
+            }
+        },
+    );
     let attachment_cancel = make_attachment_cancel(&terminal_tab);
     xtermjs.open(&element);
     let (input_tx, input_rx) = mpsc::unbounded();
@@ -74,6 +91,7 @@ pub fn attach(
     let on_title_change = xtermjs.do_on_title_change(terminal_tab.title.clone());
     let selected = terminal_tab.selected.get_value_untracked();
     let io = async move {
+        let _attachment_cleanup = attachment_cleanup;
         let (initialized_tx, initialized_rx) = oneshot::channel();
         let stream_loop = xtermjs.stream_loop(state, terminal_def, initialized_tx, notify_mouse);
         let write_loop = write_loop(&terminal_address, input_rx, initialized_rx);
@@ -87,17 +105,12 @@ pub fn attach(
         // TODO: If write fails, we should not close the tab
         select! {
             () = stream_loop.fuse() => info!("Stream loop closed"),
-            () = write_loop.fuse() => info!("Write loop closed"),
+            () = write_loop.fuse() => {
+                info!("Write loop closed");
+                let _ = crate::api::client::login::login(None).await;
+            },
             _ = attachment_cancel.fuse() => info!("Attachment replaced"),
         };
-        {
-            let mut lock = terminal_tab.xtermjs.lock().or_throw("xtermjs");
-            if let Some(xtermjs_old) = &*lock
-                && xtermjs_old.generation_id <= xtermjs.generation_id
-            {
-                *lock = None;
-            }
-        }
         drop(unsubscribe_resize_event);
         drop(on_snapshot);
         drop(on_title_change);
@@ -210,18 +223,12 @@ impl TerminalJs {
         let span = debug_span!("StreamLoop", terminal_address = %terminal_def.address);
         async {
             debug!("Start");
-            let did_initialize = std::cell::Cell::new(false);
-            let on_init = |process, capacity, snapshot| {
-                did_initialize.set(true);
-                async move {
-                    self.initialize(process, capacity, serde_json::to_string(&snapshot).unwrap())
-                        .await;
-                    self.fit();
-                    let _ = initialized.send(());
-                }
+            let on_init = |process, capacity, snapshot| async move {
+                self.initialize(process, capacity, serde_json::to_string(&snapshot).unwrap())
+                    .await;
+                self.fit();
+                let _ = initialized.send(());
             };
-            let editor_terminal = terminal_def.base_path.is_some();
-            let terminal_id = terminal_def.address.id.clone();
             let eos = terminal_api::stream(
                 state.clone(),
                 terminal_def,
@@ -234,9 +241,10 @@ impl TerminalJs {
                 Ok(()) => info!("End"),
                 Err(error) => {
                     warn!("Failed: {error}");
-                    if editor_terminal && !did_initialize.get() {
-                        state.on_eos(&terminal_id);
-                    }
+                    // Server-function requests do not use send_request's 401 handler.
+                    // Revalidate through the shared login path so expired sessions
+                    // show the login page, while network failures remain retryable.
+                    let _ = crate::api::client::login::login(None).await;
                 }
             }
         }

@@ -21,6 +21,12 @@ type Result<T> = std::result::Result<T, Error>;
 const RELEASES: &str = "https://api.github.com/repos/Terrazzo-Web/Terrazzo/releases?per_page=100";
 const MAX_DOWNLOAD: u64 = 512 * 1024 * 1024;
 
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+const RELEASE_PLATFORM: &str = "x86_64-musl";
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+const RELEASE_PLATFORM: &str = "aarch64-macos";
+
 fn sha256(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
         .iter()
@@ -71,7 +77,7 @@ impl Github {
             .into_iter()
             .filter_map(|release| {
                 let version = Version::parse(release.tag_name.strip_prefix('v')?).ok()?;
-                let archive = format!("terrazzo-terminal-x86_64-musl-{version}.tar.gz");
+                let archive = format!("terrazzo-terminal-{RELEASE_PLATFORM}-{version}.tar.gz");
                 if release.draft
                     || release.prerelease
                     || !version.pre.is_empty()
@@ -242,9 +248,6 @@ fn child_args(args: impl IntoIterator<Item = OsString>) -> Vec<OsString> {
 
 #[tokio::main]
 pub async fn run(check_interval: Duration, restart_delay: Duration) -> Result<()> {
-    if !cfg!(all(target_os = "linux", target_arch = "x86_64")) {
-        return Err("--action nanny requires x86-64 Linux release binaries".into());
-    }
     let mut terminate = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;
     let binary = std::env::current_exe()?;

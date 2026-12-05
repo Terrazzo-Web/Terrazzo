@@ -30,8 +30,8 @@ impl Mock {
         gzip.write_all(&archive.into_inner().unwrap()).unwrap();
         let archive = gzip.finish().unwrap();
         let checksum = format!(
-            "{}  terrazzo-terminal-x86_64-musl-9.0.0.tar.gz\n",
-            sha256(&archive)
+            "{}  terrazzo-terminal-{RELEASE_PLATFORM}-9.0.0.tar.gz\n",
+            sha256(&archive),
         );
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
@@ -81,7 +81,7 @@ impl Mock {
         *self.response.lock().unwrap() = serde_json::to_vec(&serde_json::json!([{
             "tag_name": "v9.0.0", "draft": false, "prerelease": false,
             "assets": [
-                {"name": "terrazzo-terminal-x86_64-musl-9.0.0.tar.gz", "browser_download_url": format!("{}/archive", self.url)},
+                {"name": format!("terrazzo-terminal-{RELEASE_PLATFORM}-9.0.0.tar.gz"), "browser_download_url": format!("{}/archive", self.url)},
                 {"name": "SHA256SUMS", "browser_download_url": format!("{}/checksum", self.url)}
             ]
         }])).unwrap();
@@ -230,7 +230,7 @@ async fn rejects_bad_checksum_without_staging_and_ignores_old_or_incomplete_rele
     );
     mock.publish();
     *mock.checksum.lock().unwrap() = format!(
-        "{}  terrazzo-terminal-x86_64-musl-9.0.0.tar.gz\n",
+        "{}  terrazzo-terminal-{RELEASE_PLATFORM}-9.0.0.tar.gz\n",
         "0".repeat(64)
     )
     .into_bytes();

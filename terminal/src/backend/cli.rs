@@ -98,7 +98,7 @@ pub enum Action {
     #[default]
     Run,
 
-    /// Supervise the foreground server and automatically install Linux release updates
+    /// Supervise the foreground server and automatically install platform-matching release updates
     Nanny,
 
     /// Run the server in the background as a daemon

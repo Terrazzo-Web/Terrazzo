@@ -334,14 +334,15 @@ SCSS.
 
 ## Automatic upgrades with the nanny
 
-On x86-64 Linux:
+On x86-64 Linux (glibc or musl) or Apple Silicon macOS:
 
 ```sh
 ./terrazzo-terminal --action nanny --config-file /path/to/config.toml
 ```
 
 The nanny restarts the terminal when it exits and installs newer stable GitHub
-releases, keeping the same configuration. Upgrades interrupt active sessions
+releases for its OS and architecture, keeping the same configuration.
+Upgrades interrupt active sessions
 and require a writable binary directory. SIGINT or SIGTERM stops both processes.
 
 Configure timings in the existing `[server]` section (defaults shown):

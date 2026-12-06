@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use serde::Deserialize;
 use serde::Serialize;
-use tokio::sync::watch;
 use trz_gateway_common::certificate_info::CertificateInfo;
+use trz_gateway_common::dynamic_config::DynamicConfig;
 
 use super::types::ConfigTypes;
 use super::types::RuntimeTypes;
@@ -57,18 +57,18 @@ pub struct MeshWebRtcConfig<T: ConfigTypes = RuntimeTypes> {
 }
 
 #[derive(Clone)]
-pub struct DynamicMeshConfig(watch::Receiver<Option<Arc<MeshConfig>>>);
+pub struct DynamicMeshConfig(DynamicConfig<Option<Arc<MeshConfig>>>);
 
 impl Deref for DynamicMeshConfig {
-    type Target = watch::Receiver<Option<Arc<MeshConfig>>>;
+    type Target = DynamicConfig<Option<Arc<MeshConfig>>>;
 
     fn deref(&self) -> &Self::Target {
         &self.0
     }
 }
 
-impl From<watch::Receiver<Option<Arc<MeshConfig>>>> for DynamicMeshConfig {
-    fn from(value: watch::Receiver<Option<Arc<MeshConfig>>>) -> Self {
+impl From<DynamicConfig<Option<Arc<MeshConfig>>>> for DynamicMeshConfig {
+    fn from(value: DynamicConfig<Option<Arc<MeshConfig>>>) -> Self {
         Self(value)
     }
 }

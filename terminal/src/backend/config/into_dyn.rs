@@ -15,6 +15,7 @@ use tracing::trace;
 use tracing::warn;
 use trz_gateway_common::dynamic_config::DynamicConfig;
 use trz_gateway_common::dynamic_config::DynamicConfigView as _;
+use trz_gateway_common::dynamic_config::HasDiff as _;
 use trz_gateway_server::server::acme::AcmeConfig;
 use trz_gateway_server::server::acme::DynamicAcmeConfig;
 
@@ -24,15 +25,54 @@ use super::DynConfig;
 use super::mesh::DynamicMeshConfig;
 use super::server::DynamicServerConfig;
 use crate::backend::cli::Cli;
+use crate::backend::config::ConfigImpl;
 use crate::backend::config::server::ServerConfig;
 
 impl Config {
     #[autoclone]
     pub fn into_dyn(self, cli: Arc<Cli>) -> Arc<DynConfig> {
         let config = DynamicConfig::from(Arc::from(self));
-        let server = DynamicServerConfig::from(config.view(|config| config.server.clone()));
-        let mesh = DynamicMeshConfig::from(config.view(|config| config.mesh.clone()));
-        let letsencrypt = DynamicAcmeConfig::from(config.view(|config| config.letsencrypt.clone()));
+
+        let server = DynamicServerConfig::from(config.derive(
+            |config| config.server.clone(),
+            |config, server_config| {
+                if config.server.is_same(server_config) {
+                    return None;
+                }
+                debug!("Updated server config");
+                Some(Arc::from(Config::from(ConfigImpl {
+                    server: server_config.clone(),
+                    ..(**config).clone()
+                })))
+            },
+        ));
+        let mesh = DynamicMeshConfig::from(config.derive(
+            |config| config.mesh.clone(),
+            |config, mesh_config| {
+                if config.mesh.is_same(mesh_config) {
+                    return None;
+                }
+                debug!("Updated mesh config");
+                Some(Arc::from(Config::from(ConfigImpl {
+                    mesh: mesh_config.clone(),
+                    ..(**config).clone()
+                })))
+            },
+        ));
+        let letsencrypt = DynamicAcmeConfig::from(config.derive(
+            |config| config.letsencrypt.clone(),
+            |config, letsencrypt| {
+                if config.letsencrypt.is_same(letsencrypt) {
+                    return None;
+                }
+                debug!("Updated letsencrypt config");
+                Some(Arc::from(Config::from(ConfigImpl {
+                    letsencrypt: letsencrypt.clone(),
+                    ..(**config).clone()
+                })))
+            },
+        ));
+
         let config_file_path = cli.config_file.to_owned();
         let write_config_file_on_change = config.view(move |config| {
             autoclone!(config_file_path);
@@ -230,104 +270,91 @@ fn config_file_last_modified(config_file_path: &Path) -> Option<SystemTime> {
 }
 
 fn apply_server_config(config: &Arc<DynConfig>, new: &ServerConfig) {
-    let is_server_changed = config.server.try_set(|old| {
-        let mut result = Err(());
-        fn get_or_init<'t>(
-            old: &ServerConfig,
-            result: &'t mut Result<ServerConfig, ()>,
-        ) -> &'t mut ServerConfig {
-            match result {
-                Ok(r) => r,
-                Err(()) => {
-                    *result = Ok(old.clone());
-                    return result.as_mut().unwrap();
-                }
-            }
-        }
-        if new.password != old.password {
-            info!("Changed: password");
-            let result = get_or_init(old, &mut result);
-            result.password = new.password.clone();
-        }
-        if new.token_lifetime != old.token_lifetime {
-            info!("Changed: token_lifetime");
-            let result = get_or_init(old, &mut result);
-            result.token_lifetime = new.token_lifetime;
-        }
-        if new.token_refresh != old.token_refresh {
-            info!("Changed: token_refresh");
-            let result = get_or_init(old, &mut result);
-            result.token_refresh = new.token_refresh;
-        }
-        if new.config_file_watcher != old.config_file_watcher {
-            info!("Changed: config_file_watcher");
-            let result = get_or_init(old, &mut result);
-            result.config_file_watcher = new.config_file_watcher;
-        }
-        if new.config_file_poll_strategy != old.config_file_poll_strategy {
-            info!("Changed: config_file_poll_strategy");
-            let result = get_or_init(old, &mut result);
-            result.config_file_poll_strategy = new.config_file_poll_strategy.clone();
-        }
-        if new.terminal_shell != old.terminal_shell {
-            info!("Changed: terminal_shell");
-            let result = get_or_init(old, &mut result);
-            result.terminal_shell = new.terminal_shell.clone();
-        }
-        if new.terminal_cd != old.terminal_cd {
-            info!("Changed: terminal_cd");
-            let result = get_or_init(old, &mut result);
-            result.terminal_cd = new.terminal_cd.clone();
-        }
-        if new.trash != old.trash {
-            info!("Changed: trash");
-            let result = get_or_init(old, &mut result);
-            result.trash = new.trash.clone();
-        }
-        if new.git_trash != old.git_trash {
-            info!("Changed: git_trash");
-            let result = get_or_init(old, &mut result);
-            result.git_trash = new.git_trash.clone();
-        }
-        if new.tantivy_cache != old.tantivy_cache {
-            info!("Changed: tantivy_cache");
-            let result = get_or_init(old, &mut result);
-            result.tantivy_cache = new.tantivy_cache.clone();
-        }
-        if new.search_index_refresh != old.search_index_refresh {
-            info!("Changed: search_index_refresh");
-            let result = get_or_init(old, &mut result);
-            result.search_index_refresh = new.search_index_refresh;
-        }
-        if new.search_index_stale_after != old.search_index_stale_after {
-            info!("Changed: search_index_stale_after");
-            let result = get_or_init(old, &mut result);
-            result.search_index_stale_after = new.search_index_stale_after;
-        }
+    let is_server_changed = config.server.tx.send_if_modified(|value| {
+        let mut modified: Option<ServerConfig> = None;
 
-        return result.map(Arc::from);
+        fn get(modified: &mut Option<ServerConfig>) -> &mut ServerConfig {
+            if let Some(modified) = modified.as_mut() {
+                modified
+            } else {
+                modified.insert(value.as_ref().clone())
+            }
+        };
+
+        let modified = &mut modified;
+        if new.password != value.password {
+            info!("Changed: password");
+            get(modified).password = new.password.clone();
+        }
+        if new.token_lifetime != value.token_lifetime {
+            info!("Changed: token_lifetime");
+            get(modified).token_lifetime = new.token_lifetime;
+        }
+        if new.token_refresh != value.token_refresh {
+            info!("Changed: token_refresh");
+            get(modified).token_refresh = new.token_refresh;
+        }
+        if new.config_file_watcher != value.config_file_watcher {
+            info!("Changed: config_file_watcher");
+            get(modified).config_file_watcher = new.config_file_watcher;
+        }
+        if new.config_file_poll_strategy != value.config_file_poll_strategy {
+            info!("Changed: config_file_poll_strategy");
+            get(modified).config_file_poll_strategy = new.config_file_poll_strategy.clone();
+        }
+        if new.terminal_shell != value.terminal_shell {
+            info!("Changed: terminal_shell");
+            get(modified).terminal_shell = new.terminal_shell.clone();
+        }
+        if new.terminal_cd != value.terminal_cd {
+            info!("Changed: terminal_cd");
+            get(modified).terminal_cd = new.terminal_cd.clone();
+        }
+        if new.trash != value.trash {
+            info!("Changed: trash");
+            get(modified).trash = new.trash.clone();
+        }
+        if new.git_trash != value.git_trash {
+            info!("Changed: git_trash");
+            get(modified).git_trash = new.git_trash.clone();
+        }
+        if new.tantivy_cache != value.tantivy_cache {
+            info!("Changed: tantivy_cache");
+            get(modified).tantivy_cache = new.tantivy_cache.clone();
+        }
+        if new.search_index_refresh != value.search_index_refresh {
+            info!("Changed: search_index_refresh");
+            get(modified).search_index_refresh = new.search_index_refresh;
+        }
+        if new.search_index_stale_after != value.search_index_stale_after {
+            info!("Changed: search_index_stale_after");
+            get(modified).search_index_stale_after = new.search_index_stale_after;
+        }
+        drop(get);
+
+        modified
+            .take()
+            .inspect(|modified| *value = modified.clone().into())
+            .is_some()
     });
-    match is_server_changed {
-        Ok(()) => info!("ServerConfig has changed"),
-        Err(()) => debug!("ServerConfig hasn't changed"),
+    if is_server_changed {
+        info!("ServerConfig has changed")
+    } else {
+        debug!("ServerConfig hasn't changed")
     }
 }
 
 fn apply_letsencrypt_config(config: &Arc<DynConfig>, new: &Option<Arc<AcmeConfig<Arc<Path>>>>) {
-    let is_letsencrypt_changed =
-        config
-            .letsencrypt
-            .try_set(|old: &Option<Arc<AcmeConfig<Arc<Path>>>>| {
-                match (old.as_deref(), new.as_deref()) {
-                    (None, None) => false,
-                    (None, Some(_)) | (Some(_), None) => true,
-                    (Some(old), Some(new)) => old != new,
-                }
-                .then(|| new.clone())
-                .ok_or(())
-            });
-    match is_letsencrypt_changed {
-        Ok(()) => info!("Let's Encrypt config has changed"),
-        Err(()) => debug!("Let's Encrypt config hasn't changed"),
+    let is_letsencrypt_changed = config.letsencrypt.tx.send_if_modified(|old| {
+        if old.is_same(new) {
+            return false;
+        }
+        *old = new.clone();
+        return true;
+    });
+    if is_letsencrypt_changed {
+        info!("Let's Encrypt config has changed")
+    } else {
+        debug!("Let's Encrypt config hasn't changed")
     }
 }

@@ -67,23 +67,24 @@ impl<T> DynamicConfig<T> {
     {
         let mut base_rx = self.rx.clone();
         let base_tx = self.tx.clone();
-
         let mut base_live = self.live.subscribe();
+
         let (derived_tx, derived_rx) = watch::channel(to(&*base_rx.borrow_and_update()));
         let derived_tx2 = derived_tx.clone();
+        let (derived_live_tx, mut derived_live_rx) = watch::channel(());
+
         tokio::spawn(async move {
-            let mut base_live_changed = pin!(base_live.changed());
+            let mut derived_live_changed = pin!(derived_live_rx.changed());
             loop {
                 {
                     let base_rx_changed = pin!(base_rx.changed());
-                    let futures::future::Either::Left((Ok(()), base_live_changed2)) =
-                        futures::future::select(base_rx_changed, base_live_changed).await
+                    let futures::future::Either::Left((Ok(()), derived_live_changed2)) =
+                        futures::future::select(base_rx_changed, derived_live_changed).await
                     else {
-                        // base dropped
-                        eprintln!("base dropped");
+                        // derived dropped
                         break;
                     };
-                    base_live_changed = base_live_changed2;
+                    derived_live_changed = derived_live_changed2;
                 }
                 match derived_tx2.send(to(&*base_rx.borrow_and_update())) {
                     Ok(()) => (),
@@ -92,21 +93,19 @@ impl<T> DynamicConfig<T> {
             }
         });
 
-        let (derived_live_tx, mut derived_live_rx) = watch::channel(());
         let mut derived_rx2 = derived_rx.clone();
         tokio::spawn(async move {
-            let mut derived_live_changed = pin!(derived_live_rx.changed());
+            let mut base_live_changed = pin!(base_live.changed());
             loop {
                 {
                     let base_rx_changed = pin!(derived_rx2.changed());
-                    let futures::future::Either::Left((Ok(()), derived_live_changed2)) =
-                        futures::future::select(base_rx_changed, derived_live_changed).await
+                    let futures::future::Either::Left((Ok(()), base_live_changed2)) =
+                        futures::future::select(base_rx_changed, base_live_changed).await
                     else {
-                        eprintln!("derived dropped");
-                        // derived dropped
+                        // base dropped
                         break;
                     };
-                    derived_live_changed = derived_live_changed2;
+                    base_live_changed = base_live_changed2;
                 }
 
                 if base_tx.receiver_count() == 0 {
@@ -199,6 +198,8 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for DynamicConfig<T> {
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
+    use std::time::Duration;
+    use std::time::Instant;
 
     use crate::dynamic_config::DynamicConfigView as _;
 
@@ -240,6 +241,10 @@ mod tests {
         let mut derived_live = derived.live.subscribe();
         drop(derived);
         derived_live.changed().await.unwrap_err();
+        let ttl = Instant::now();
+        while main.tx.receiver_count() != 2 && ttl.elapsed() < Duration::from_secs(5) {
+            tokio::time::sleep(Duration::from_millis(100)).await
+        }
         assert_eq!(2, main.tx.receiver_count());
     }
 

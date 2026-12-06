@@ -5,9 +5,9 @@ use std::sync::Mutex;
 use openssl::asn1::Asn1Time;
 use tempfile::TempDir;
 use terrazzo_fixture::Fixture;
+use tokio::sync::watch;
 use tracing::debug;
 use trz_gateway_common::certificate_info::CertificateInfo;
-use trz_gateway_common::dynamic_config::DynamicConfig;
 use trz_gateway_common::security_configuration::SecurityConfig;
 use trz_gateway_common::security_configuration::certificate::CertificateConfig as _;
 use trz_gateway_common::security_configuration::certificate::pem::PemCertificate;
@@ -96,10 +96,10 @@ impl GatewayConfig for TestGatewayConfig {
         self.tls_config.clone()
     }
 
-    type ClientCertificateIssuerConfig = Arc<DynamicConfig<Self::TlsConfig>>;
+    type ClientCertificateIssuerConfig = watch::Receiver<Self::TlsConfig>;
     fn client_certificate_issuer(&self) -> Self::ClientCertificateIssuerConfig {
         // The signing certificate is the same as the TLS server certificate.
-        Arc::new(DynamicConfig::from(self.tls_config.clone()))
+        watch::channel(self.tls_config.clone()).1
     }
 }
 

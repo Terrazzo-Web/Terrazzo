@@ -104,7 +104,7 @@ impl<I, O> RemoteFn<I, O> {
 
             return Ok(response);
         }
-        .instrument(debug_span!("RemoteFn"))
+        .instrument(debug_span!("StreamingRemoteFn"))
         .await
     }
 }

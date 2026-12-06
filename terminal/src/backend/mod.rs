@@ -30,8 +30,7 @@ use trz_gateway_client::load_client_certificate::make_client_certificate;
 use trz_gateway_client::load_client_certificate::store_client_certificate;
 use trz_gateway_client::tunnel_config::TunnelConfig;
 use trz_gateway_common::crypto_provider::crypto_provider;
-use trz_gateway_common::dynamic_config::has_diff::DiffArc;
-use trz_gateway_common::dynamic_config::has_diff::DiffOption;
+use trz_gateway_common::dynamic_config::DynamicConfigView as _;
 use trz_gateway_common::handle::ServerHandle;
 use trz_gateway_common::handle::ServerStopError;
 use trz_gateway_common::notify_once;
@@ -79,15 +78,15 @@ const MIN_CERTIFICATE_RENEWAL_DELAY: Duration = if cfg!(debug_assertions) {
 
 pub struct Server {
     gateway: Arc<GatewayServer>,
-    config: DiffArc<DynConfig>,
+    config: Arc<DynConfig>,
 }
 
 impl Server {
-    pub fn new(gateway: Arc<GatewayServer>, config: DiffArc<DynConfig>) -> Self {
+    pub fn new(gateway: Arc<GatewayServer>, config: Arc<DynConfig>) -> Self {
         Self { gateway, config }
     }
 
-    pub fn config(&self) -> &DiffArc<DynConfig> {
+    pub fn config(&self) -> &Arc<DynConfig> {
         &self.config
     }
 }
@@ -133,11 +132,7 @@ pub fn run_server() -> Result<(), RunServerError> {
     if cli.action == Action::Nanny {
         #[cfg(feature = "logs-panel")]
         crate::logs::init_tracing()?;
-        return nanny::run(
-            config.server.nanny_check_interval,
-            config.server.nanny_restart_delay,
-        )
-        .map_err(RunServerError::Nanny);
+        return nanny::run(config.server.clone()).map_err(RunServerError::Nanny);
     }
 
     #[cfg(debug_assertions)]
@@ -180,7 +175,7 @@ async fn run_server_async(cli: Cli, config: Config) -> Result<(), RunServerError
         return Ok(server_config.set_password(cli.password_stdin)?);
     }
 
-    crate::tiles::api::state::initialize(server_config.with(|config| config.tiles_file.clone()))
+    crate::tiles::api::state::initialize(server_config.borrow().tiles_file.clone())
         .await
         .map_err(RunServerError::Tiles)?;
 
@@ -251,7 +246,7 @@ pub struct EnableTracingError;
 #[autoclone]
 async fn run_client_async(
     cli: Arc<Cli>,
-    config: DiffArc<DynConfig>,
+    config: Arc<DynConfig>,
     server: Arc<Server>,
 ) -> Result<ServerHandle<()>, RunClientError> {
     let (shutdown_rx, terminated_tx, handle) = ServerHandle::new("Dynamic Client");
@@ -262,7 +257,7 @@ async fn run_client_async(
     let dynamic_mesh_config = config.mesh.clone();
     let dynamic_client = config.mesh.view(move |mesh| {
         debug!("Refresh mesh config");
-        if let Some(mesh) = (**mesh).clone() {
+        if let Some(mesh) = mesh.clone() {
             let auth_code = Arc::new(Mutex::new(auth_code.clone()));
 
             let (abort_client_tx, abort_client_rx) = notify_once::channel();
@@ -323,9 +318,9 @@ async fn run_client_async(
                 return Ok(());
             };
             tokio::spawn(client_task.instrument(info_span!("Client")));
-            DiffOption::from(DiffArc::from(abort_client_tx))
+            Option::from(Arc::from(abort_client_tx))
         } else {
-            None.into()
+            None
         }
     });
 
@@ -396,21 +391,23 @@ async fn schedule_client_certificate_renewal(
         else {
             continue;
         };
-        let renewed = dynamic_mesh_config.with(|mesh| {
-            if let Some(mesh) = &**mesh {
+        let renewed = {
+            let mesh = dynamic_mesh_config.borrow();
+            if let Some(mesh) = mesh.as_ref() {
                 let result = store_client_certificate(
                     mesh.client_certificate_paths().as_ref(),
                     new_certificate,
                 );
-                return result
+                result
                     .inspect(|_pem| info!("Renewed the client certificate"))
                     .inspect_err(|error| {
                         warn!("Failed to store the new client certificate: {error}")
                     })
-                    .is_ok();
+                    .is_ok()
+            } else {
+                false
             }
-            false
-        });
+        };
         if renewed {
             // Force restart the client
             let dynamic_mesh_config = dynamic_mesh_config.clone();

@@ -70,11 +70,14 @@ remote_fn_service::streaming::declare_remote_fn!(
     (Arc<Path>, String),
     FileMetadata,
     |server, (base, input)| {
-        let settings = server.config().server.with(|server| IndexSettings {
-            cache_dir: server.tantivy_cache.clone(),
-            refresh_interval: server.search_index_refresh,
-            stale_after: server.search_index_stale_after,
-        });
+        let settings = {
+            let server = server.config().server.borrow();
+            IndexSettings {
+                cache_dir: server.tantivy_cache.clone(),
+                refresh_interval: server.search_index_refresh,
+                stale_after: server.search_index_stale_after,
+            }
+        };
         futures::stream::once(async move {
             let span = info_span!("Search", ?base, ?input);
             match search_impl(base, input, settings).instrument(span).await {

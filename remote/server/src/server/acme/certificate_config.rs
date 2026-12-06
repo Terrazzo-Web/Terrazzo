@@ -20,8 +20,6 @@ use tracing::info_span;
 use tracing::warn;
 use trz_gateway_common::certificate_info::CertificateInfo;
 use trz_gateway_common::certificate_info::X509CertificateInfo;
-use trz_gateway_common::dynamic_config::has_diff::DiffArc;
-use trz_gateway_common::dynamic_config::has_diff::DiffOption;
 use trz_gateway_common::security_configuration::certificate::CertificateConfig;
 use trz_gateway_common::security_configuration::common::parse_pem_certificates;
 use trz_gateway_common::x509::time::asn1_to_system_time;
@@ -37,7 +35,7 @@ use crate::server::acme::get_certificate::GetAcmeCertificateResult;
 #[derive(Clone)]
 pub struct AcmeCertificateConfig<P = PathBuf> {
     acme_config_dyn: DynamicAcmeConfig<P>,
-    acme_config: DiffArc<AcmeConfig<P>>,
+    acme_config: Arc<AcmeConfig<P>>,
     state: Arc<std::sync::Mutex<AcmeCertificateState>>,
     active_challenges: ActiveChallenges,
     certificate_renewal_threshold: Duration,
@@ -49,7 +47,7 @@ where
 {
     pub fn new(
         acme_config_dyn: DynamicAcmeConfig<P>,
-        acme_config: DiffArc<AcmeConfig<P>>,
+        acme_config: Arc<AcmeConfig<P>>,
         active_challenges: ActiveChallenges,
         certificate_renewal_threshold: Duration,
     ) -> Self {
@@ -202,10 +200,8 @@ where
             .inspect_err(|error| {
                 self.acme_config_dyn.set(|old| {
                     warn!("The cached certificate was invalid: {error}");
-                    let Some(old) = &**old else {
-                        return DiffOption::default();
-                    };
-                    DiffOption::from(DiffArc::from(AcmeConfig {
+                    let Some(old) = old else { return None };
+                    Option::from(Arc::from(AcmeConfig {
                         certificate: None,
                         ..AcmeConfig::clone(old)
                     }))
@@ -214,11 +210,9 @@ where
 
             if let Some(new_credentials) = result.credentials {
                 self.acme_config_dyn.set(|old| {
-                    let Some(old) = &**old else {
-                        return DiffOption::default();
-                    };
+                    let Some(old) = old else { return None };
                     info!("Update Let's Encrypt account");
-                    DiffOption::from(DiffArc::from(AcmeConfig {
+                    Option::from(Arc::from(AcmeConfig {
                         credentials: Some(new_credentials).into(),
                         certificate: Some(result.certificate.certificate.clone()),
                         ..AcmeConfig::clone(old)
@@ -227,11 +221,9 @@ where
             } else if Some(&result.certificate.certificate) != self.acme_config.certificate.as_ref()
             {
                 self.acme_config_dyn.set(|old| {
-                    let Some(old) = &**old else {
-                        return DiffOption::default();
-                    };
+                    let Some(old) = old else { return None };
                     info!("Update Let's Encrypt certificate");
-                    DiffOption::from(DiffArc::from(AcmeConfig {
+                    Option::from(Arc::from(AcmeConfig {
                         certificate: Some(result.certificate.certificate.clone()),
                         ..AcmeConfig::clone(old)
                     }))

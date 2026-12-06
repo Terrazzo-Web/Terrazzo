@@ -18,13 +18,11 @@ use terrazzo::http::header::AUTHORIZATION;
 use terrazzo::http::header::IF_NONE_MATCH;
 use terrazzo::http::uri::Scheme;
 use terrazzo::static_assets;
+use tokio::sync::watch;
 use tower_http::sensitive_headers::SetSensitiveRequestHeadersLayer;
 use tower_http::trace::TraceLayer;
 use tracing::Level;
 use tracing::enabled;
-use trz_gateway_common::dynamic_config::DynamicConfig;
-use trz_gateway_common::dynamic_config::has_diff::DiffArc;
-use trz_gateway_common::dynamic_config::mode::RO;
 use trz_gateway_common::security_configuration::SecurityConfig;
 use trz_gateway_common::security_configuration::certificate::cache::CachedCertificate;
 use trz_gateway_common::security_configuration::certificate::dynamic::DynamicCertificate;
@@ -49,7 +47,7 @@ use crate::api;
 
 #[nameth]
 pub struct TerminalBackendServer {
-    pub config: DiffArc<DynConfig>,
+    pub config: Arc<DynConfig>,
 
     /// The private Root CA is used to issue client certificates.
     /// But security relies on the signed extension.
@@ -67,10 +65,10 @@ pub struct TerminalBackendServer {
     ///
     /// Either way the certificate used by the Terrazzo Gateway to [sign](GatewayConfig::client_certificate_issuer)
     /// the extension uses the same PKI as the [TLS server](GatewayConfig::tls) certificate.
-    pub tls_config: std::sync::Arc<DynamicConfig<TlsConfig, RO>>,
+    pub tls_config: watch::Receiver<TlsConfig>,
 
     /// Configuration for authentication
-    pub auth_config: DiffArc<DynamicConfig<DiffArc<AuthConfig>, RO>>,
+    pub auth_config: watch::Receiver<Arc<AuthConfig>>,
 
     pub active_challenges: ActiveChallenges,
 }
@@ -86,12 +84,12 @@ impl GatewayConfig for TerminalBackendServer {
         self.root_ca.clone()
     }
 
-    type TlsConfig = Arc<DynamicCertificate<TlsConfig, RO>>;
+    type TlsConfig = DynamicCertificate<TlsConfig>;
     fn tls(&self) -> Self::TlsConfig {
-        Arc::new(DynamicCertificate::from(self.tls_config.clone()))
+        DynamicCertificate::from(self.tls_config.clone())
     }
 
-    type ClientCertificateIssuerConfig = Arc<DynamicConfig<TlsConfig, RO>>;
+    type ClientCertificateIssuerConfig = watch::Receiver<TlsConfig>;
     fn client_certificate_issuer(&self) -> Self::ClientCertificateIssuerConfig {
         self.tls_config.clone()
     }
@@ -101,44 +99,43 @@ impl GatewayConfig for TerminalBackendServer {
     }
 
     fn host(&self) -> String {
-        self.config.server.with(|server| server.host.to_owned())
+        self.config.server.borrow().host.to_owned()
     }
 
     fn ports(&self) -> impl Ports + 'static {
-        self.config.server.with(|server| server.ports.clone())
+        self.config.server.borrow().ports.clone()
     }
 
     fn set_current_endpoint(&self) -> Option<PathBuf> {
-        self.config.server.with(|server| {
-            server
-                .set_current_endpoint
-                .as_ref()
-                .map(|path| path.to_path_buf())
-        })
+        self.config
+            .server
+            .borrow()
+            .set_current_endpoint
+            .as_ref()
+            .map(|path| path.to_path_buf())
     }
 
     fn p2p_registration(&self) -> Option<P2pRegistrationConfig> {
-        self.config.server.with(|server| {
-            let config = server.p2p_registration.as_ref()?;
-            let mut p2p = P2pRegistrationConfig::new(
-                config.signaling_url.clone(),
-                config.server_name.clone().into(),
-            );
-            p2p.ice_servers = config
-                .ice_servers
-                .clone()
-                .into_iter()
-                .map(Into::into)
-                .collect();
-            p2p.retry_strategy = config.retry_strategy.clone();
-            p2p.handshake_timeout = config.handshake_timeout;
-            p2p.authorization = config
-                .authorization_bearer_token
-                .as_ref()
-                .map(|token| P2pRegistrationAuthorization::BearerToken(token.clone()));
-            p2p.max_sessions = config.max_sessions.unwrap_or(64);
-            Some(p2p)
-        })
+        let server = self.config.server.borrow();
+        let config = server.p2p_registration.as_ref()?;
+        let mut p2p = P2pRegistrationConfig::new(
+            config.signaling_url.clone(),
+            config.server_name.clone().into(),
+        );
+        p2p.ice_servers = config
+            .ice_servers
+            .clone()
+            .into_iter()
+            .map(Into::into)
+            .collect();
+        p2p.retry_strategy = config.retry_strategy.clone();
+        p2p.handshake_timeout = config.handshake_timeout;
+        p2p.authorization = config
+            .authorization_bearer_token
+            .as_ref()
+            .map(|token| P2pRegistrationAuthorization::BearerToken(token.clone()));
+        p2p.max_sessions = config.max_sessions.unwrap_or(64);
+        Some(p2p)
     }
 
     fn app_config(&self) -> impl AppConfig {

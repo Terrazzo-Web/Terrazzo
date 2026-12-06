@@ -14,34 +14,33 @@ use tracing::info_span;
 use tracing::trace;
 use tracing::warn;
 use trz_gateway_common::dynamic_config::DynamicConfig;
-use trz_gateway_common::dynamic_config::has_diff::DiffArc;
-use trz_gateway_common::dynamic_config::has_diff::DiffOption;
-use trz_gateway_common::dynamic_config::has_diff::HasDiff;
-use trz_gateway_common::dynamic_config::mode::RO;
+use trz_gateway_common::dynamic_config::DynamicConfigView as _;
+use trz_gateway_common::dynamic_config::HasDiff as _;
 use trz_gateway_server::server::acme::AcmeConfig;
 use trz_gateway_server::server::acme::DynamicAcmeConfig;
 
 use super::Config;
 use super::ConfigFile;
-use super::ConfigImpl;
 use super::DynConfig;
 use super::mesh::DynamicMeshConfig;
 use super::server::DynamicServerConfig;
 use crate::backend::cli::Cli;
+use crate::backend::config::ConfigImpl;
 use crate::backend::config::server::ServerConfig;
 
 impl Config {
     #[autoclone]
-    pub fn into_dyn(self, cli: Arc<Cli>) -> DiffArc<DynConfig> {
-        let config = Arc::from(DynamicConfig::from(DiffArc::from(self)));
+    pub fn into_dyn(self, cli: Arc<Cli>) -> Arc<DynConfig> {
+        let config = DynamicConfig::from(Arc::from(self));
+
         let server = DynamicServerConfig::from(config.derive(
             |config| config.server.clone(),
             |config, server_config| {
-                if HasDiff::is_same(&config.server, server_config) {
+                if config.server.is_same(server_config) {
                     return None;
                 }
                 debug!("Updated server config");
-                Some(DiffArc::from(Config::from(ConfigImpl {
+                Some(Arc::from(Config::from(ConfigImpl {
                     server: server_config.clone(),
                     ..(**config).clone()
                 })))
@@ -50,11 +49,11 @@ impl Config {
         let mesh = DynamicMeshConfig::from(config.derive(
             |config| config.mesh.clone(),
             |config, mesh_config| {
-                if DiffOption::is_same(&config.mesh, mesh_config) {
+                if config.mesh.is_same(mesh_config) {
                     return None;
                 }
                 debug!("Updated mesh config");
-                Some(DiffArc::from(Config::from(ConfigImpl {
+                Some(Arc::from(Config::from(ConfigImpl {
                     mesh: mesh_config.clone(),
                     ..(**config).clone()
                 })))
@@ -63,18 +62,19 @@ impl Config {
         let letsencrypt = DynamicAcmeConfig::from(config.derive(
             |config| config.letsencrypt.clone(),
             |config, letsencrypt| {
-                if DiffOption::is_same(&config.letsencrypt, letsencrypt) {
+                if config.letsencrypt.is_same(letsencrypt) {
                     return None;
                 }
                 debug!("Updated letsencrypt config");
-                Some(DiffArc::from(Config::from(ConfigImpl {
+                Some(Arc::from(Config::from(ConfigImpl {
                     letsencrypt: letsencrypt.clone(),
                     ..(**config).clone()
                 })))
             },
         ));
+
         let config_file_path = cli.config_file.to_owned();
-        let dyn_config_file: Arc<DynamicConfig<(), RO>> = config.view(move |config| {
+        let write_config_file_on_change = config.view(move |config| {
             autoclone!(config_file_path);
             if let Some(config_file_path) = config_file_path.as_deref() {
                 let () = config
@@ -84,12 +84,12 @@ impl Config {
                     .unwrap_or_else(|error| warn!("Failed to save {config_file_path:?}: {error}"));
             }
         });
-        let config = DiffArc::from(DynConfig {
+        let config = Arc::from(DynConfig {
             server,
             mesh,
             letsencrypt,
             config,
-            dyn_config_file,
+            write_config_file_on_change,
         });
         if cli.action != crate::backend::cli::Action::SetPassword
             && let Some(config_file_path) = &config_file_path
@@ -109,19 +109,14 @@ struct ReloadState {
     last_modified: Mutex<Option<SystemTime>>,
 }
 
-async fn run_config_reload_tasks(
-    config_file_path: PathBuf,
-    cli: Arc<Cli>,
-    config: DiffArc<DynConfig>,
-) {
+async fn run_config_reload_tasks(config_file_path: PathBuf, cli: Arc<Cli>, config: Arc<DynConfig>) {
     let span = info_span!("Config file live reload", ?config_file_path);
     async move {
         let state = Arc::new(ReloadState {
             last_modified: Mutex::new(config_file_last_modified(Path::new(&config_file_path))),
         });
-        let watcher_enabled = config.with(|config| config.server.config_file_watcher);
-        let polling_enabled =
-            config.with(|config| config.server.config_file_poll_strategy.is_some());
+        let watcher_enabled = config.borrow().server.config_file_watcher;
+        let polling_enabled = config.borrow().server.config_file_poll_strategy.is_some();
 
         if watcher_enabled {
             match spawn_config_file_watcher(
@@ -160,7 +155,7 @@ async fn run_config_reload_tasks(
 fn spawn_config_file_watcher(
     config_file_path: PathBuf,
     cli: Arc<Cli>,
-    config: DiffArc<DynConfig>,
+    config: Arc<DynConfig>,
     state: Arc<ReloadState>,
 ) -> notify::Result<()> {
     let watch_path = config_file_path
@@ -209,14 +204,13 @@ fn is_relevant_config_event(event: &notify::Event, config_file_path: &Path) -> b
 async fn poll_config_file(
     config_file_path: PathBuf,
     cli: Arc<Cli>,
-    config: DiffArc<DynConfig>,
+    config: Arc<DynConfig>,
     state: Arc<ReloadState>,
 ) {
     let span = info_span!("Polling config file", ?config_file_path);
     async move {
         loop {
-            let Some(mut retry_strategy) =
-                config.with(|config| config.server.config_file_poll_strategy.clone())
+            let Some(mut retry_strategy) = config.borrow().server.config_file_poll_strategy.clone()
             else {
                 info!("Config file polling has been disabled");
                 return;
@@ -234,7 +228,7 @@ async fn reload_config_file(
     trigger: &'static str,
     config_file_path: &Path,
     cli: &Arc<Cli>,
-    config: &DiffArc<DynConfig>,
+    config: &Arc<DynConfig>,
     state: &ReloadState,
 ) {
     let Some(modified) = config_file_last_modified(config_file_path) else {
@@ -273,108 +267,96 @@ fn config_file_last_modified(config_file_path: &Path) -> Option<SystemTime> {
     metadata.modified().ok()
 }
 
-fn apply_server_config(config: &DiffArc<DynConfig>, new: &ServerConfig) {
-    let is_server_changed = config.server.try_set(|old| {
-        let mut result = Err(());
-        fn get_or_init<'t>(
-            old: &ServerConfig,
-            result: &'t mut Result<ServerConfig, ()>,
-        ) -> &'t mut ServerConfig {
-            match result {
-                Ok(r) => r,
-                Err(()) => {
-                    *result = Ok(old.clone());
-                    return result.as_mut().unwrap();
-                }
+fn apply_server_config(config: &Arc<DynConfig>, new: &ServerConfig) {
+    let is_server_changed = config.server.tx.send_if_modified(|value| {
+        struct Modified<'t> {
+            original: &'t Arc<ServerConfig>,
+            modified: Option<ServerConfig>,
+        }
+        impl Modified<'_> {
+            fn get(&mut self) -> &mut ServerConfig {
+                self.modified
+                    .get_or_insert_with(|| self.original.as_ref().clone())
             }
         }
-        if new.password != old.password {
+
+        let mut modified = Modified {
+            original: value,
+            modified: None,
+        };
+
+        if new.password != value.password {
             info!("Changed: password");
-            let result = get_or_init(old, &mut result);
-            result.password = new.password.clone();
+            modified.get().password = new.password.clone();
         }
-        if new.token_lifetime != old.token_lifetime {
+        if new.token_lifetime != value.token_lifetime {
             info!("Changed: token_lifetime");
-            let result = get_or_init(old, &mut result);
-            result.token_lifetime = new.token_lifetime;
+            modified.get().token_lifetime = new.token_lifetime;
         }
-        if new.token_refresh != old.token_refresh {
+        if new.token_refresh != value.token_refresh {
             info!("Changed: token_refresh");
-            let result = get_or_init(old, &mut result);
-            result.token_refresh = new.token_refresh;
+            modified.get().token_refresh = new.token_refresh;
         }
-        if new.config_file_watcher != old.config_file_watcher {
+        if new.config_file_watcher != value.config_file_watcher {
             info!("Changed: config_file_watcher");
-            let result = get_or_init(old, &mut result);
-            result.config_file_watcher = new.config_file_watcher;
+            modified.get().config_file_watcher = new.config_file_watcher;
         }
-        if new.config_file_poll_strategy != old.config_file_poll_strategy {
+        if new.config_file_poll_strategy != value.config_file_poll_strategy {
             info!("Changed: config_file_poll_strategy");
-            let result = get_or_init(old, &mut result);
-            result.config_file_poll_strategy = new.config_file_poll_strategy.clone();
+            modified.get().config_file_poll_strategy = new.config_file_poll_strategy.clone();
         }
-        if new.terminal_shell != old.terminal_shell {
+        if new.terminal_shell != value.terminal_shell {
             info!("Changed: terminal_shell");
-            let result = get_or_init(old, &mut result);
-            result.terminal_shell = new.terminal_shell.clone();
+            modified.get().terminal_shell = new.terminal_shell.clone();
         }
-        if new.terminal_cd != old.terminal_cd {
+        if new.terminal_cd != value.terminal_cd {
             info!("Changed: terminal_cd");
-            let result = get_or_init(old, &mut result);
-            result.terminal_cd = new.terminal_cd.clone();
+            modified.get().terminal_cd = new.terminal_cd.clone();
         }
-        if new.trash != old.trash {
+        if new.trash != value.trash {
             info!("Changed: trash");
-            let result = get_or_init(old, &mut result);
-            result.trash = new.trash.clone();
+            modified.get().trash = new.trash.clone();
         }
-        if new.git_trash != old.git_trash {
+        if new.git_trash != value.git_trash {
             info!("Changed: git_trash");
-            let result = get_or_init(old, &mut result);
-            result.git_trash = new.git_trash.clone();
+            modified.get().git_trash = new.git_trash.clone();
         }
-        if new.tantivy_cache != old.tantivy_cache {
+        if new.tantivy_cache != value.tantivy_cache {
             info!("Changed: tantivy_cache");
-            let result = get_or_init(old, &mut result);
-            result.tantivy_cache = new.tantivy_cache.clone();
+            modified.get().tantivy_cache = new.tantivy_cache.clone();
         }
-        if new.search_index_refresh != old.search_index_refresh {
+        if new.search_index_refresh != value.search_index_refresh {
             info!("Changed: search_index_refresh");
-            let result = get_or_init(old, &mut result);
-            result.search_index_refresh = new.search_index_refresh;
+            modified.get().search_index_refresh = new.search_index_refresh;
         }
-        if new.search_index_stale_after != old.search_index_stale_after {
+        if new.search_index_stale_after != value.search_index_stale_after {
             info!("Changed: search_index_stale_after");
-            let result = get_or_init(old, &mut result);
-            result.search_index_stale_after = new.search_index_stale_after;
+            modified.get().search_index_stale_after = new.search_index_stale_after;
         }
 
-        return result.map(DiffArc::from);
+        modified
+            .modified
+            .inspect(|modified| *value = modified.clone().into())
+            .is_some()
     });
-    match is_server_changed {
-        Ok(()) => info!("ServerConfig has changed"),
-        Err(()) => debug!("ServerConfig hasn't changed"),
+    if is_server_changed {
+        info!("ServerConfig has changed")
+    } else {
+        debug!("ServerConfig hasn't changed")
     }
 }
 
-fn apply_letsencrypt_config(
-    config: &DiffArc<DynConfig>,
-    new: &DiffOption<DiffArc<AcmeConfig<Arc<Path>>>>,
-) {
-    let is_letsencrypt_changed =
-        config
-            .letsencrypt
-            .try_set(|old: &DiffOption<DiffArc<AcmeConfig<Arc<Path>>>>| {
-                match (old.as_deref(), new.as_deref()) {
-                    (None, None) => false,
-                    (None, Some(_)) | (Some(_), None) => true,
-                    (Some(old), Some(new)) => old != new,
-                }
-                .then(|| new.clone())
-                .ok_or(())
-            });
-    match is_letsencrypt_changed {
-        Ok(()) => info!("Let's Encrypt config has changed"),
-        Err(()) => debug!("Let's Encrypt config hasn't changed"),
+fn apply_letsencrypt_config(config: &Arc<DynConfig>, new: &Option<Arc<AcmeConfig<Arc<Path>>>>) {
+    let is_letsencrypt_changed = config.letsencrypt.tx.send_if_modified(|old| {
+        if old.is_same(new) {
+            return false;
+        }
+        *old = new.clone();
+        return true;
+    });
+    if is_letsencrypt_changed {
+        info!("Let's Encrypt config has changed")
+    } else {
+        debug!("Let's Encrypt config hasn't changed")
     }
 }

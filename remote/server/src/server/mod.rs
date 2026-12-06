@@ -22,6 +22,7 @@ use nameth::NamedEnumValues as _;
 use nameth::nameth;
 use rustls::ClientConfig;
 use tokio::sync::oneshot;
+use tokio::sync::watch;
 use tokio_rustls::TlsConnector;
 use tracing::Instrument as _;
 use tracing::debug;
@@ -29,8 +30,7 @@ use tracing::error;
 use tracing::info;
 use tracing::info_span;
 use trz_gateway_common::certificate_info::X509CertificateInfo;
-use trz_gateway_common::dynamic_config::DynamicConfig;
-use trz_gateway_common::dynamic_config::mode::RO;
+use trz_gateway_common::dynamic_config::DynamicConfigView as _;
 use trz_gateway_common::handle::ServerHandle;
 use trz_gateway_common::is_global::IsGlobalError;
 use trz_gateway_common::security_configuration::HasDynamicSecurityConfig;
@@ -76,10 +76,10 @@ pub struct Server {
     root_ca: Arc<X509CertificateInfo>,
     tls_server: RustlsConfig,
     p2p_tls_server: tokio_rustls::TlsAcceptor,
-    tls_client: Arc<DynamicConfig<Result<TlsConnector, Arc<dyn IsGlobalError>>, RO>>,
+    tls_client: watch::Receiver<Result<TlsConnector, Arc<dyn IsGlobalError>>>,
     connections: Arc<Connections>,
     p2p_signaling: Arc<p2p::signaling::Signaling>,
-    issuer_config: Arc<DynamicConfig<Result<Arc<IssuerConfig>, Arc<dyn IsGlobalError>>, RO>>,
+    issuer_config: watch::Receiver<Result<Arc<IssuerConfig>, Arc<dyn IsGlobalError>>>,
     app_config: Box<dyn AppConfig>,
     set_current_endpoint: Option<PathBuf>,
 }
@@ -123,7 +123,7 @@ impl Server {
         let dynamic_client_config_view =
             config
                 .client_certificate_issuer()
-                .as_dyn()
+                .get()
                 .view(move |client_certificate_issuer| {
                     Arc::new(
                         make_client_config_view(&root_ca_config, client_certificate_issuer)

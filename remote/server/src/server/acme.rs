@@ -17,8 +17,6 @@ use nameth::NamedEnumValues as _;
 use nameth::nameth;
 use openssl::error::ErrorStack;
 use trz_gateway_common::dynamic_config::DynamicConfig;
-use trz_gateway_common::dynamic_config::has_diff::DiffArc;
-use trz_gateway_common::dynamic_config::has_diff::DiffOption;
 
 pub mod active_challenges;
 pub mod certificate_config;
@@ -197,18 +195,18 @@ fn clone_account_credentials(credentials: &AccountCredentials) -> AccountCredent
 }
 
 #[derive(Clone)]
-pub struct DynamicAcmeConfig<P = PathBuf>(Arc<DynamicConfig<DiffOption<DiffArc<AcmeConfig<P>>>>>);
+pub struct DynamicAcmeConfig<P = PathBuf>(DynamicConfig<Option<Arc<AcmeConfig<P>>>>);
 
 impl<P> Deref for DynamicAcmeConfig<P> {
-    type Target = Arc<DynamicConfig<DiffOption<DiffArc<AcmeConfig<P>>>>>;
+    type Target = DynamicConfig<Option<Arc<AcmeConfig<P>>>>;
 
     fn deref(&self) -> &Self::Target {
         &self.0
     }
 }
 
-impl<P> From<Arc<DynamicConfig<DiffOption<DiffArc<AcmeConfig<P>>>>>> for DynamicAcmeConfig<P> {
-    fn from(value: Arc<DynamicConfig<DiffOption<DiffArc<AcmeConfig<P>>>>>) -> Self {
+impl<P> From<DynamicConfig<Option<Arc<AcmeConfig<P>>>>> for DynamicAcmeConfig<P> {
+    fn from(value: DynamicConfig<Option<Arc<AcmeConfig<P>>>>) -> Self {
         Self(value)
     }
 }

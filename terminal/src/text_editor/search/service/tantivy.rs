@@ -42,7 +42,7 @@ use tantivy::schema::TEXT;
 use tantivy::schema::Value as _;
 use tokio::sync::mpsc;
 use tokio::sync::oneshot;
-use tracing::Instrument;
+use tracing::Instrument as _;
 use tracing::debug;
 use tracing::info;
 use tracing::info_span;

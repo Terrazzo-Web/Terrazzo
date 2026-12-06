@@ -19,13 +19,13 @@ use terrazzo_fixture::Fixture;
 use tokio::io::AsyncReadExt as _;
 use tokio::io::AsyncWriteExt as _;
 use tokio::net::TcpStream;
+use tokio::sync::watch;
 use tracing::debug;
 use tracing::info;
 use trz_gateway_common::api::tunnel::GetCertificateRequest;
 use trz_gateway_common::certificate_info::CertificateInfo;
 use trz_gateway_common::consts::HEALTH_CHECK_PERIOD;
 use trz_gateway_common::consts::HEALTH_CHECK_TIMEOUT;
-use trz_gateway_common::dynamic_config::DynamicConfig;
 use trz_gateway_common::p2p::peer_connection::LocalIceEvent;
 use trz_gateway_common::p2p::peer_connection::PeerConnectionBuilder;
 use trz_gateway_common::p2p::protocol::FailureCode;
@@ -727,9 +727,9 @@ impl GatewayConfig for TestConfig {
         self.tls_config.clone()
     }
 
-    type ClientCertificateIssuerConfig = Arc<DynamicConfig<Self::TlsConfig>>;
+    type ClientCertificateIssuerConfig = watch::Receiver<Self::TlsConfig>;
     fn client_certificate_issuer(&self) -> Self::ClientCertificateIssuerConfig {
-        Arc::new(DynamicConfig::from(self.tls_config.clone()))
+        watch::channel(self.tls_config.clone()).1
     }
 }
 

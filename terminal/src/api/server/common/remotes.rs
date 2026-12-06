@@ -4,7 +4,7 @@ use terrazzo::autoclone;
 use terrazzo::axum::Json;
 use terrazzo::axum::Router;
 use terrazzo::axum::routing::get;
-use trz_gateway_common::dynamic_config::DynamicConfig;
+use tokio::sync::watch;
 use trz_gateway_common::id::ClientName;
 
 use crate::api::client_address::ClientAddress;
@@ -17,7 +17,7 @@ use crate::backend::config::DynConfig;
 #[autoclone]
 pub fn remotes_routes(
     config: &Arc<DynConfig>,
-    auth_config: &DynamicConfig<Arc<AuthConfig>>,
+    auth_config: &watch::Receiver<Arc<AuthConfig>>,
     server: &Arc<Server>,
 ) -> Router {
     let mesh = &config.mesh;

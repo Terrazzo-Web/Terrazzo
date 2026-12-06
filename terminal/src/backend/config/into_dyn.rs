@@ -271,69 +271,73 @@ fn config_file_last_modified(config_file_path: &Path) -> Option<SystemTime> {
 
 fn apply_server_config(config: &Arc<DynConfig>, new: &ServerConfig) {
     let is_server_changed = config.server.tx.send_if_modified(|value| {
-        let mut modified: Option<ServerConfig> = None;
-
-        fn get(modified: &mut Option<ServerConfig>) -> &mut ServerConfig {
-            if let Some(modified) = modified.as_mut() {
-                modified
-            } else {
-                modified.insert(value.as_ref().clone())
+        struct Modified<'t> {
+            original: &'t Arc<ServerConfig>,
+            modified: Option<ServerConfig>,
+        }
+        impl Modified<'_> {
+            fn get(&mut self) -> &mut ServerConfig {
+                self.modified
+                    .get_or_insert_with(|| self.original.as_ref().clone())
             }
+        }
+
+        let mut modified = Modified {
+            original: value,
+            modified: None,
         };
 
-        let modified = &mut modified;
         if new.password != value.password {
             info!("Changed: password");
-            get(modified).password = new.password.clone();
+            modified.get().password = new.password.clone();
         }
         if new.token_lifetime != value.token_lifetime {
             info!("Changed: token_lifetime");
-            get(modified).token_lifetime = new.token_lifetime;
+            modified.get().token_lifetime = new.token_lifetime;
         }
         if new.token_refresh != value.token_refresh {
             info!("Changed: token_refresh");
-            get(modified).token_refresh = new.token_refresh;
+            modified.get().token_refresh = new.token_refresh;
         }
         if new.config_file_watcher != value.config_file_watcher {
             info!("Changed: config_file_watcher");
-            get(modified).config_file_watcher = new.config_file_watcher;
+            modified.get().config_file_watcher = new.config_file_watcher;
         }
         if new.config_file_poll_strategy != value.config_file_poll_strategy {
             info!("Changed: config_file_poll_strategy");
-            get(modified).config_file_poll_strategy = new.config_file_poll_strategy.clone();
+            modified.get().config_file_poll_strategy = new.config_file_poll_strategy.clone();
         }
         if new.terminal_shell != value.terminal_shell {
             info!("Changed: terminal_shell");
-            get(modified).terminal_shell = new.terminal_shell.clone();
+            modified.get().terminal_shell = new.terminal_shell.clone();
         }
         if new.terminal_cd != value.terminal_cd {
             info!("Changed: terminal_cd");
-            get(modified).terminal_cd = new.terminal_cd.clone();
+            modified.get().terminal_cd = new.terminal_cd.clone();
         }
         if new.trash != value.trash {
             info!("Changed: trash");
-            get(modified).trash = new.trash.clone();
+            modified.get().trash = new.trash.clone();
         }
         if new.git_trash != value.git_trash {
             info!("Changed: git_trash");
-            get(modified).git_trash = new.git_trash.clone();
+            modified.get().git_trash = new.git_trash.clone();
         }
         if new.tantivy_cache != value.tantivy_cache {
             info!("Changed: tantivy_cache");
-            get(modified).tantivy_cache = new.tantivy_cache.clone();
+            modified.get().tantivy_cache = new.tantivy_cache.clone();
         }
         if new.search_index_refresh != value.search_index_refresh {
             info!("Changed: search_index_refresh");
-            get(modified).search_index_refresh = new.search_index_refresh;
+            modified.get().search_index_refresh = new.search_index_refresh;
         }
         if new.search_index_stale_after != value.search_index_stale_after {
             info!("Changed: search_index_stale_after");
-            get(modified).search_index_stale_after = new.search_index_stale_after;
+            modified.get().search_index_stale_after = new.search_index_stale_after;
         }
-        drop(get);
 
         modified
-            .take()
+            .modified
             .inspect(|modified| *value = modified.clone().into())
             .is_some()
     });

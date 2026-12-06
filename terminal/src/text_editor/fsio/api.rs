@@ -11,7 +11,7 @@ use terrazzo::axum::routing::get;
 use terrazzo::axum::routing::post;
 use terrazzo::http::StatusCode;
 use terrazzo::http::header;
-use trz_gateway_common::dynamic_config::DynamicConfig;
+use tokio::sync::watch;
 use trz_gateway_common::http_error::IsHttpError as _;
 use trz_gateway_common::id::ClientName;
 
@@ -24,7 +24,7 @@ use crate::backend::client_service::text_editor_service::TextEditorFsioError;
 use crate::text_editor::file_path::FilePath;
 
 pub(crate) fn fsio_routes(
-    auth_config: &DynamicConfig<Arc<AuthConfig>>,
+    auth_config: &watch::Receiver<Arc<AuthConfig>>,
     server: &Arc<Server>,
 ) -> Router {
     Router::new()

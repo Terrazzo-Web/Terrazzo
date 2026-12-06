@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use terrazzo::axum::Router;
-use trz_gateway_common::dynamic_config::DynamicConfig;
+use tokio::sync::watch;
 
 use crate::api::server::common::login::login_routes;
 use crate::api::server::common::remotes::remotes_routes;
@@ -15,7 +15,7 @@ mod common;
 
 pub fn api_routes(
     config: &Arc<DynConfig>,
-    auth_config: &DynamicConfig<Arc<AuthConfig>>,
+    auth_config: &watch::Receiver<Arc<AuthConfig>>,
     server: &Arc<Server>,
 ) -> Router {
     let router = Router::new()

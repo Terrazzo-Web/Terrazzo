@@ -10,12 +10,12 @@ use terrazzo::axum::routing::post;
 use terrazzo::http::HeaderMap;
 use terrazzo::http::StatusCode;
 use tokio::sync::Semaphore;
+use tokio::sync::watch;
 use tracing::Instrument as _;
 use tracing::debug;
 use tracing::info;
 use tracing::info_span;
 use tracing::warn;
-use trz_gateway_common::dynamic_config::DynamicConfig;
 
 use crate::backend::auth::AuthConfig;
 use crate::backend::config::DynConfig;
@@ -23,7 +23,7 @@ use crate::backend::config::DynConfig;
 #[autoclone]
 pub fn login_routes(
     config: &Arc<DynConfig>,
-    auth_config: &DynamicConfig<Arc<AuthConfig>>,
+    auth_config: &watch::Receiver<Arc<AuthConfig>>,
 ) -> Router {
     Router::new().route(
         "/login",
@@ -37,7 +37,7 @@ pub fn login_routes(
 #[autoclone]
 async fn login(
     config: Arc<DynConfig>,
-    auth_config: DynamicConfig<Arc<AuthConfig>>,
+    auth_config: watch::Receiver<Arc<AuthConfig>>,
     cookies: CookieJar,
     headers: HeaderMap,
     Json(password): Json<Option<String>>,
@@ -48,7 +48,7 @@ async fn login(
             (None, _) => debug!("Password not required"),
             (Some(_), None) => {
                 debug!("Password not provided, checking token");
-                let _ = auth_config.with(|auth_config| auth_config.validate(&headers))?;
+                let _ = auth_config.borrow().validate(&headers)?;
             }
             (Some(_), Some(password)) => {
                 debug!("Password provided, verify password");
@@ -64,7 +64,8 @@ async fn login(
         }
 
         let token = auth_config
-            .with(|auth_config| auth_config.make_token())
+            .borrow()
+            .make_token()
             .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
         Ok((cookies.add(token), "OK"))
     }

@@ -16,7 +16,7 @@ use instant_acme::OrderStatus;
 use nameth::NamedEnumValues as _;
 use nameth::nameth;
 use openssl::error::ErrorStack;
-use tokio::sync::watch;
+use trz_gateway_common::dynamic_config::DynamicConfig;
 
 pub mod active_challenges;
 pub mod certificate_config;
@@ -195,18 +195,18 @@ fn clone_account_credentials(credentials: &AccountCredentials) -> AccountCredent
 }
 
 #[derive(Clone)]
-pub struct DynamicAcmeConfig<P = PathBuf>(watch::Receiver<Option<Arc<AcmeConfig<P>>>>);
+pub struct DynamicAcmeConfig<P = PathBuf>(DynamicConfig<Option<Arc<AcmeConfig<P>>>>);
 
 impl<P> Deref for DynamicAcmeConfig<P> {
-    type Target = watch::Receiver<Option<Arc<AcmeConfig<P>>>>;
+    type Target = DynamicConfig<Option<Arc<AcmeConfig<P>>>>;
 
     fn deref(&self) -> &Self::Target {
         &self.0
     }
 }
 
-impl<P> From<watch::Receiver<Option<Arc<AcmeConfig<P>>>>> for DynamicAcmeConfig<P> {
-    fn from(value: watch::Receiver<Option<Arc<AcmeConfig<P>>>>) -> Self {
+impl<P> From<DynamicConfig<Option<Arc<AcmeConfig<P>>>>> for DynamicAcmeConfig<P> {
+    fn from(value: DynamicConfig<Option<Arc<AcmeConfig<P>>>>) -> Self {
         Self(value)
     }
 }

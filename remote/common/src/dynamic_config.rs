@@ -2,6 +2,7 @@
 
 use std::fmt::Debug;
 use std::pin::pin;
+use std::sync::Arc;
 
 use serde::Deserialize;
 use serde::Deserializer;
@@ -11,11 +12,20 @@ use tokio::sync::watch;
 use crate::is_global::IsGlobal;
 
 /// A struct that contains a piece of configuration that can change.
-#[derive(Clone)]
 pub struct DynamicConfig<T> {
     pub tx: watch::Sender<T>,
     pub rx: watch::Receiver<T>,
     live: watch::Sender<()>,
+}
+
+impl<T> Clone for DynamicConfig<T> {
+    fn clone(&self) -> Self {
+        Self {
+            tx: self.tx.clone(),
+            rx: self.rx.clone(),
+            live: self.live.clone(),
+        }
+    }
 }
 
 impl<T> From<T> for DynamicConfig<T> {
@@ -45,11 +55,26 @@ impl<T> DynamicConfig<T> {
     }
 
     /// Modifies the current configuration.
-    pub fn set(&self, make_new_config: impl FnOnce(&T) -> T)
-    where
-        T: Clone,
-    {
+    pub fn set(&self, make_new_config: impl FnOnce(&T) -> T) {
         self.tx.send_modify(|old| *old = make_new_config(old));
+    }
+
+    /// Modifies the current configuration.
+    ///
+    /// Same as [set()](DynamicConfig::set) but accepts a mutation that could return an error.
+    pub fn try_set<E>(&self, make_new_config: impl FnOnce(&T) -> Result<T, E>) -> Result<(), E> {
+        let mut result = Ok(());
+        self.tx.send_if_modified(|old| match make_new_config(old) {
+            Ok(new) => {
+                *old = new;
+                true
+            }
+            Err(error) => {
+                result = Err(error);
+                false
+            }
+        });
+        result
     }
 
     /// Returns a derived piece of configuration.
@@ -63,7 +88,7 @@ impl<T> DynamicConfig<T> {
     ) -> DynamicConfig<U>
     where
         T: Clone + IsGlobal,
-        U: Clone + IsGlobal + PartialEq,
+        U: IsGlobal,
     {
         let mut base_rx = self.rx.clone();
         let base_tx = self.tx.clone();
@@ -195,15 +220,34 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for DynamicConfig<T> {
     }
 }
 
+pub trait HasDiff {
+    fn is_same(&self, right: &Self) -> bool;
+}
+
+impl<T> HasDiff for Arc<T> {
+    fn is_same(&self, other: &Self) -> bool {
+        Arc::ptr_eq(self, other)
+    }
+}
+
+impl<T> HasDiff for Option<Arc<T>> {
+    fn is_same(&self, other: &Self) -> bool {
+        match (self.as_ref(), other.as_ref()) {
+            (None, None) => true,
+            (Some(left), Some(right)) if Arc::ptr_eq(left, right) => true,
+            _ => false,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
     use std::time::Duration;
     use std::time::Instant;
 
-    use crate::dynamic_config::DynamicConfigView as _;
-
     use super::DynamicConfig;
+    use crate::dynamic_config::DynamicConfigView as _;
 
     #[tokio::test]
     async fn set() {

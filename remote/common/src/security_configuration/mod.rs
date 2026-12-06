@@ -2,11 +2,11 @@ use std::sync::Arc;
 
 use openssl::x509::X509;
 use openssl::x509::store::X509Store;
+use tokio::sync::watch;
 
 use self::certificate::CertificateConfig;
 use self::trusted_store::TrustedStoreConfig;
 use crate::certificate_info::X509CertificateInfo;
-use crate::dynamic_config::DynamicConfig;
 use crate::is_global::IsGlobal;
 
 pub mod certificate;
@@ -67,16 +67,16 @@ impl<T: TrustedStoreConfig + CertificateConfig> HasSecurityConfig for T {}
 /// A trait similar to [HasSecurityConfig] but dynamic.
 pub trait HasDynamicSecurityConfig {
     type HasSecurityConfig: HasSecurityConfig + Clone + std::fmt::Debug;
-    fn as_dyn(&self) -> DynamicConfig<Self::HasSecurityConfig>;
+    fn get(&self) -> watch::Receiver<Self::HasSecurityConfig>;
 }
 
-impl<T> HasDynamicSecurityConfig for DynamicConfig<T>
+impl<T> HasDynamicSecurityConfig for watch::Receiver<T>
 where
     T: HasSecurityConfig + Clone + std::fmt::Debug,
 {
     type HasSecurityConfig = T;
 
-    fn as_dyn(&self) -> DynamicConfig<Self::HasSecurityConfig> {
+    fn get(&self) -> watch::Receiver<Self::HasSecurityConfig> {
         self.clone()
     }
 }

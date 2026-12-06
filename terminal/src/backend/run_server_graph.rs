@@ -21,7 +21,6 @@ mod graph {
     use tokio::signal::unix::signal;
     use tokio::sync::watch;
     use tracing::debug;
-    use trz_gateway_common::dynamic_config::DynamicConfig;
     use trz_gateway_common::dynamic_config::DynamicConfigView as _;
     use trz_gateway_common::handle::ServerHandle;
     use trz_gateway_common::security_configuration::SecurityConfig;
@@ -151,8 +150,7 @@ mod graph {
     ) -> TerminalBackendServer {
         let auth_config = config
             .server
-            .view(|server| Arc::from(AuthConfig::new(server)))
-            .into();
+            .view(|server| Arc::from(AuthConfig::new(server)));
         TerminalBackendServer {
             config,
             root_ca,
@@ -170,6 +168,7 @@ mod graph {
         active_challenges: ActiveChallenges,
     ) -> watch::Receiver<TlsConfig> {
         let dynamic_acme_config = config.letsencrypt.clone();
+        let server_config = config.server.rx.clone();
         config.letsencrypt.view(move |letsencrypt| {
             debug!("Refresh TLS config");
             if let Some(letsencrypt) = &*letsencrypt {
@@ -179,7 +178,7 @@ mod graph {
                         dynamic_acme_config.clone(),
                         letsencrypt.clone(),
                         active_challenges.clone(),
-                        config.server.borrow().certificate_renewal_threshold,
+                        server_config.borrow().certificate_renewal_threshold,
                     ),
                 })
             } else {

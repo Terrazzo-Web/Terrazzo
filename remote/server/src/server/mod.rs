@@ -123,7 +123,7 @@ impl Server {
         let dynamic_client_config_view =
             config
                 .client_certificate_issuer()
-                .as_dyn()
+                .get()
                 .view(move |client_certificate_issuer| {
                     Arc::new(
                         make_client_config_view(&root_ca_config, client_certificate_issuer)

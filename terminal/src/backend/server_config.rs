@@ -18,11 +18,11 @@ use terrazzo::http::header::AUTHORIZATION;
 use terrazzo::http::header::IF_NONE_MATCH;
 use terrazzo::http::uri::Scheme;
 use terrazzo::static_assets;
+use tokio::sync::watch;
 use tower_http::sensitive_headers::SetSensitiveRequestHeadersLayer;
 use tower_http::trace::TraceLayer;
 use tracing::Level;
 use tracing::enabled;
-use trz_gateway_common::dynamic_config::DynamicConfig;
 use trz_gateway_common::security_configuration::SecurityConfig;
 use trz_gateway_common::security_configuration::certificate::cache::CachedCertificate;
 use trz_gateway_common::security_configuration::certificate::dynamic::DynamicCertificate;
@@ -65,10 +65,10 @@ pub struct TerminalBackendServer {
     ///
     /// Either way the certificate used by the Terrazzo Gateway to [sign](GatewayConfig::client_certificate_issuer)
     /// the extension uses the same PKI as the [TLS server](GatewayConfig::tls) certificate.
-    pub tls_config: std::sync::DynamicConfig<TlsConfig>,
+    pub tls_config: watch::Receiver<TlsConfig>,
 
     /// Configuration for authentication
-    pub auth_config: DynamicConfig<Arc<AuthConfig>>,
+    pub auth_config: watch::Receiver<Arc<AuthConfig>>,
 
     pub active_challenges: ActiveChallenges,
 }
@@ -84,12 +84,12 @@ impl GatewayConfig for TerminalBackendServer {
         self.root_ca.clone()
     }
 
-    type TlsConfig = Arc<DynamicCertificate<TlsConfig, RO>>;
+    type TlsConfig = DynamicCertificate<TlsConfig>;
     fn tls(&self) -> Self::TlsConfig {
-        Arc::new(DynamicCertificate::from(self.tls_config.clone()))
+        DynamicCertificate::from(self.tls_config.clone())
     }
 
-    type ClientCertificateIssuerConfig = DynamicConfig<TlsConfig>;
+    type ClientCertificateIssuerConfig = watch::Receiver<TlsConfig>;
     fn client_certificate_issuer(&self) -> Self::ClientCertificateIssuerConfig {
         self.tls_config.clone()
     }

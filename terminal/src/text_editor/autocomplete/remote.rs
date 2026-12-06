@@ -27,13 +27,14 @@ remote_fn_service::unary::declare_remote_fn!(
     AutoCompletePathRequest,
     Vec<AutocompleteItem>,
     |server, arg| {
-        let settings = server.config().server.with(|server| {
+        let settings = {
+            let server = server.config().server.borrow();
             crate::text_editor::search::service::tantivy::IndexSettings {
                 cache_dir: server.tantivy_cache.clone(),
                 refresh_interval: server.search_index_refresh,
                 stale_after: server.search_index_stale_after,
             }
-        });
+        };
         async move {
             let result = super::service::autocomplete_path(arg.kind, &arg.prefix, &arg.input);
             let mut result = result.map_err(GrpcError::from)?;

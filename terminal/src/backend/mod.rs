@@ -179,7 +179,7 @@ async fn run_server_async(cli: Cli, config: Config) -> Result<(), RunServerError
         return Ok(server_config.set_password(cli.password_stdin)?);
     }
 
-    crate::tiles::api::state::initialize(server_config.with(|config| config.tiles_file.clone()))
+    crate::tiles::api::state::initialize(server_config.borrow().tiles_file.clone())
         .await
         .map_err(RunServerError::Tiles)?;
 
@@ -395,21 +395,23 @@ async fn schedule_client_certificate_renewal(
         else {
             continue;
         };
-        let renewed = dynamic_mesh_config.with(|mesh| {
-            if let Some(mesh) = mesh {
+        let renewed = {
+            let mesh = dynamic_mesh_config.borrow();
+            if let Some(mesh) = mesh.as_ref() {
                 let result = store_client_certificate(
                     mesh.client_certificate_paths().as_ref(),
                     new_certificate,
                 );
-                return result
+                result
                     .inspect(|_pem| info!("Renewed the client certificate"))
                     .inspect_err(|error| {
                         warn!("Failed to store the new client certificate: {error}")
                     })
-                    .is_ok();
+                    .is_ok()
+            } else {
+                false
             }
-            false
-        });
+        };
         if renewed {
             // Force restart the client
             let dynamic_mesh_config = dynamic_mesh_config.clone();

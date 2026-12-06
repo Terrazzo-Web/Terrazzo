@@ -10,7 +10,7 @@ use std::time::Duration;
 use std::time::Instant;
 
 use humantime::format_duration;
-use tracing::Instrument;
+use tracing::Instrument as _;
 use tracing::debug;
 use tracing::info_span;
 use tracing::warn;

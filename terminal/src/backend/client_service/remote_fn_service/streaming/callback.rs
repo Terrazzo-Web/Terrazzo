@@ -8,6 +8,8 @@ use tonic::codegen::Bytes;
 use tonic::codegen::StdError;
 use tonic::transport::Body;
 use tracing::debug;
+use tracing::info_span;
+use tracing_futures::Instrument as _;
 
 use super::REMOTE_FNS;
 use super::RemoteFnError;
@@ -41,6 +43,10 @@ impl DistributedCallback for DistributedFn {
         };
         let callback = &remote_server_fn.callback;
         let local_stream = callback(server, &request.json)
+            .instrument(info_span!(
+                "RemoteStreamingFn",
+                name = remote_server_fn.name
+            ))
             .map_err(ServerFnError::from)
             .into();
         return Ok(HybridResponseStream::Local(local_stream));

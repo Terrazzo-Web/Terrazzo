@@ -21,7 +21,10 @@ pub fn remotes_routes(
     server: &Arc<Server>,
 ) -> Router {
     let mesh = &config.mesh;
-    let client_name = mesh.with(|mesh| Some(ClientName::from(mesh.as_ref()?.client_name.as_str())));
+    let client_name = mesh
+        .borrow()
+        .as_ref()
+        .map(|mesh| ClientName::from(mesh.client_name.as_str()));
     Router::new()
         .route(
             "/remotes",

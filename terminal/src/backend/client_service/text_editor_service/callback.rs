@@ -12,7 +12,7 @@ use tonic::body::Body as BoxBody;
 use tonic::client::GrpcService;
 use tonic::codegen::StdError;
 use tonic::transport::Body;
-use tracing::Instrument;
+use tracing::Instrument as _;
 use tracing::debug;
 use tracing::debug_span;
 

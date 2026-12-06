@@ -9,6 +9,7 @@ use serde::Deserialize;
 use serde::Deserializer;
 use serde::Serialize;
 use tokio::sync::watch;
+use tracing::Instrument as _;
 
 use crate::is_global::IsGlobal;
 
@@ -57,14 +58,14 @@ impl<T> DynamicConfig<T> {
     where
         T: Clone,
     {
-        self.with(T::clone)
+        self.borrow().clone()
     }
 
-    /// Computes a result based on the current configuration value.
+    /// Borrows the current configuration value without marking it as seen.
     ///
-    /// Useful when the configuration is not [Copy] and [get()](DynamicConfig::get) cannot be used.
-    pub fn with<R>(&self, f: impl FnOnce(&T) -> R) -> R {
-        f(&*self.rx.borrow())
+    /// The returned guard must be dropped before modifying the configuration or awaiting.
+    pub fn borrow(&self) -> watch::Ref<'_, T> {
+        self.rx.borrow()
     }
 
     /// Modifies the current configuration.
@@ -111,55 +112,61 @@ impl<T> DynamicConfig<T> {
         let derived_tx2 = derived_tx.clone();
         let (derived_live_tx, mut derived_live_rx) = watch::channel(());
 
-        tokio::spawn(async move {
-            let mut derived_live_changed = pin!(derived_live_rx.changed());
-            loop {
-                {
-                    let base_rx_changed = pin!(base_rx.changed());
-                    let futures::future::Either::Left((Ok(()), derived_live_changed2)) =
-                        futures::future::select(base_rx_changed, derived_live_changed).await
-                    else {
-                        // derived dropped
-                        break;
-                    };
-                    derived_live_changed = derived_live_changed2;
-                }
-                match derived_tx2.send(to(&*base_rx.borrow_and_update())) {
-                    Ok(()) => (),
-                    Err(_send_error) => return,
+        tokio::spawn(
+            async move {
+                let mut derived_live_changed = pin!(derived_live_rx.changed());
+                loop {
+                    {
+                        let base_rx_changed = pin!(base_rx.changed());
+                        let futures::future::Either::Left((Ok(()), derived_live_changed2)) =
+                            futures::future::select(base_rx_changed, derived_live_changed).await
+                        else {
+                            // derived dropped
+                            break;
+                        };
+                        derived_live_changed = derived_live_changed2;
+                    }
+                    match derived_tx2.send(to(&*base_rx.borrow_and_update())) {
+                        Ok(()) => (),
+                        Err(_send_error) => return,
+                    }
                 }
             }
-        });
+            .in_current_span(),
+        );
 
         let mut derived_rx2 = derived_rx.clone();
-        tokio::spawn(async move {
-            let mut base_live_changed = pin!(base_live.changed());
-            loop {
-                {
-                    let base_rx_changed = pin!(derived_rx2.changed());
-                    let futures::future::Either::Left((Ok(()), base_live_changed2)) =
-                        futures::future::select(base_rx_changed, base_live_changed).await
-                    else {
-                        // base dropped
-                        break;
-                    };
-                    base_live_changed = base_live_changed2;
-                }
-
-                if base_tx.receiver_count() == 0 {
-                    continue;
-                }
-                base_tx.send_if_modified(|base| {
-                    match from(base.clone(), &*derived_rx2.borrow_and_update()) {
-                        Some(new_base) => {
-                            *base = new_base;
-                            true
-                        }
-                        None => false,
+        tokio::spawn(
+            async move {
+                let mut base_live_changed = pin!(base_live.changed());
+                loop {
+                    {
+                        let base_rx_changed = pin!(derived_rx2.changed());
+                        let futures::future::Either::Left((Ok(()), base_live_changed2)) =
+                            futures::future::select(base_rx_changed, base_live_changed).await
+                        else {
+                            // base dropped
+                            break;
+                        };
+                        base_live_changed = base_live_changed2;
                     }
-                });
+
+                    if base_tx.receiver_count() == 0 {
+                        continue;
+                    }
+                    base_tx.send_if_modified(|base| {
+                        match from(base.clone(), &*derived_rx2.borrow_and_update()) {
+                            Some(new_base) => {
+                                *base = new_base;
+                                true
+                            }
+                            None => false,
+                        }
+                    });
+                }
             }
-        });
+            .in_current_span(),
+        );
 
         return DynamicConfigImpl {
             tx: derived_tx,
@@ -179,14 +186,17 @@ pub trait DynamicConfigView<T> {
     {
         let mut channel = self.get_original().clone();
         let (tx, rx) = watch::channel(to(&*channel.borrow_and_update()));
-        tokio::spawn(async move {
-            while let Ok(()) = channel.changed().await {
-                match tx.send(to(&*channel.borrow_and_update())) {
-                    Ok(()) => (),
-                    Err(_send_error) => return,
+        tokio::spawn(
+            async move {
+                while let Ok(()) = channel.changed().await {
+                    match tx.send(to(&*channel.borrow_and_update())) {
+                        Ok(()) => (),
+                        Err(_send_error) => return,
+                    }
                 }
             }
-        });
+            .in_current_span(),
+        );
         return rx;
     }
 
@@ -208,11 +218,9 @@ impl<T> DynamicConfigView<T> for watch::Receiver<T> {
 
 impl<T: Debug> std::fmt::Debug for DynamicConfig<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        self.with(|config| {
-            f.debug_struct("DynamicConfig")
-                .field("config", config)
-                .finish()
-        })
+        f.debug_struct("DynamicConfig")
+            .field("config", &*self.borrow())
+            .finish()
     }
 }
 
@@ -221,7 +229,7 @@ impl<T: Serialize> Serialize for DynamicConfig<T> {
     where
         S: serde::Serializer,
     {
-        self.with(|v| v.serialize(serializer))
+        self.borrow().serialize(serializer)
     }
 }
 

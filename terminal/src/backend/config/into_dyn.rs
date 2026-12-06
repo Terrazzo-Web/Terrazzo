@@ -115,9 +115,8 @@ async fn run_config_reload_tasks(config_file_path: PathBuf, cli: Arc<Cli>, confi
         let state = Arc::new(ReloadState {
             last_modified: Mutex::new(config_file_last_modified(Path::new(&config_file_path))),
         });
-        let watcher_enabled = config.with(|config| config.server.config_file_watcher);
-        let polling_enabled =
-            config.with(|config| config.server.config_file_poll_strategy.is_some());
+        let watcher_enabled = config.borrow().server.config_file_watcher;
+        let polling_enabled = config.borrow().server.config_file_poll_strategy.is_some();
 
         if watcher_enabled {
             match spawn_config_file_watcher(
@@ -211,8 +210,7 @@ async fn poll_config_file(
     let span = info_span!("Polling config file", ?config_file_path);
     async move {
         loop {
-            let Some(mut retry_strategy) =
-                config.with(|config| config.server.config_file_poll_strategy.clone())
+            let Some(mut retry_strategy) = config.borrow().server.config_file_poll_strategy.clone()
             else {
                 info!("Config file polling has been disabled");
                 return;

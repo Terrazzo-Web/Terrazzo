@@ -12,7 +12,7 @@ use futures::future::Either;
 use nameth::NamedEnumValues as _;
 use nameth::nameth;
 use tokio::sync::oneshot;
-use tracing::Instrument;
+use tracing::Instrument as _;
 use tracing::info;
 use tracing::info_span;
 use trz_gateway_common::declare_identifier;

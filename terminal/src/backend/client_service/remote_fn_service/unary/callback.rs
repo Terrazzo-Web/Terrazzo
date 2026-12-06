@@ -5,9 +5,7 @@ use tonic::client::GrpcService;
 use tonic::codegen::Bytes;
 use tonic::codegen::StdError;
 use tonic::transport::Body;
-use tracing::Instrument as _;
 use tracing::debug;
-use tracing::info_span;
 
 use super::REMOTE_FNS;
 use super::RemoteFnError;
@@ -39,9 +37,7 @@ impl DistributedCallback for DistributedFn {
                 .ok_or_else(|| RemoteFnError::RemoteFnNotFound(request.server_fn_name))?
         };
         let callback = &remote_server_fn.callback;
-        return callback(server, &request.json)
-            .instrument(info_span!("RemoteFn", name = remote_server_fn.name))
-            .await;
+        return callback(server, &request.json).await;
     }
 
     async fn remote<T>(

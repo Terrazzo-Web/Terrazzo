@@ -205,7 +205,6 @@ pub(super) fn folder_diff(manager: Ptr<TextEditorManager>, path: FilePath<Arc<Pa
     };
     update(manager.git_changes.get_value_untracked());
     let registration = manager.git_changes.add_subscriber(update);
-    let label = path.full_path().display().to_string();
     let capture_viewport = viewport.capture();
     div(
         class = style::FOLDER_DIFF,
@@ -218,7 +217,6 @@ pub(super) fn folder_diff(manager: Ptr<TextEditorManager>, path: FilePath<Arc<Pa
             check_viewport();
         },
         class = "folder-diff",
-        div(class = style::SUMMARY, "{label}"),
         card_list(manager, cards, loading, check_viewport.clone()),
         after_render = move |element| {
             autoclone!(check_viewport);
@@ -246,9 +244,7 @@ fn card_list(
     if cards.is_empty() {
         return tag(p("No changes in this folder"));
     }
-    let count = cards.len();
     tag(
-        div(class = style::SUMMARY, "{count} files"),
         cards
             .into_iter()
             .map(|card| card_view(manager.clone(), card))..,
@@ -291,12 +287,7 @@ fn card_contents(manager: Ptr<TextEditorManager>, card: Ptr<Card>) -> XElement {
             class = style::FILE_HEADER,
             expansion_button(card.clone(), card.expanded.clone()),
             span(class = style::FILE_NAME, "{label}"),
-            controls(
-                manager.clone(),
-                card.clone(),
-                card.viewed.clone(),
-                card.has_diff.clone(),
-            ),
+            controls(manager.clone(), card.clone()),
         ),
         card_body(
             manager,
@@ -328,53 +319,53 @@ fn expansion_button(card: Ptr<Card>, #[signal] expanded: bool) -> XElement {
 }
 
 #[html]
-#[template(tag = span)]
-fn controls(
+fn controls(manager: Ptr<TextEditorManager>, card: Ptr<Card>) -> XElement {
+    span(
+        class = style::CONTROLS,
+        super::toggle_unchanged_regions(card.has_diff.clone(), card.collapse.clone()),
+        viewed_button(manager, card.clone(), card.viewed.clone()),
+    )
+}
+
+#[html]
+#[template(tag = button)]
+fn viewed_button(
     manager: Ptr<TextEditorManager>,
     card: Ptr<Card>,
     #[signal] viewed: bool,
-    #[signal] has_diff: bool,
 ) -> XElement {
+    let label = if viewed {
+        "Mark as unviewed"
+    } else {
+        "Mark as viewed"
+    };
     tag(
-        class = style::CONTROLS,
-        has_diff.then(|| {
-            super::toggle_unchanged_regions(
-                XSignal::new("folder-show-diff", true),
-                card.collapse.clone(),
-            )
-        })..,
-        button(
-            r#type = "button",
-            class = style::VIEWED,
-            title = if viewed {
-                "Mark as unviewed"
+        r#type = "button",
+        class = style::VIEWED,
+        title = label,
+        aria_label = label,
+        aria_pressed = viewed.to_string(),
+        img(
+            src = if viewed {
+                crate::assets::icons::viewed()
             } else {
-                "Mark as viewed"
+                crate::assets::icons::unviewed()
             },
-            aria_pressed = viewed.to_string(),
-            img(
-                src = if viewed {
-                    crate::assets::icons::viewed()
-                } else {
-                    crate::assets::icons::unviewed()
-                },
-                alt = "",
-            ),
-            "Viewed",
-            click = move |_| {
-                if viewed {
-                    manager.viewed_paths.borrow_mut().remove(&card.path.file);
-                } else {
-                    manager
-                        .viewed_paths
-                        .borrow_mut()
-                        .insert(card.path.file.clone());
-                }
-                card.viewed.set(!viewed);
-                card.ready.set(true);
-                card.expanded.set(viewed);
-            },
+            alt = "",
         ),
+        click = move |_| {
+            if viewed {
+                manager.viewed_paths.borrow_mut().remove(&card.path.file);
+            } else {
+                manager
+                    .viewed_paths
+                    .borrow_mut()
+                    .insert(card.path.file.clone());
+            }
+            card.viewed.set(!viewed);
+            card.ready.set(true);
+            card.expanded.set(viewed);
+        },
     )
 }
 

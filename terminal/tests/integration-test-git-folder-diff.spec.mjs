@@ -54,6 +54,8 @@ test.describe('Git folder diffs', () => {
         const base = await repository();
         try {
             await open(page, base);
+            await expect(page.locator('.folder-diff')).not.toContainText(base);
+            await expect(page.locator('.folder-diff')).not.toContainText('5 files');
             await expect(page.locator('.folder-diff-file')).toHaveCount(5);
             for (const file of ['deleted.txt', 'clean.txt', 'binary.bin']) await expect(card(page, file)).toHaveCount(0);
             await expect(card(page, 'one.txt').locator('.cm-mergeView')).toBeVisible();
@@ -79,6 +81,8 @@ test.describe('Git folder diffs', () => {
             await replaceEditorText(page, current(card(page, 'one.txt')), 'latest first edit');
             await replaceEditorText(page, current(card(page, 'two.md')), 'latest second edit');
             await card(page, 'one.txt').getByTitle(unviewedTitle).click();
+            await expect(card(page, 'one.txt').getByTitle(viewedTitle)).toHaveText('');
+            await expect(card(page, 'one.txt').getByTitle(viewedTitle).locator('img')).toBeVisible();
             await expect(card(page, 'one.txt').getByTitle(viewedTitle)).toBeVisible();
             await expect(card(page, 'one.txt').locator('.cm-editor')).toHaveCount(0);
             await expect.poll(() => readFile(path.join(base, 'one.txt'), 'utf8')).toBe('latest first edit');
@@ -87,10 +91,16 @@ test.describe('Git folder diffs', () => {
             expect(await git(base, 'diff', '--name-only', '--', 'one.txt')).toBe('one.txt\n');
             expect(await git(base, 'show', ':two.md')).toBe(original);
             await card(page, 'one.txt').getByTitle('Expand file', { exact: true }).click();
+            await expect(card(page, 'one.txt').getByTitle('Show unchanged regions')).toBeVisible();
+            await card(page, 'one.txt').getByTitle('Show unchanged regions').click();
+            await expect(card(page, 'one.txt').getByTitle('Hide unchanged regions')).toBeVisible();
             await expect(current(card(page, 'one.txt'))).toContainText('latest first edit');
             await expect(card(page, 'one.txt').getByTitle(viewedTitle)).toBeVisible();
             await card(page, 'one.txt').getByTitle(viewedTitle).click();
             await expect(current(card(page, 'one.txt'))).toContainText('latest first edit');
+            await expect(card(page, 'one.txt').getByTitle('Hide unchanged regions')).toBeVisible();
+            await expect(card(page, 'one.txt').getByTitle(unviewedTitle)).toHaveText('');
+            await expect.poll(() => card(page, 'one.txt').getByTitle(unviewedTitle).locator('img').evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
             await expect(card(page, 'one.txt').getByTitle(unviewedTitle)).toBeVisible();
             expect(await git(base, 'diff', '--cached', '--name-only', '--', 'one.txt')).toBe('');
         } finally { await rm(base, { recursive: true, force: true }); }

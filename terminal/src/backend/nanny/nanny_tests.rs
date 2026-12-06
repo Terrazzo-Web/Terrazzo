@@ -8,6 +8,15 @@ use std::time::Instant;
 
 use super::*;
 
+fn config(check_interval: Duration) -> Arc<ServerConfig> {
+    let config = crate::backend::config::ConfigFile::default().merge(&Default::default());
+    let mut config = config.server.clone();
+    let server = Arc::make_mut(&mut config);
+    server.nanny_check_interval = check_interval;
+    server.nanny_restart_delay = Duration::from_millis(20);
+    config
+}
+
 // A real local HTTP server mocks GitHub metadata and assets. The upgraded program
 // is a shell script, so these tests never launch the web server or contact GitHub.
 struct Mock {
@@ -147,8 +156,7 @@ async fn restarts_killed_child_then_downloads_and_runs_upgrade_with_same_argumen
             Version::new(1, 0, 0),
             source,
             &task_directory,
-            Duration::from_millis(40),
-            Duration::from_millis(20),
+            config(Duration::from_millis(40)),
             async {
                 let _ = stopped.await;
             },
@@ -262,8 +270,7 @@ async fn failed_upgrade_launch_restores_previous_binary() {
             Version::new(1, 0, 0),
             source,
             &task_directory,
-            Duration::from_millis(100),
-            Duration::from_millis(20),
+            config(Duration::from_millis(100)),
             async {
                 let _ = stopped.await;
             },

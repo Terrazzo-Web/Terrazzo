@@ -65,10 +65,10 @@ pub struct TerminalBackendServer {
     ///
     /// Either way the certificate used by the Terrazzo Gateway to [sign](GatewayConfig::client_certificate_issuer)
     /// the extension uses the same PKI as the [TLS server](GatewayConfig::tls) certificate.
-    pub tls_config: std::sync:: DynamicConfig<TlsConfig, RO>>,
+    pub tls_config: std::sync::DynamicConfig<TlsConfig>,
 
     /// Configuration for authentication
-    pub auth_config:  DynamicConfig<Arc<AuthConfig>, RO>>,
+    pub auth_config: DynamicConfig<Arc<AuthConfig>>,
 
     pub active_challenges: ActiveChallenges,
 }
@@ -89,7 +89,7 @@ impl GatewayConfig for TerminalBackendServer {
         Arc::new(DynamicCertificate::from(self.tls_config.clone()))
     }
 
-    type ClientCertificateIssuerConfig =  DynamicConfig<TlsConfig, RO>>;
+    type ClientCertificateIssuerConfig = DynamicConfig<TlsConfig>;
     fn client_certificate_issuer(&self) -> Self::ClientCertificateIssuerConfig {
         self.tls_config.clone()
     }

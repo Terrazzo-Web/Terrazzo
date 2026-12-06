@@ -324,7 +324,7 @@ mod tests {
     use std::path::Path;
     use std::time::Duration;
 
-        use trz_gateway_common::p2p::GOOGLE_STUN;
+    use trz_gateway_common::p2p::GOOGLE_STUN;
     use trz_gateway_common::retry_strategy::RetryStrategy;
 
     use super::Config;

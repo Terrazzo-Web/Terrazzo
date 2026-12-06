@@ -171,7 +171,7 @@ mod graph {
         let server_config = config.server.rx.clone();
         config.letsencrypt.view(move |letsencrypt| {
             debug!("Refresh TLS config");
-            if let Some(letsencrypt) = &*letsencrypt {
+            if let Some(letsencrypt) = letsencrypt {
                 EitherConfig::Right(SecurityConfig {
                     trusted_store: NativeTrustedStoreConfig,
                     certificate: AcmeCertificateConfig::new(

@@ -200,7 +200,7 @@ where
             .inspect_err(|error| {
                 self.acme_config_dyn.set(|old| {
                     warn!("The cached certificate was invalid: {error}");
-                    let Some(old) = &*old else { return None };
+                    let Some(old) = old else { return None };
                     Option::from(Arc::from(AcmeConfig {
                         certificate: None,
                         ..AcmeConfig::clone(old)
@@ -210,7 +210,7 @@ where
 
             if let Some(new_credentials) = result.credentials {
                 self.acme_config_dyn.set(|old| {
-                    let Some(old) = &*old else { return None };
+                    let Some(old) = old else { return None };
                     info!("Update Let's Encrypt account");
                     Option::from(Arc::from(AcmeConfig {
                         credentials: Some(new_credentials).into(),
@@ -221,7 +221,7 @@ where
             } else if Some(&result.certificate.certificate) != self.acme_config.certificate.as_ref()
             {
                 self.acme_config_dyn.set(|old| {
-                    let Some(old) = &*old else { return None };
+                    let Some(old) = old else { return None };
                     info!("Update Let's Encrypt certificate");
                     Option::from(Arc::from(AcmeConfig {
                         certificate: Some(result.certificate.certificate.clone()),

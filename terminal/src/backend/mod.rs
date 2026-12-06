@@ -324,7 +324,7 @@ async fn run_client_async(
             tokio::spawn(client_task.instrument(info_span!("Client")));
             Option::from(Arc::from(abort_client_tx))
         } else {
-            None.into()
+            None
         }
     });
 

@@ -29,7 +29,7 @@ impl ConfigFile {
     pub fn merge(self, cli: &Cli) -> Config {
         Config(ConfigImpl {
             server: merge_server_config(&self.server, cli).into(),
-            mesh: merge_mesh_config(self.mesh.as_deref()).into(),
+            mesh: merge_mesh_config(self.mesh.as_deref()),
             letsencrypt: merge_letsencrypt_config(self.letsencrypt.as_deref()),
         })
     }
@@ -89,7 +89,7 @@ impl Config {
                     }
                 }),
             }),
-            mesh: Option::from(mesh.as_ref().map(|mesh| {
+            mesh: mesh.as_ref().map(|mesh| {
                 Arc::from(MeshConfig {
                     client_name: Some(mesh.client_name.clone()),
                     gateway_url: Some(mesh.gateway_url.clone()),
@@ -115,8 +115,8 @@ impl Config {
                         ),
                     }),
                 })
-            })),
-            letsencrypt: Option::from(letsencrypt.as_deref().map(|letsencrypt| {
+            }),
+            letsencrypt: letsencrypt.as_deref().map(|letsencrypt| {
                 Arc::from(AcmeConfig {
                     environment: letsencrypt.environment,
                     credentials: letsencrypt.credentials.clone(),
@@ -125,7 +125,7 @@ impl Config {
                     certificate: letsencrypt.certificate.clone(),
                     private_key: Some(collapse_tilde(&letsencrypt.private_key)),
                 })
-            })),
+            }),
         })
     }
 }
@@ -133,7 +133,7 @@ impl Config {
 fn merge_letsencrypt_config(
     letsencrypt: Option<&AcmeConfig<ConfigFileTypesPath>>,
 ) -> Option<Arc<AcmeConfig<Arc<Path>>>> {
-    Option::from(letsencrypt.map(|letsencrypt| {
+    letsencrypt.map(|letsencrypt| {
         Arc::from(AcmeConfig {
             environment: letsencrypt.environment,
             credentials: letsencrypt.credentials.clone(),
@@ -147,7 +147,7 @@ fn merge_letsencrypt_config(
                 .unwrap_or_else(|| terrazzo_home().join("letsencrypt.key"))
                 .into(),
         })
-    }))
+    })
 }
 
 type ConfigFileTypesPath = <ConfigFileTypes as super::types::ConfigTypes>::Path;

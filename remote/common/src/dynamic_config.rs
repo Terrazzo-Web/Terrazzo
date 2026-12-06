@@ -1,6 +1,7 @@
 //! Dynamic configuration.
 
 use std::fmt::Debug;
+use std::ops::Deref;
 use std::pin::pin;
 use std::sync::Arc;
 
@@ -12,19 +13,31 @@ use tokio::sync::watch;
 use crate::is_global::IsGlobal;
 
 /// A struct that contains a piece of configuration that can change.
-pub struct DynamicConfig<T> {
+pub struct DynamicConfig<T>(Arc<DynamicConfigImpl<T>>);
+
+pub struct DynamicConfigImpl<T> {
     pub tx: watch::Sender<T>,
     pub rx: watch::Receiver<T>,
     live: watch::Sender<()>,
 }
 
+impl<T> Deref for DynamicConfig<T> {
+    type Target = DynamicConfigImpl<T>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl<T> From<DynamicConfigImpl<T>> for DynamicConfig<T> {
+    fn from(config: DynamicConfigImpl<T>) -> Self {
+        Self(config.into())
+    }
+}
+
 impl<T> Clone for DynamicConfig<T> {
     fn clone(&self) -> Self {
-        Self {
-            tx: self.tx.clone(),
-            rx: self.rx.clone(),
-            live: self.live.clone(),
-        }
+        Self(self.0.clone())
     }
 }
 
@@ -32,7 +45,7 @@ impl<T> From<T> for DynamicConfig<T> {
     fn from(config: T) -> Self {
         let (tx, rx) = watch::channel(config);
         let live = watch::channel(()).0;
-        Self { tx, rx, live }
+        DynamicConfigImpl { tx, rx, live }.into()
     }
 }
 
@@ -148,11 +161,12 @@ impl<T> DynamicConfig<T> {
             }
         });
 
-        return DynamicConfig {
+        return DynamicConfigImpl {
             tx: derived_tx,
             rx: derived_rx,
             live: derived_live_tx,
-        };
+        }
+        .into();
     }
 }
 

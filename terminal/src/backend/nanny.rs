@@ -4,6 +4,7 @@ use std::io;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use semver::Version;
@@ -17,6 +18,8 @@ use tokio::signal::unix::signal;
 use tracing::debug;
 use tracing::info;
 use tracing::warn;
+
+use crate::backend::config::server::ServerConfig;
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 type Result<T> = std::result::Result<T, Error>;
@@ -181,14 +184,16 @@ async fn supervise(
     mut version: Version,
     source: Github,
     directory: &Path,
-    interval: Duration,
-    restart_delay: Duration,
+    config: Arc<ServerConfig>,
     shutdown: impl Future<Output = ()>,
 ) -> Result<()> {
     tokio::pin!(shutdown);
     let mut child = spawn(&binary, &args)?;
     // The explicit startup check covers t0; periodic checks start at t0 + interval.
-    let mut checks = tokio::time::interval_at(tokio::time::Instant::now() + interval, interval);
+    let mut checks = tokio::time::interval_at(
+        tokio::time::Instant::now() + config.nanny_check_interval,
+        config.nanny_check_interval,
+    );
     checks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     // Keep supervision responsive while networking or unpacking an update.
     let mut update = Box::pin(source.check(version.clone(), directory));
@@ -203,7 +208,7 @@ async fn supervise(
                 warn!(?status, "Terminal exited; restarting");
                 tokio::select! {
                     _ = &mut shutdown => return Ok(()),
-                    _ = tokio::time::sleep(restart_delay) => {}
+                    _ = tokio::time::sleep(config.nanny_restart_delay) => {}
                 }
                 child = spawn(&binary, &args)?;
             }
@@ -270,7 +275,7 @@ fn child_args(args: impl IntoIterator<Item = OsString>) -> Vec<OsString> {
 }
 
 #[tokio::main]
-pub async fn run(check_interval: Duration, restart_delay: Duration) -> Result<()> {
+pub async fn run(config: Arc<ServerConfig>) -> Result<()> {
     let mut terminate = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;
     let binary = std::env::current_exe()?;
@@ -297,8 +302,7 @@ pub async fn run(check_interval: Duration, restart_delay: Duration) -> Result<()
             url: RELEASES.into(),
         },
         directory.path(),
-        check_interval,
-        restart_delay,
+        config,
         async {
             tokio::select! { _ = terminate.recv() => {}, _ = interrupt.recv() => {} }
         },

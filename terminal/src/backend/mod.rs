@@ -132,11 +132,7 @@ pub fn run_server() -> Result<(), RunServerError> {
     if cli.action == Action::Nanny {
         #[cfg(feature = "logs-panel")]
         crate::logs::init_tracing()?;
-        return nanny::run(
-            config.server.nanny_check_interval,
-            config.server.nanny_restart_delay,
-        )
-        .map_err(RunServerError::Nanny);
+        return nanny::run(config.server.clone()).map_err(RunServerError::Nanny);
     }
 
     #[cfg(debug_assertions)]

@@ -1,0 +1,86 @@
+.folder-diff {
+    position: relative;
+
+    .placeholder { min-height: 160px; }
+    height: 100%;
+    overflow-y: auto;
+
+    .summary {
+        padding: 8px;
+        overflow-wrap: anywhere;
+    }
+
+    .file-card {
+        margin-bottom: 12px;
+        border-bottom: 1px solid var(--color);
+    }
+
+    .file-header {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px;
+        background: var(--background-color);
+        border-top: 1px solid var(--color);
+    }
+
+    .file-name {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .controls {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        gap: 8px;
+
+        > span img {
+            @include trz-icon2;
+            padding: 3px;
+            cursor: pointer;
+        }
+    }
+
+    button {
+        font: inherit;
+        color: var(--color);
+        background: transparent;
+        border: 0;
+        cursor: pointer;
+
+        &:disabled {
+            opacity: .5;
+            cursor: wait;
+        }
+    }
+
+    .viewed {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+
+        img {
+            @include trz-icon2;
+        }
+    }
+
+    .diff-editor {
+        height: auto !important;
+        overflow: visible !important;
+    }
+
+    :global(.cm-editor),
+    :global(.cm-mergeView) {
+        height: auto !important;
+        min-height: 60px;
+    }
+
+    :global(.cm-scroller) {
+        overflow: visible !important;
+    }
+}

@@ -268,7 +268,7 @@ fn config_file_last_modified(config_file_path: &Path) -> Option<SystemTime> {
 }
 
 fn apply_server_config(config: &Arc<DynConfig>, new: &ServerConfig) {
-    let is_server_changed = config.server.send_if_modified(|value| {
+    let is_server_changed = config.server.tx.send_if_modified(|value| {
         struct Modified<'t> {
             original: &'t Arc<ServerConfig>,
             modified: Option<ServerConfig>,
@@ -347,7 +347,7 @@ fn apply_server_config(config: &Arc<DynConfig>, new: &ServerConfig) {
 }
 
 fn apply_letsencrypt_config(config: &Arc<DynConfig>, new: &Option<Arc<AcmeConfig<Arc<Path>>>>) {
-    let is_letsencrypt_changed = config.letsencrypt.send_if_modified(|old| {
+    let is_letsencrypt_changed = config.letsencrypt.tx.send_if_modified(|old| {
         if old.is_same(new) {
             return false;
         }

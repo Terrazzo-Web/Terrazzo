@@ -1,12 +1,9 @@
-//! Dynamic configuration backed by Tokio watch channels and synchronous callbacks.
+//! Dynamic configuration.
 
-use std::collections::BTreeMap;
 use std::fmt::Debug;
 use std::ops::Deref;
+use std::pin::pin;
 use std::sync::Arc;
-use std::sync::Mutex;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 
 use serde::Deserialize;
 use serde::Deserializer;
@@ -19,22 +16,10 @@ use crate::is_global::IsGlobal;
 /// A struct that contains a piece of configuration that can change.
 pub struct DynamicConfig<T>(Arc<DynamicConfigImpl<T>>);
 
-type Callback<T> = Arc<dyn Fn(&T) -> bool + Send + Sync>;
-
 pub struct DynamicConfigImpl<T> {
-    tx: watch::Sender<T>,
+    pub tx: watch::Sender<T>,
     pub rx: watch::Receiver<T>,
-    callbacks: Mutex<BTreeMap<usize, Callback<T>>>,
-    next_callback: AtomicUsize,
-    on_drop: Mutex<Vec<Box<dyn Fn() + Send + Sync>>>,
-}
-
-impl<T> Drop for DynamicConfigImpl<T> {
-    fn drop(&mut self) {
-        for callback in self.on_drop.get_mut().unwrap() {
-            callback();
-        }
-    }
+    live: watch::Sender<()>,
 }
 
 impl<T> Deref for DynamicConfig<T> {
@@ -42,6 +27,12 @@ impl<T> Deref for DynamicConfig<T> {
 
     fn deref(&self) -> &Self::Target {
         &self.0
+    }
+}
+
+impl<T> From<DynamicConfigImpl<T>> for DynamicConfig<T> {
+    fn from(config: DynamicConfigImpl<T>) -> Self {
+        Self(config.into())
     }
 }
 
@@ -54,18 +45,15 @@ impl<T> Clone for DynamicConfig<T> {
 impl<T> From<T> for DynamicConfig<T> {
     fn from(config: T) -> Self {
         let (tx, rx) = watch::channel(config);
-        Self(Arc::new(DynamicConfigImpl {
-            tx,
-            rx,
-            callbacks: Mutex::new(BTreeMap::new()),
-            next_callback: AtomicUsize::new(0),
-            on_drop: Mutex::new(Vec::new()),
-        }))
+        let live = watch::channel(()).0;
+        DynamicConfigImpl { tx, rx, live }.into()
     }
 }
 
 impl<T> DynamicConfig<T> {
-    /// Returns a snapshot of the current value.
+    /// Returns the current value.
+    ///
+    /// Note: the returned value is not dynamic.
     pub fn get(&self) -> T
     where
         T: Clone,
@@ -73,32 +61,24 @@ impl<T> DynamicConfig<T> {
         self.borrow().clone()
     }
 
-    /// Borrows the current value without marking it as seen.
-    /// Drop the guard before modifying this configuration or awaiting.
+    /// Borrows the current configuration value without marking it as seen.
+    ///
+    /// The returned guard must be dropped before modifying the configuration or awaiting.
     pub fn borrow(&self) -> watch::Ref<'_, T> {
         self.rx.borrow()
     }
 
-    fn add_callback(&self, callback: Callback<T>) -> usize {
-        let id = self.next_callback.fetch_add(1, Ordering::Relaxed);
-        self.callbacks.lock().unwrap().insert(id, callback);
-        id
-    }
-}
-
-impl<T: Clone> DynamicConfig<T> {
-    /// Updates the value and synchronously propagates changes to derived configs and views.
+    /// Modifies the current configuration.
     pub fn set(&self, make_new_config: impl FnOnce(&T) -> T) {
-        self.send_if_modified(|old| {
-            *old = make_new_config(old);
-            true
-        });
+        self.tx.send_modify(|old| *old = make_new_config(old));
     }
 
-    /// Like `set`, but leaves the value unchanged if the closure returns an error.
+    /// Modifies the current configuration.
+    ///
+    /// Same as [set()](DynamicConfig::set) but accepts a mutation that could return an error.
     pub fn try_set<E>(&self, make_new_config: impl FnOnce(&T) -> Result<T, E>) -> Result<(), E> {
         let mut result = Ok(());
-        self.send_if_modified(|old| match make_new_config(old) {
+        self.tx.send_if_modified(|old| match make_new_config(old) {
             Ok(new) => {
                 *old = new;
                 true
@@ -111,134 +91,128 @@ impl<T: Clone> DynamicConfig<T> {
         result
     }
 
-    /// Mutates the value and propagates it synchronously when the closure returns true.
-    pub fn send_if_modified(&self, modify: impl FnOnce(&mut T) -> bool) -> bool {
-        self.update(modify, None)
-    }
-
-    fn update(&self, modify: impl FnOnce(&mut T) -> bool, skip: Option<usize>) -> bool {
-        let mut value = None;
-        self.tx.send_if_modified(|old| {
-            if !modify(old) {
-                return false;
-            }
-            value = Some(old.clone());
-            true
-        });
-        let Some(value) = value else { return false };
-        // Release both locks before invoking callbacks: a derived config can update its base.
-        let callbacks = self.callbacks.lock().unwrap().clone();
-        for (id, callback) in callbacks {
-            if Some(id) != skip && !callback(&value) {
-                self.callbacks.lock().unwrap().remove(&id);
-            }
-        }
-        true
-    }
-
-    /// Returns a derived config whose changes are synchronously applied to the base.
+    /// Returns a derived piece of configuration.
+    ///
+    /// Unlike [view()](DynamicConfig::view), changes made to the derived configuration are
+    /// applied back to the original configuration.
     pub fn derive<U>(
         &self,
         to: impl Fn(&T) -> U + IsGlobal,
         from: impl Fn(T, &U) -> Option<T> + IsGlobal,
     ) -> DynamicConfig<U>
     where
-        T: IsGlobal,
-        U: Clone + IsGlobal,
-    {
-        let initial = self.borrow();
-        let derived = DynamicConfig::from(to(&initial));
-        let derived_weak = Arc::downgrade(&derived.0);
-        // The forward callback skips the reverse callback, avoiding an echo back to the base.
-        let reverse_id = derived.next_callback.fetch_add(1, Ordering::Relaxed);
-        let forward_id = self.add_callback(Arc::new(move |base| {
-            let Some(derived) = derived_weak.upgrade() else {
-                return false;
-            };
-            DynamicConfig(derived).update(
-                |value| {
-                    *value = to(base);
-                    true
-                },
-                Some(reverse_id),
-            );
-            true
-        }));
-        let base = self.clone();
-        derived.callbacks.lock().unwrap().insert(
-            reverse_id,
-            Arc::new(move |value| {
-                base.update(
-                    |base| {
-                        let Some(new) = from(base.clone(), value) else {
-                            return false;
-                        };
-                        *base = new;
-                        true
-                    },
-                    Some(forward_id),
-                );
-                true
-            }),
-        );
-        let base = Arc::downgrade(&self.0);
-        derived.on_drop.lock().unwrap().push(Box::new(move || {
-            if let Some(base) = base.upgrade() {
-                base.callbacks.lock().unwrap().remove(&forward_id);
-            }
-        }));
-        drop(initial);
-        derived
-    }
-}
-
-pub trait DynamicConfigView<T> {
-    /// Returns a view of the configuration.
-    fn view<U>(&self, to: impl Fn(&T) -> U + IsGlobal) -> watch::Receiver<U>
-    where
         T: Clone + IsGlobal,
-        U: Clone + IsGlobal;
-}
-
-impl<T> DynamicConfigView<T> for DynamicConfig<T> {
-    fn view<U>(&self, to: impl Fn(&T) -> U + IsGlobal) -> watch::Receiver<U>
-    where
-        T: Clone + IsGlobal,
-        U: Clone + IsGlobal,
+        U: IsGlobal,
     {
-        let initial = self.borrow();
-        let (tx, rx) = watch::channel(to(&initial));
-        self.add_callback(Arc::new(move |value| {
-            if tx.is_closed() {
-                return false;
-            }
-            tx.send(to(value)).is_ok()
-        }));
-        drop(initial);
-        rx
-    }
-}
+        let mut base_rx = self.rx.clone();
+        let base_tx = self.tx.clone();
+        let mut base_live = self.live.subscribe();
 
-// A bare watch receiver has no callback registry. Its views follow channel notifications.
-impl<T> DynamicConfigView<T> for watch::Receiver<T> {
-    fn view<U>(&self, to: impl Fn(&T) -> U + IsGlobal) -> watch::Receiver<U>
-    where
-        T: Clone + IsGlobal,
-        U: Clone + IsGlobal,
-    {
-        let mut channel = self.clone();
-        let (tx, rx) = watch::channel(to(&*channel.borrow_and_update()));
+        let (derived_tx, derived_rx) = watch::channel(to(&*base_rx.borrow_and_update()));
+        let derived_tx2 = derived_tx.clone();
+        let (derived_live_tx, mut derived_live_rx) = watch::channel(());
+
         tokio::spawn(
             async move {
-                while let Ok(()) = channel.changed().await {
-                    if tx.send(to(&*channel.borrow_and_update())).is_err() {
-                        return;
+                let mut derived_live_changed = pin!(derived_live_rx.changed());
+                loop {
+                    {
+                        let base_rx_changed = pin!(base_rx.changed());
+                        let futures::future::Either::Left((Ok(()), derived_live_changed2)) =
+                            futures::future::select(base_rx_changed, derived_live_changed).await
+                        else {
+                            // derived dropped
+                            break;
+                        };
+                        derived_live_changed = derived_live_changed2;
+                    }
+                    match derived_tx2.send(to(&*base_rx.borrow_and_update())) {
+                        Ok(()) => (),
+                        Err(_send_error) => return,
                     }
                 }
             }
             .in_current_span(),
         );
-        rx
+
+        let mut derived_rx2 = derived_rx.clone();
+        tokio::spawn(
+            async move {
+                let mut base_live_changed = pin!(base_live.changed());
+                loop {
+                    {
+                        let base_rx_changed = pin!(derived_rx2.changed());
+                        let futures::future::Either::Left((Ok(()), base_live_changed2)) =
+                            futures::future::select(base_rx_changed, base_live_changed).await
+                        else {
+                            // base dropped
+                            break;
+                        };
+                        base_live_changed = base_live_changed2;
+                    }
+
+                    if base_tx.receiver_count() == 0 {
+                        continue;
+                    }
+                    base_tx.send_if_modified(|base| {
+                        match from(base.clone(), &*derived_rx2.borrow_and_update()) {
+                            Some(new_base) => {
+                                *base = new_base;
+                                true
+                            }
+                            None => false,
+                        }
+                    });
+                }
+            }
+            .in_current_span(),
+        );
+
+        return DynamicConfigImpl {
+            tx: derived_tx,
+            rx: derived_rx,
+            live: derived_live_tx,
+        }
+        .into();
+    }
+}
+
+pub trait DynamicConfigView<T> {
+    /// Returns a view of the dynamic configuration.
+    fn view<U>(&self, to: impl Fn(&T) -> U + IsGlobal) -> watch::Receiver<U>
+    where
+        T: Clone + IsGlobal,
+        U: Clone + IsGlobal,
+    {
+        let mut channel = self.get_original().clone();
+        let (tx, rx) = watch::channel(to(&*channel.borrow_and_update()));
+        tokio::spawn(
+            async move {
+                while let Ok(()) = channel.changed().await {
+                    match tx.send(to(&*channel.borrow_and_update())) {
+                        Ok(()) => (),
+                        Err(_send_error) => return,
+                    }
+                }
+            }
+            .in_current_span(),
+        );
+        return rx;
+    }
+
+    #[doc(hidden)]
+    fn get_original(&self) -> &watch::Receiver<T>;
+}
+
+impl<T> DynamicConfigView<T> for DynamicConfig<T> {
+    fn get_original(&self) -> &watch::Receiver<T> {
+        &self.rx
+    }
+}
+
+impl<T> DynamicConfigView<T> for watch::Receiver<T> {
+    fn get_original(&self) -> &watch::Receiver<T> {
+        self
     }
 }
 
@@ -291,76 +265,65 @@ impl<T> HasDiff for Option<Arc<T>> {
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
-    use std::sync::Mutex;
+    use std::time::Duration;
+    use std::time::Instant;
 
     use super::DynamicConfig;
-    use super::DynamicConfigView as _;
+    use crate::dynamic_config::DynamicConfigView as _;
 
-    #[test]
-    fn changes_reach_base_siblings_and_views_before_returning() {
-        // No Tokio runtime: persistence callbacks must run before a short-lived CLI exits.
-        let base = DynamicConfig::from(1);
-        let first = base.derive(|value| *value, |_, value| Some(*value));
-        let second = base.derive(|value| value * 10, |_, value| Some(value / 10));
-        let saved = Arc::new(Mutex::new(Vec::new()));
-        let saved_in_view = saved.clone();
-        let view = base.view(move |value| saved_in_view.lock().unwrap().push(*value));
-        let derived_view = first.view(|value| *value);
-
-        first.set(|_| 2);
-        assert_eq!(2, base.get());
-        assert_eq!(20, second.get());
-        assert_eq!(2, *derived_view.borrow());
-        assert_eq!([1, 2], saved.lock().unwrap().as_slice());
-
-        base.set(|_| 3);
-        assert_eq!(3, first.get());
-        assert_eq!(30, second.get());
-        assert_eq!([1, 2, 3], saved.lock().unwrap().as_slice());
-        assert!(view.has_changed().unwrap());
+    #[tokio::test]
+    async fn set() {
+        let cfg = DynamicConfig::from("hello".to_owned());
+        let mut rx = cfg.rx.clone();
+        let () = cfg.set(|old| format!("{old} world"));
+        rx.changed().await.unwrap();
+        assert_eq!("hello world", cfg.get());
     }
 
-    #[test]
-    fn failed_and_unchanged_updates_do_not_notify() {
-        let config = DynamicConfig::from(1);
-        let view = config.view(|value| *value);
-        assert_eq!(Err("failed"), config.try_set(|_| Err::<i32, _>("failed")));
-        assert!(!config.send_if_modified(|_| false));
-        assert_eq!(1, config.get());
-        assert!(!view.has_changed().unwrap());
-        assert!(config.send_if_modified(|value| {
-            *value = 2;
-            true
-        }));
-        assert_eq!(2, *view.borrow());
-        assert!(view.has_changed().unwrap());
-    }
+    #[tokio::test]
+    async fn derive() {
+        let main = Arc::new(DynamicConfig::from("hello".to_owned()));
+        let derived = main.derive(
+            |main| Box::new(main.to_uppercase()),
+            |m, d| {
+                let new_main = d.to_lowercase();
+                if new_main != m { Some(new_main) } else { None }
+            },
+        );
+        assert_eq!("hello", main.get());
+        assert_eq!("HELLO", *derived.get());
+        let mut main_rx = main.rx.clone();
+        let mut derived_rx = derived.rx.clone();
 
-    #[test]
-    fn derived_keeps_base_alive_and_removes_callback_on_drop() {
-        let base = DynamicConfig::from(1);
-        let derived = base.derive(|value| *value, |_, value| Some(*value));
-        assert_eq!(1, base.callbacks.lock().unwrap().len());
-        let weak = Arc::downgrade(&base.0);
-        drop(base);
-        derived.set(|_| 2);
-        assert_eq!(2, DynamicConfig(weak.upgrade().unwrap()).get());
+        derived.set(|_| Box::new("HELLO_WORLD".to_owned()));
+        main_rx.changed().await.unwrap();
+        assert_eq!("hello_world", main.get());
+        derived_rx.changed().await.unwrap();
+        assert_eq!("HELLO_WORLD", *derived.get());
+
+        assert_eq!(3, main.tx.receiver_count());
+        assert_eq!(3, derived.tx.receiver_count());
+
+        let mut derived_live = derived.live.subscribe();
         drop(derived);
-        assert!(weak.upgrade().is_none());
-
-        let base = DynamicConfig::from(1);
-        let derived = base.derive(|value| *value, |_, value| Some(*value));
-        drop(derived);
-        assert!(base.callbacks.lock().unwrap().is_empty());
-        base.set(|_| 3);
+        derived_live.changed().await.unwrap_err();
+        let ttl = Instant::now();
+        while main.tx.receiver_count() != 2 && ttl.elapsed() < Duration::from_secs(5) {
+            tokio::time::sleep(Duration::from_millis(100)).await
+        }
+        assert_eq!(2, main.tx.receiver_count());
     }
 
-    #[test]
-    fn dropped_views_are_pruned_on_update() {
-        let base = DynamicConfig::from(1);
-        let view = base.view(|value| *value);
-        drop(view);
-        base.set(|_| 2);
-        assert!(base.callbacks.lock().unwrap().is_empty());
+    #[tokio::test]
+    async fn view() {
+        let main = Arc::new(DynamicConfig::from("hello".to_owned()));
+        let mut view = main.view(|main| Box::new(main.to_uppercase()));
+        assert_eq!("hello", main.get());
+        assert_eq!("HELLO", view.borrow().as_str());
+
+        main.set(|_| "Hello World".to_owned());
+        view.changed().await.unwrap();
+        assert_eq!("Hello World", main.get());
+        assert_eq!("HELLO WORLD", view.borrow().as_str());
     }
 }

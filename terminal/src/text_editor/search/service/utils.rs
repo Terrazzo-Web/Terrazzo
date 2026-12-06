@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::io::ErrorKind;
 use std::path::Path;
 use std::path::PathBuf;
@@ -171,6 +172,33 @@ fn spawn_refresh(key: CacheKey, entry: Arc<CacheEntry>, repo_root: Arc<Path>, pa
 }
 
 async fn load_git_files(repo_root: &Path, pathspec: &Path) -> Result<Vec<CachedLine>, SearchError> {
+    // --exclude-standard excludes ignored untracked files, but not cached files.
+    // Exclude ignored cached paths too, so they cannot create index watches.
+    let ignored = tokio::process::Command::new("git")
+        .current_dir(repo_root)
+        .arg("--literal-pathspecs")
+        .args([
+            "ls-files",
+            "--cached",
+            "--ignored",
+            "--exclude-standard",
+            "-z",
+            "--",
+        ])
+        .arg(pathspec)
+        .output()
+        .await
+        .map_err(SearchError::GitLsFilesError)?;
+    if !ignored.status.success() {
+        return Err(SearchError::GitLsFilesError(std::io::Error::other(
+            String::from_utf8_lossy(&ignored.stderr).into_owned(),
+        )));
+    }
+    let ignored: HashSet<_> = ignored
+        .stdout
+        .split(|byte| *byte == 0)
+        .filter_map(|path| std::str::from_utf8(path).ok())
+        .collect();
     let process = tokio::process::Command::new("git")
         .current_dir(repo_root)
         .arg("--literal-pathspecs")
@@ -190,10 +218,70 @@ async fn load_git_files(repo_root: &Path, pathspec: &Path) -> Result<Vec<CachedL
 
     let lines = BufReader::new(stdout).lines();
     Ok(LinesStream::new(lines)
+        .filter_map(|line| {
+            futures::future::ready(match line {
+                Ok(path) if ignored.contains(path.as_str()) => None,
+                line => Some(line),
+            })
+        })
         .map(|line| match line {
             Ok(line) => CachedLine::Line(line),
             Err(error) => CachedLine::Error(error.kind(), error.to_string()),
         })
         .collect()
         .await)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+    use std::path::Path;
+
+    use super::CachedLine;
+    use super::load_git_files;
+
+    #[tokio::test]
+    async fn gitignored_files_are_excluded_even_when_cached() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        let git = |args: &[&str]| {
+            let output = std::process::Command::new("git")
+                .current_dir(root)
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+        };
+        git(&["init"]);
+        std::fs::create_dir(root.join("ignored")).unwrap();
+        std::fs::create_dir(root.join("src")).unwrap();
+        std::fs::write(root.join("ignored/cached.txt"), "cached").unwrap();
+        git(&["add", "ignored/cached.txt"]);
+        std::fs::write(root.join(".gitignore"), "ignored/\n").unwrap();
+        std::fs::write(root.join("ignored/untracked.txt"), "untracked").unwrap();
+        std::fs::write(root.join("src/main.rs"), "tracked").unwrap();
+        git(&["add", "src/main.rs"]);
+        std::fs::write(root.join("src/new file.rs"), "untracked").unwrap();
+        let paths: HashSet<_> = load_git_files(root, Path::new("."))
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|line| match line {
+                CachedLine::Line(path) => path,
+                CachedLine::Error(_, error) => panic!("{error}"),
+            })
+            .collect();
+        assert_eq!(
+            HashSet::from([
+                ".gitignore".to_owned(),
+                "src/main.rs".to_owned(),
+                "src/new file.rs".to_owned(),
+            ]),
+            paths
+        );
+    }
 }

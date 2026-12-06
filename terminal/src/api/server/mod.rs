@@ -15,7 +15,7 @@ mod common;
 
 pub fn api_routes(
     config: &Arc<DynConfig>,
-    auth_config: &Arc<DynamicConfig<Arc<AuthConfig>>>,
+    auth_config: &DynamicConfig<Arc<AuthConfig>>,
     server: &Arc<Server>,
 ) -> Router {
     let router = Router::new()

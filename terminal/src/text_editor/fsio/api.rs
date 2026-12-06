@@ -24,7 +24,7 @@ use crate::backend::client_service::text_editor_service::TextEditorFsioError;
 use crate::text_editor::file_path::FilePath;
 
 pub(crate) fn fsio_routes(
-    auth_config: &Arc<DynamicConfig<Arc<AuthConfig>>>,
+    auth_config: &DynamicConfig<Arc<AuthConfig>>,
     server: &Arc<Server>,
 ) -> Router {
     Router::new()

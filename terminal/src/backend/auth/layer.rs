@@ -1,4 +1,5 @@
 use std::pin::Pin;
+use std::sync::Arc;
 use std::task::Context;
 use std::task::Poll;
 use std::time::SystemTime;
@@ -20,7 +21,7 @@ use crate::backend::auth::Claims;
 
 #[derive(Clone)]
 pub struct AuthLayer {
-    pub auth_config: Arc<DynamicConfig<Arc<AuthConfig>>>,
+    pub auth_config: DynamicConfig<Arc<AuthConfig>>,
 }
 
 impl<S> Layer<S> for AuthLayer {

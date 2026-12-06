@@ -23,7 +23,7 @@ use crate::backend::config::DynConfig;
 #[autoclone]
 pub fn login_routes(
     config: &Arc<DynConfig>,
-    auth_config: &Arc<DynamicConfig<Arc<AuthConfig>>>,
+    auth_config: &DynamicConfig<Arc<AuthConfig>>,
 ) -> Router {
     Router::new().route(
         "/login",
@@ -37,7 +37,7 @@ pub fn login_routes(
 #[autoclone]
 async fn login(
     config: Arc<DynConfig>,
-    auth_config: Arc<DynamicConfig<Arc<AuthConfig>>>,
+    auth_config: DynamicConfig<Arc<AuthConfig>>,
     cookies: CookieJar,
     headers: HeaderMap,
     Json(password): Json<Option<String>>,

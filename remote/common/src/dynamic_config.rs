@@ -10,6 +10,7 @@ use tokio::sync::watch;
 use crate::is_global::IsGlobal;
 
 /// A struct that contains a piece of configuration that can change.
+#[derive(Clone)]
 pub struct DynamicConfig<T> {
     pub tx: watch::Sender<T>,
     pub rx: watch::Receiver<T>,

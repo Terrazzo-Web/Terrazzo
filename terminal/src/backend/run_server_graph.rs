@@ -19,8 +19,10 @@ mod graph {
     use futures::FutureExt as _;
     use tokio::signal::unix::SignalKind;
     use tokio::signal::unix::signal;
+    use tokio::sync::watch;
     use tracing::debug;
     use trz_gateway_common::dynamic_config::DynamicConfig;
+    use trz_gateway_common::dynamic_config::DynamicConfigView as _;
     use trz_gateway_common::handle::ServerHandle;
     use trz_gateway_common::security_configuration::SecurityConfig;
     use trz_gateway_common::security_configuration::either::EitherConfig;
@@ -144,7 +146,7 @@ mod graph {
     fn backend_config(
         config: Arc<DynConfig>,
         root_ca: PrivateRootCa,
-        tls_config: Arc<DynamicConfig<TlsConfig, RO>>,
+        tls_config: watch::Receiver<TlsConfig>,
         active_challenges: ActiveChallenges,
     ) -> TerminalBackendServer {
         let auth_config = config
@@ -166,23 +168,18 @@ mod graph {
         config: &Arc<DynConfig>,
         root_ca: PrivateRootCa,
         active_challenges: ActiveChallenges,
-    ) -> Arc<DynamicConfig<TlsConfig, RO>> {
+    ) -> watch::Receiver<TlsConfig> {
         let dynamic_acme_config = config.letsencrypt.clone();
-        let joined_config = config.letsencrypt.zip(
-            &config
-                .server
-                .view_diff(|server_config| server_config.certificate_renewal_threshold),
-        );
-        joined_config.view(move |(letsencrypt, certificate_renewal_threshold)| {
+        config.letsencrypt.view(move |letsencrypt| {
             debug!("Refresh TLS config");
-            if let Some(letsencrypt) = &**letsencrypt {
+            if let Some(letsencrypt) = &*letsencrypt {
                 EitherConfig::Right(SecurityConfig {
                     trusted_store: NativeTrustedStoreConfig,
                     certificate: AcmeCertificateConfig::new(
                         dynamic_acme_config.clone(),
                         letsencrypt.clone(),
                         active_challenges.clone(),
-                        *certificate_renewal_threshold,
+                        config.server.borrow().certificate_renewal_threshold,
                     ),
                 })
             } else {

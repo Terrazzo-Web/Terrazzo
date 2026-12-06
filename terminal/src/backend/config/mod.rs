@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use serde::Deserialize;
 use serde::Serialize;
+use tokio::sync::watch;
 use trz_gateway_common::dynamic_config::DynamicConfig;
 use trz_gateway_server::server::acme::AcmeConfig;
 use trz_gateway_server::server::acme::DynamicAcmeConfig;
@@ -41,17 +42,17 @@ impl Deref for ConfigFile {
 }
 
 pub struct DynConfig {
-    config: Arc<DynamicConfig<Arc<Config>>>,
+    config: DynamicConfig<Arc<Config>>,
     pub server: DynamicServerConfig,
     pub mesh: DynamicMeshConfig,
     pub letsencrypt: DynamicAcmeConfig<Arc<Path>>,
 
     #[expect(unused)]
-    dyn_config_file: Arc<DynamicConfig<(), RO>>,
+    write_config_file_on_change: watch::Receiver<()>,
 }
 
 impl Deref for DynConfig {
-    type Target = Arc<DynamicConfig<Arc<Config>>>;
+    type Target = DynamicConfig<Arc<Config>>;
 
     fn deref(&self) -> &Self::Target {
         &self.config

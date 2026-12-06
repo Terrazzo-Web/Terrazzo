@@ -17,7 +17,7 @@ use crate::backend::config::DynConfig;
 #[autoclone]
 pub fn remotes_routes(
     config: &Arc<DynConfig>,
-    auth_config: &Arc<DynamicConfig<Arc<AuthConfig>>>,
+    auth_config: &DynamicConfig<Arc<AuthConfig>>,
     server: &Arc<Server>,
 ) -> Router {
     let mesh = &config.mesh;

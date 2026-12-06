@@ -67,16 +67,16 @@ impl<T: TrustedStoreConfig + CertificateConfig> HasSecurityConfig for T {}
 /// A trait similar to [HasSecurityConfig] but dynamic.
 pub trait HasDynamicSecurityConfig {
     type HasSecurityConfig: HasSecurityConfig + Clone + std::fmt::Debug;
-    fn as_dyn(&self) -> Arc<DynamicConfig<Self::HasSecurityConfig>>;
+    fn as_dyn(&self) -> DynamicConfig<Self::HasSecurityConfig>;
 }
 
-impl<T> HasDynamicSecurityConfig for Arc<DynamicConfig<T>>
+impl<T> HasDynamicSecurityConfig for DynamicConfig<T>
 where
     T: HasSecurityConfig + Clone + std::fmt::Debug,
 {
     type HasSecurityConfig = T;
 
-    fn as_dyn(&self) -> Arc<DynamicConfig<Self::HasSecurityConfig>> {
+    fn as_dyn(&self) -> DynamicConfig<Self::HasSecurityConfig> {
         self.clone()
     }
 }

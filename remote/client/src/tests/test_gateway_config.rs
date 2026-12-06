@@ -96,10 +96,10 @@ impl GatewayConfig for TestGatewayConfig {
         self.tls_config.clone()
     }
 
-    type ClientCertificateIssuerConfig = Arc<DynamicConfig<Self::TlsConfig>>;
+    type ClientCertificateIssuerConfig = DynamicConfig<Self::TlsConfig>;
     fn client_certificate_issuer(&self) -> Self::ClientCertificateIssuerConfig {
         // The signing certificate is the same as the TLS server certificate.
-        Arc::new(DynamicConfig::from(self.tls_config.clone()))
+        DynamicConfig::from(self.tls_config.clone())
     }
 }
 

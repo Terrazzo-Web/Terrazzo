@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use serde::Deserialize;
 use serde::Serialize;
-use trz_gateway_common::dynamic_config::DynamicConfig;
+use tokio::sync::watch;
 use trz_gateway_common::p2p::credential::Credential;
 
 use super::types::ConfigTypes;
@@ -98,18 +98,18 @@ pub struct P2pRegistrationConfig<T: ConfigTypes = RuntimeTypes> {
 }
 
 #[derive(Clone)]
-pub struct DynamicServerConfig(pub(super) Arc<DynamicConfig<Arc<ServerConfig>>>);
+pub struct DynamicServerConfig(pub(super) watch::Receiver<Arc<ServerConfig>>);
 
 impl Deref for DynamicServerConfig {
-    type Target = Arc<DynamicConfig<Arc<ServerConfig>>>;
+    type Target = watch::Receiver<Arc<ServerConfig>>;
 
     fn deref(&self) -> &Self::Target {
         &self.0
     }
 }
 
-impl From<Arc<DynamicConfig<Arc<ServerConfig>>>> for DynamicServerConfig {
-    fn from(value: Arc<DynamicConfig<Arc<ServerConfig>>>) -> Self {
+impl From<watch::Receiver<Arc<ServerConfig>>> for DynamicServerConfig {
+    fn from(value: watch::Receiver<Arc<ServerConfig>>) -> Self {
         Self(value)
     }
 }

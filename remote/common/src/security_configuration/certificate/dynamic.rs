@@ -10,10 +10,10 @@ use crate::dynamic_config::DynamicConfig;
 use crate::security_configuration::trusted_store::TrustedStoreConfig;
 
 /// Adaptor for [CertificateConfig] based on a certificate configured [dynamically](DynamicConfig).
-pub struct DynamicCertificate<C>(Arc<DynamicConfig<C>>);
+pub struct DynamicCertificate<C>(DynamicConfig<C>);
 
-impl<C> From<Arc<DynamicConfig<C>>> for DynamicCertificate<C> {
-    fn from(value: Arc<DynamicConfig<C>>) -> Self {
+impl<C> From<DynamicConfig<C>> for DynamicCertificate<C> {
+    fn from(value: DynamicConfig<C>) -> Self {
         Self(value)
     }
 }

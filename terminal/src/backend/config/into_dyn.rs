@@ -14,12 +14,12 @@ use tracing::info_span;
 use tracing::trace;
 use tracing::warn;
 use trz_gateway_common::dynamic_config::DynamicConfig;
+use trz_gateway_common::dynamic_config::DynamicConfigView as _;
 use trz_gateway_server::server::acme::AcmeConfig;
 use trz_gateway_server::server::acme::DynamicAcmeConfig;
 
 use super::Config;
 use super::ConfigFile;
-use super::ConfigImpl;
 use super::DynConfig;
 use super::mesh::DynamicMeshConfig;
 use super::server::DynamicServerConfig;
@@ -29,48 +29,12 @@ use crate::backend::config::server::ServerConfig;
 impl Config {
     #[autoclone]
     pub fn into_dyn(self, cli: Arc<Cli>) -> Arc<DynConfig> {
-        let config = Arc::from(DynamicConfig::from(Arc::from(self)));
-        let server = DynamicServerConfig::from(config.derive(
-            |config| config.server.clone(),
-            |config, server_config| {
-                if HasDiff::is_same(&config.server, server_config) {
-                    return None;
-                }
-                debug!("Updated server config");
-                Some(Arc::from(Config::from(ConfigImpl {
-                    server: server_config.clone(),
-                    ..(**config).clone()
-                })))
-            },
-        ));
-        let mesh = DynamicMeshConfig::from(config.derive(
-            |config| config.mesh.clone(),
-            |config, mesh_config| {
-                if Option::is_same(&config.mesh, mesh_config) {
-                    return None;
-                }
-                debug!("Updated mesh config");
-                Some(Arc::from(Config::from(ConfigImpl {
-                    mesh: mesh_config.clone(),
-                    ..(**config).clone()
-                })))
-            },
-        ));
-        let letsencrypt = DynamicAcmeConfig::from(config.derive(
-            |config| config.letsencrypt.clone(),
-            |config, letsencrypt| {
-                if Option::is_same(&config.letsencrypt, letsencrypt) {
-                    return None;
-                }
-                debug!("Updated letsencrypt config");
-                Some(Arc::from(Config::from(ConfigImpl {
-                    letsencrypt: letsencrypt.clone(),
-                    ..(**config).clone()
-                })))
-            },
-        ));
+        let config = DynamicConfig::from(Arc::from(self));
+        let server = DynamicServerConfig::from(config.view(|config| config.server.clone()));
+        let mesh = DynamicMeshConfig::from(config.view(|config| config.mesh.clone()));
+        let letsencrypt = DynamicAcmeConfig::from(config.view(|config| config.letsencrypt.clone()));
         let config_file_path = cli.config_file.to_owned();
-        let dyn_config_file: Arc<DynamicConfig<(), RO>> = config.view(move |config| {
+        let write_config_file_on_change = config.view(move |config| {
             autoclone!(config_file_path);
             if let Some(config_file_path) = config_file_path.as_deref() {
                 let () = config
@@ -85,7 +49,7 @@ impl Config {
             mesh,
             letsencrypt,
             config,
-            dyn_config_file,
+            write_config_file_on_change,
         });
         if cli.action != crate::backend::cli::Action::SetPassword
             && let Some(config_file_path) = &config_file_path

@@ -13,6 +13,7 @@ use wasm_bindgen_futures::spawn_local;
 use web_sys::HtmlElement;
 
 use super::editor::{EditorDocument, EditorMode, editor_with_options};
+use crate::assets::icons;
 use crate::text_editor::file_path::FilePath;
 use crate::text_editor::fsio::{self, File, FileMetadata};
 use crate::text_editor::manager::{EditorDataState, TextEditorManager};
@@ -180,21 +181,20 @@ pub(super) fn folder_diff(manager: Ptr<TextEditorManager>, path: FilePath<Arc<Pa
                 if !active.get() {
                     return;
                 }
-                if let Ok(Some(file)) = result {
-                    if cache
+                if let Ok(Some(file)) = result
+                    && cache
                         .borrow()
                         .get(&key)
                         .is_some_and(|current| Ptr::ptr_eq(current, &card))
-                    {
-                        card.has_diff.set(matches!(
-                            &file,
-                            File::TextFile {
-                                original: Some(_),
-                                ..
-                            }
-                        ));
-                        card.document.force(Arc::new(file));
-                    }
+                {
+                    card.has_diff.set(matches!(
+                        &file,
+                        File::TextFile {
+                            original: Some(_),
+                            ..
+                        }
+                    ));
+                    card.document.force(Arc::new(file));
                 }
                 publish_cards(&cache, &cards);
                 loading.set(pending.get() > 0);
@@ -354,9 +354,9 @@ fn viewed_button(
         aria_pressed = viewed.to_string(),
         img(
             src = if viewed {
-                crate::assets::icons::viewed()
+                icons::viewed()
             } else {
-                crate::assets::icons::unviewed()
+                icons::unviewed()
             },
             alt = "",
         ),

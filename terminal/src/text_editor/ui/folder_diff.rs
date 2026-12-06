@@ -320,9 +320,16 @@ fn expansion_button(card: Ptr<Card>, #[signal] expanded: bool) -> XElement {
 
 #[html]
 fn controls(manager: Ptr<TextEditorManager>, card: Ptr<Card>) -> XElement {
+    #[template(wrap = true)]
+    fn diff_display(#[signal] viewed: bool, #[signal] has_diff: bool) -> XAttributeValue {
+        (viewed || !has_diff).then_some("none")
+    }
     span(
         class = style::CONTROLS,
-        super::toggle_unchanged_regions(card.has_diff.clone(), card.collapse.clone()),
+        span(
+            style::display %= diff_display(card.viewed.clone(), card.has_diff.clone()),
+            super::toggle_unchanged_regions(card.has_diff.clone(), card.collapse.clone()),
+        ),
         viewed_button(manager, card.clone(), card.viewed.clone()),
     )
 }

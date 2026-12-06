@@ -311,5 +311,4 @@ pub async fn run(config: Arc<ServerConfig>) -> Result<()> {
 }
 
 #[cfg(test)]
-#[path = "nanny/nanny_tests.rs"]
 mod nanny_tests;

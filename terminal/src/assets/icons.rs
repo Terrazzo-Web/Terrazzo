@@ -117,3 +117,6 @@ declare_icon!(filetype_settings, "/icons/material-settings.svg"; feature = "text
 declare_icon!(filetype_exe, "/icons/material-exe.svg"; feature = "text-editor");
 declare_icon!(filetype_document, "/icons/material-document.svg"; feature = "text-editor");
 declare_icon!(filetype_folder_base, "/icons/material-folder-base.svg"; feature = "text-editor");
+
+declare_icon!(viewed, "/icons/viewed.svg"; feature = "text-editor");
+declare_icon!(unviewed, "/icons/unviewed.svg"; feature = "text-editor");

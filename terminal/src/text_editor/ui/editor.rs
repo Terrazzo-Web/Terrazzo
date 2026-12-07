@@ -63,6 +63,31 @@ pub(super) trait EditorBody {
     fn set_collapse_unchanged(&self, _collapse: bool) {}
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum EditorMode {
+    SingleFile,
+    FolderDiff,
+}
+
+pub fn editor(
+    manager: Ptr<TextEditorManager>,
+    editor_state: EditorDataState,
+    document: EditorDocument,
+    show_editor_diff: bool,
+    show_html_preview: PreviewMode,
+) -> XElement {
+    let collapse = manager.collapse_unchanged.clone();
+    editor_with_options(
+        manager,
+        editor_state,
+        document,
+        show_editor_diff,
+        show_html_preview,
+        collapse,
+        EditorMode::SingleFile,
+    )
+}
+
 #[autoclone]
 #[html]
 #[template(tag = div, key = {
@@ -71,12 +96,14 @@ pub(super) trait EditorBody {
     static NEXT: AtomicI32 = AtomicI32::new(1);
     format!("editor-{}", NEXT.fetch_add(1, SeqCst))
 })]
-pub fn editor(
+pub(super) fn editor_with_options(
     manager: Ptr<TextEditorManager>,
     editor_state: EditorDataState,
     document: EditorDocument,
     show_editor_diff: bool,
     show_html_preview: PreviewMode,
+    collapse_unchanged: XSignal<bool>,
+    mode: EditorMode,
 ) -> XElement {
     let read_only = matches!(
         document,
@@ -85,18 +112,20 @@ pub fn editor(
             ..
         }
     );
-    let is_html = editor_state.is_html();
-    let is_svg = editor_state
-        .path
-        .file
-        .extension()
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("svg"));
+    let is_html = mode == EditorMode::SingleFile && editor_state.is_html();
+    let is_svg = mode == EditorMode::SingleFile
+        && editor_state
+            .path
+            .file
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("svg"));
     let show_html_preview = if is_svg {
         PreviewMode::SideBySide
     } else {
         show_html_preview
     };
-    let is_markdown = editor_state.is_markdown();
+    let is_markdown = mode == EditorMode::SingleFile && editor_state.is_markdown();
+    let data = editor_state.data.clone();
     let EditorDataState {
         path,
         cursor_position,
@@ -149,7 +178,7 @@ pub fn editor(
     let writing = Arc::new(AtomicU32::new(0));
 
     let editor_body: Ptr<Mutex<Option<Box<dyn EditorBody>>>> = Ptr::new(Mutex::new(None));
-    let collapse_registration = manager.collapse_unchanged.add_subscriber(move |collapse| {
+    let collapse_registration = collapse_unchanged.add_subscriber(move |collapse| {
         autoclone!(editor_body);
         if let Some(body) = &*editor_body.lock().unwrap() {
             body.set_collapse_unchanged(collapse);
@@ -185,7 +214,7 @@ pub fn editor(
 
     let edits_notify_registration = manager.notify_service.watch_file(
         &path,
-        make_edits_notify_handler(&manager, &editor_body, &path, &writing),
+        make_edits_notify_handler(&manager, &editor_body, &path, &writing, &data),
     );
     let base_path = FilePath {
         base: path.base.clone(),
@@ -198,6 +227,7 @@ pub fn editor(
 
     tag(
         class = style::EDITOR,
+        class = (mode == EditorMode::FolderDiff).then_some(super::folder_diff::style::DIFF_EDITOR),
         class = editor_type.class(),
         class = (editor_type == EditorType::Svg).then_some(super::html_viewer::style::SVG_VIEWER),
         class = editor_type.preview_mode_class(show_html_preview),
@@ -213,6 +243,11 @@ pub fn editor(
         source_pane..,
         input_overlay_html..,
         mouseenter = move |_| {
+            // Focusing a diff editor on hover can scroll its header out from
+            // under the pointer while the user is clicking a card control.
+            if mode == EditorMode::FolderDiff {
+                return;
+            }
             if let Some((is_input_overlay_open, input_overlay_textarea)) = &input_overlay
                 && is_input_overlay_open.get_value_untracked()
             {
@@ -234,11 +269,13 @@ pub fn editor(
                 manager: &manager,
                 path: &path,
                 writing: &writing,
+                data: &data,
                 element,
                 cursor_position,
                 editor_type,
                 show_editor_diff,
                 read_only,
+                focus_on_mount: mode == EditorMode::SingleFile,
                 show_html_preview,
             };
             let body = match &document {
@@ -249,18 +286,20 @@ pub fn editor(
                 EditorDocument::Image => None,
             };
             if let Some(body) = &body {
-                body.set_collapse_unchanged(manager.collapse_unchanged.get_value_untracked());
+                body.set_collapse_unchanged(collapse_unchanged.get_value_untracked());
             }
             *editor_body.lock().unwrap() = body;
-            // A weak reference avoids a manager -> body -> callback -> manager cycle.
-            let body = Ptr::downgrade(&editor_body);
-            *manager.flush_editor.borrow_mut() = Some(Ptr::new(move || {
-                if let Some(body) = body.upgrade()
-                    && let Some(body) = &*body.lock().unwrap()
-                {
-                    body.flush();
-                }
-            }));
+            if mode == EditorMode::SingleFile {
+                // Preserve the single-file flush before taking a replacement snapshot.
+                let body = Ptr::downgrade(&editor_body);
+                *manager.flush_editor.borrow_mut() = Some(Ptr::new(move || {
+                    if let Some(body) = body.upgrade()
+                        && let Some(body) = &*body.lock().unwrap()
+                    {
+                        body.flush();
+                    }
+                }));
+            }
         },
     )
 }
@@ -273,10 +312,12 @@ pub(super) fn make_on_change(
     manager: &Ptr<TextEditorManager>,
     path: &FilePath<Arc<Path>>,
     writing: &Arc<AtomicU32>,
+    data: &XSignal<Arc<fsio::File>>,
     html_preview: Option<Element>,
     editor_type: EditorType,
 ) -> Closure<dyn FnMut(JsValue, bool)> {
     let manager = manager.clone();
+    let data = data.clone();
     let path = path.clone();
     let writing = writing.clone();
     Closure::new(move |content: JsValue, immediate: bool| {
@@ -289,7 +330,7 @@ pub(super) fn make_on_change(
         if let Some(html_preview) = &html_preview {
             super::html_viewer::update_preview(editor_type, html_preview, &content);
         }
-        manager.update_content(&path, Arc::from(content.as_str()));
+        TextEditorManager::update_text_content(&data, Arc::from(content.as_str()));
         writing.fetch_add(1, SeqCst);
         let writing_done = guard((), move |()| {
             writing.fetch_sub(1, SeqCst);
@@ -364,9 +405,10 @@ fn make_edits_notify_handler(
     editor_body: &Ptr<Mutex<Option<Box<dyn EditorBody>>>>,
     path: &FilePath<Arc<Path>>,
     writing: &Arc<AtomicU32>,
+    data: &XSignal<Arc<fsio::File>>,
 ) -> impl Fn(&NotifyResponse) + 'static {
     move |event| {
-        autoclone!(manager, editor_body, path, writing);
+        autoclone!(manager, editor_body, path, writing, data);
         let _span = debug_span!("Editor notifier", ?path).entered();
         let EventKind::File(FileEventKind::Create | FileEventKind::Modify) = event.kind else {
             return;
@@ -377,6 +419,7 @@ fn make_edits_notify_handler(
                 editor_body.clone(),
                 path.clone(),
                 writing.clone(),
+                data.clone(),
             )
             .in_current_span(),
         );
@@ -397,6 +440,7 @@ async fn notify_edit(
     editor_body: Ptr<Mutex<Option<Box<dyn EditorBody>>>>,
     path: FilePath<Arc<Path>>,
     writing: Arc<AtomicU32>,
+    data: XSignal<Arc<fsio::File>>,
 ) {
     debug!("Loading modified file");
     match fsio::client::load_file(manager.remote.clone(), path.clone()).await {
@@ -413,7 +457,7 @@ async fn notify_edit(
                 return;
             };
             if writing.load(SeqCst) == 0 && !editor_body.has_pending_changes() {
-                manager.update_content(&path, content.clone());
+                TextEditorManager::update_text_content(&data, content.clone());
                 editor_body.set_content(content.to_string());
             }
         }

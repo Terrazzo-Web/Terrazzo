@@ -62,6 +62,7 @@ pub mod drag;
 mod editor;
 mod editor_render;
 pub(super) mod folder;
+mod folder_diff;
 mod html_viewer;
 mod image_viewer;
 mod milkdown;
@@ -92,6 +93,8 @@ pub fn text_editor(tile: TilePtr) -> XElement {
 fn text_editor_impl(tile: TilePtr, #[signal] remote: Remote) -> XElement {
     let manager = Ptr::new(TextEditorManager {
         flush_editor: Default::default(),
+        git_changes: XSignal::new("git-changes", None),
+        viewed_paths: Default::default(),
         tile,
         remote: remote.clone(),
         path: FilePath {
@@ -137,6 +140,7 @@ fn text_editor_impl(tile: TilePtr, #[signal] remote: Remote) -> XElement {
         key = "text-editor",
         class = style::TEXT_EDITOR,
         keydown = search_shortcut,
+        mousemove = super::git::ui::refresh_on_mouse_activity(manager.clone()),
         #[cfg(not(feature = "client-prod"))]
         class = "text-editor-app",
         class %= is_focusable(
@@ -205,6 +209,7 @@ fn editor_body(manager: Ptr<TextEditorManager>) -> XElement {
             manager.editor_state.clone(),
             manager.show_editor_diff.clone(),
             manager.show_html_preview.clone(),
+            manager.side_view_mode.clone(),
         ),
     )
 }
@@ -384,6 +389,7 @@ fn editor_container(
     #[signal] editor_state: EditorState,
     #[signal] show_editor_diff: bool,
     #[signal] show_html_preview: PreviewMode,
+    #[signal] side_view_mode: SideViewMode,
 ) -> XElement {
     // Flush before taking the content snapshot for a replacement editor.
     manager.flush_editor();
@@ -427,7 +433,10 @@ fn editor_container(
             }
             fsio::File::Folder(list) => {
                 let list = list.clone();
-                folder(manager, Some(editor_state), list)
+                match side_view_mode {
+                    SideViewMode::Git => folder_diff::folder_diff(manager, editor_state.path),
+                    SideViewMode::Files => folder(manager, Some(editor_state), list),
+                }
             }
             fsio::File::Error(error) => {
                 warn!("Failed to load file: {error}");
@@ -487,6 +496,8 @@ impl TextEditorManager {
                         let batch = Batch::use_batch("Update base path");
                         this.side_view_mode.set(SideViewMode::Files);
                         this.files_side_view.force(None);
+                        this.git_changes.force(None);
+                        this.viewed_paths.borrow_mut().clear();
                         this.path.file.force(ROOT_FILE_PATH.clone());
                         this.side_view.force(Some(Arc::new(SideViewNode {
                             properties: SvnProperties {

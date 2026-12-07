@@ -433,10 +433,9 @@ fn editor_container(
             }
             fsio::File::Folder(list) => {
                 let list = list.clone();
-                if side_view_mode == SideViewMode::Git {
-                    folder_diff::folder_diff(manager, editor_state.path)
-                } else {
-                    folder(manager, Some(editor_state), list)
+                match side_view_mode {
+                    SideViewMode::Git => folder_diff::folder_diff(manager, editor_state.path),
+                    SideViewMode::Files => folder(manager, Some(editor_state), list),
                 }
             }
             fsio::File::Error(error) => {

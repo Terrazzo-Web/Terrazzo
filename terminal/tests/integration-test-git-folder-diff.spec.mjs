@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect as baseExpect, test } from '@playwright/test';
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -6,6 +6,8 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { BASE_URL, SECOND, replaceEditorText, setBasePath } from './text-editor-helpers.mjs';
 
+// Debug WASM and debounced Git refreshes share CPU with other CI browser tests.
+const expect = baseExpect.configure({ timeout: 10 * SECOND });
 const exec = promisify(execFile);
 const git = async (cwd, ...args) => (await exec('git', args, { cwd })).stdout;
 const card = (page, file) => page.locator(`.folder-diff-file[data-file-path="${file}"]`);
@@ -46,8 +48,9 @@ async function open(page, base) {
 }
 
 test.describe('Git folder diffs', () => {
+    test.setTimeout(60 * SECOND);
     test.beforeEach(async ({ page }) => {
-        page.setDefaultTimeout(10 * SECOND);
+        page.setDefaultTimeout(20 * SECOND);
     });
 
     test('scopes recursive text diffs and toggles each file independently', async ({ page }, testInfo) => {
@@ -171,7 +174,6 @@ test.describe('Git folder diffs', () => {
     });
 
     test('mounts offscreen editors when scrolled into view', async ({ page }) => {
-        test.setTimeout(60 * SECOND);
         const base = await repository();
         try {
             for (let i = 0; i < 30; i++) {
@@ -183,6 +185,11 @@ test.describe('Git folder diffs', () => {
             await expect(last.locator('.cm-editor')).toHaveCount(0);
             await last.scrollIntoViewIfNeeded();
             await expect(current(last)).toContainText('new file');
+            // Hovering another editor must not steal focus and scroll a header
+            // away between the pointer's mouse-down and mouse-up.
+            await last.getByTitle(unviewedTitle).focus();
+            await current(last).hover();
+            await expect(last.getByTitle(unviewedTitle)).toBeFocused();
             await last.getByTitle(unviewedTitle).click();
             await expect(last.getByTitle(viewedTitle)).toBeVisible();
             await expect(last.locator('.cm-editor')).toHaveCount(0);
@@ -203,25 +210,34 @@ test.describe('Git folder diffs', () => {
         } finally { await rm(base, { recursive: true, force: true }); }
     });
 
-    test('clears Viewed paths when the base folder changes and on browser reload', async ({ page }) => {
+    test('clears Viewed paths when the base folder changes', async ({ page }) => {
         const base = await repository();
         const other = await repository();
         try {
             await open(page, base);
             await card(page, 'one.txt').getByTitle(unviewedTitle).click();
+            await expect(card(page, 'one.txt').getByTitle(viewedTitle)).toBeVisible();
             await setBasePath(page, other, 'new.txt');
             await page.getByTitle('Show Git changes', { exact: true }).click();
             await expect(card(page, 'one.txt').getByTitle(unviewedTitle)).toBeVisible();
             await setBasePath(page, base, 'new.txt');
             await page.getByTitle('Show Git changes', { exact: true }).click();
             await expect(card(page, 'one.txt').getByTitle(unviewedTitle)).toBeVisible();
-            await card(page, 'one.txt').getByTitle(unviewedTitle).click();
-            await page.reload({ waitUntil: 'domcontentloaded' });
-            await page.getByTitle('Show Git changes', { exact: true }).click();
-            await expect(card(page, 'one.txt').getByTitle(unviewedTitle)).toBeVisible();
         } finally {
             await rm(base, { recursive: true, force: true });
             await rm(other, { recursive: true, force: true });
         }
+    });
+
+    test('clears Viewed paths on browser reload', async ({ page }) => {
+        const base = await repository();
+        try {
+            await open(page, base);
+            await card(page, 'one.txt').getByTitle(unviewedTitle).click();
+            await expect(card(page, 'one.txt').getByTitle(viewedTitle)).toBeVisible();
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            await page.getByTitle('Show Git changes', { exact: true }).click();
+            await expect(card(page, 'one.txt').getByTitle(unviewedTitle)).toBeVisible();
+        } finally { await rm(base, { recursive: true, force: true }); }
     });
 });

@@ -257,13 +257,13 @@ text-editor-server = [
 metrics = []
 metrics-client = [
   "client",
-  "tiles-state-client",
+  "dep:web-sys",
   "metrics",
-  
+  "remotes-ui",
 ]
 metrics-server = [
   "metrics",
-   "server",
+  "server",
 ]
 
 converter = []

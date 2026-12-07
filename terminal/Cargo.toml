@@ -257,6 +257,7 @@ text-editor-server = [
 metrics = []
 metrics-client = [
   "client",
+  "tiles-state-client",
   "metrics",
   
 ]

@@ -17,6 +17,7 @@ class CodeMirrorJsImpl {
         fullPath,
         showDiff,
         readOnly = false,
+        focusOnMount = true,
     ) {
         this.onchange = onchange;
         this.onflush = onflush;
@@ -156,11 +157,13 @@ class CodeMirrorJsImpl {
             });
             this.editorView = this.rootView;
         }
-        this.editorView.dispatch({
-            selection,
-            scrollIntoView: true,
-        });
-        this.editorView.focus();
+        if (focusOnMount) {
+            this.editorView.dispatch({
+                selection,
+                scrollIntoView: true,
+            });
+            this.editorView.focus();
+        }
         this.reloadFromDisk = false;
     }
 

@@ -41,6 +41,7 @@ impl CodeMirrorJs {
         full_path: String,
         show_diff: bool,
         read_only: bool,
+        focus_on_mount: bool,
     ) -> Self {
         Self {
             inner: CodeMirrorJsImpl::new(
@@ -56,6 +57,7 @@ impl CodeMirrorJs {
                 full_path,
                 show_diff,
                 read_only,
+                focus_on_mount,
             ),
             _onchange: onchange,
             _oncursor: oncursor,
@@ -130,6 +132,7 @@ extern "C" {
         full_path: String,
         show_diff: bool,
         read_only: bool,
+        focus_on_mount: bool,
     ) -> CodeMirrorJsImpl;
 
     #[wasm_bindgen(method)]

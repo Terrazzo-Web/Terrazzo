@@ -3,6 +3,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicU32;
 
 use terrazzo::prelude::Ptr;
+use terrazzo::prelude::XSignal;
 use wasm_bindgen::JsValue;
 use web_sys::Element;
 
@@ -60,12 +61,14 @@ impl EditorBody for HtmlEditorBody {
 pub(super) struct EditorBodyContext<'a> {
     pub(super) manager: &'a Ptr<TextEditorManager>,
     pub(super) path: &'a FilePath<Arc<Path>>,
+    pub(super) data: &'a XSignal<Arc<fsio::File>>,
     pub(super) writing: &'a Arc<AtomicU32>,
     pub(super) element: &'a Element,
     pub(super) cursor_position: Option<fsio::CursorPosition>,
     pub(super) editor_type: EditorType,
     pub(super) show_editor_diff: bool,
     pub(super) read_only: bool,
+    pub(super) focus_on_mount: bool,
     pub(super) show_html_preview: PreviewMode,
 }
 
@@ -133,6 +136,7 @@ impl EditorBodyContext<'_> {
                 self.manager,
                 self.path,
                 self.writing,
+                self.data,
                 None,
                 self.editor_type,
             ),
@@ -175,6 +179,7 @@ impl EditorBodyContext<'_> {
                 self.manager,
                 self.path,
                 self.writing,
+                self.data,
                 preview.clone(),
                 self.editor_type,
             ),
@@ -186,6 +191,7 @@ impl EditorBodyContext<'_> {
             document.full_path,
             self.show_editor_diff,
             self.read_only,
+            self.focus_on_mount,
         );
         if let Some(preview) = preview {
             Box::new(HtmlEditorBody {

@@ -12,7 +12,7 @@ rust_rules_matrix(
             "crate_features": ["concise-traces"],
         },
         "client-debug": {
-            "crate_features": ["diagnostics"],
+            "crate_features": ["diagnostics", "max_level_debug"],
             "deps": [
                 "@crates//:tracing",
                 "@crates//:tracing-subscriber",

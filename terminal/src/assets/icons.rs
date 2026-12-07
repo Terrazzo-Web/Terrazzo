@@ -53,6 +53,7 @@ declare_icon!(hub, "/icons/hub.svg"; feature = "port-forward");
 declare_icon!(key_icon, "/icons/key.svg");
 declare_icon!(loading, "/icons/loading2.svg"; feature = "text-editor");
 declare_icon!(menu, "/icons/signpost-split.svg");
+declare_icon!(bar_chart, "/icons/bar-chart.svg"; feature = "metrics");
 declare_icon!(mic_fill, "/icons/mic-fill.svg"; any(feature = "terminal", feature = "text-editor"));
 declare_icon!(mic_mute_fill, "/icons/mic-mute-fill.svg"; any(feature = "terminal", feature = "text-editor"));
 declare_icon!(new_file, "/icons/file-earmark-plus.svg"; feature = "text-editor");

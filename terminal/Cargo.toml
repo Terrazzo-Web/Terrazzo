@@ -255,16 +255,8 @@ text-editor-server = [
 ]
 
 metrics = []
-metrics-client = [
-  "client",
-  "tiles-state-client",
-  "metrics",
-  
-]
-metrics-server = [
-  "metrics",
-   "server",
-]
+metrics-client = ["client", "metrics", "tiles-state-client"]
+metrics-server = ["metrics", "server"]
 
 converter = []
 converter-client = [

@@ -58,12 +58,22 @@ impl Mock {
                     thread::sleep(Duration::from_millis(5));
                     continue;
                 };
+                // Accepted sockets inherit nonblocking mode on macOS.
+                stream.set_nonblocking(false).unwrap();
                 stream
                     .set_read_timeout(Some(Duration::from_secs(1)))
                     .unwrap();
-                let mut request = [0; 4096];
-                let n = stream.read(&mut request).unwrap_or(0);
-                let request = String::from_utf8_lossy(&request[..n]);
+                // TCP reads can split the request anywhere, including inside its path.
+                let mut reader = std::io::BufReader::new(&mut stream);
+                let mut request = Vec::new();
+                while !request.ends_with(b"\r\n\r\n") && request.len() < 4096 {
+                    let mut byte = [0];
+                    if reader.read(&mut byte).unwrap_or(0) == 0 {
+                        break;
+                    }
+                    request.extend_from_slice(&byte);
+                }
+                let request = String::from_utf8_lossy(&request);
                 let body = if request.starts_with("GET /archive ") {
                     data.clone()
                 } else if request.starts_with("GET /checksum ") {

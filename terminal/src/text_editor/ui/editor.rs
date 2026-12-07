@@ -243,6 +243,11 @@ pub(super) fn editor_with_options(
         source_pane..,
         input_overlay_html..,
         mouseenter = move |_| {
+            // Focusing a diff editor on hover can scroll its header out from
+            // under the pointer while the user is clicking a card control.
+            if mode == EditorMode::FolderDiff {
+                return;
+            }
             if let Some((is_input_overlay_open, input_overlay_textarea)) = &input_overlay
                 && is_input_overlay_open.get_value_untracked()
             {

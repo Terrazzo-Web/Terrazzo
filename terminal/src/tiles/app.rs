@@ -25,6 +25,19 @@ pub enum App {
     )]
     #[cfg_attr(not(feature = "diagnostics"), serde(rename = "P"))]
     PortForward,
+
+    #[cfg(feature = "metrics")]
+    #[cfg_attr(
+        not(any(
+            feature = "terminal",
+            feature = "text-editor",
+            feature = "converter",
+            feature = "port-forward"
+        )),
+        default
+    )]
+    #[cfg_attr(not(feature = "diagnostics"), serde(rename = "M"))]
+    Metrics,
 }
 
 impl App {
@@ -38,6 +51,8 @@ impl App {
         Self::Converter,
         #[cfg(feature = "port-forward")]
         Self::PortForward,
+        #[cfg(feature = "metrics")]
+        Self::Metrics,
     ];
 }
 
@@ -53,6 +68,8 @@ impl std::fmt::Display for App {
             App::Converter => "Converter",
             #[cfg(feature = "port-forward")]
             App::PortForward => "Port forward",
+            #[cfg(feature = "metrics")]
+            App::Metrics => "Metrics",
         }
         .fmt(f)
     }

@@ -119,6 +119,7 @@ client-prod = ["client-all", "max-level-info"]
 server-all = [
   "converter-server",
   "logs-panel-server",
+  "metrics-server",
   "port-forward-server",
   "terminal-server",
   "text-editor-server",
@@ -126,6 +127,7 @@ server-all = [
 client-all = [
   "converter-client",
   "logs-panel-client",
+  "metrics-client",
   "port-forward-client",
   "terminal-client",
   "text-editor-client",
@@ -250,6 +252,17 @@ text-editor-server = [
   "server",
   "text-editor",
   "tiles-state-server",
+]
+
+metrics = []
+metrics-client = [
+  "client",
+  "metrics",
+  
+]
+metrics-server = [
+  "metrics",
+   "server",
 ]
 
 converter = []

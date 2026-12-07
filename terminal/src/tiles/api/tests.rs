@@ -59,6 +59,8 @@ fn split_preserves_app() {
         App::Converter,
         #[cfg(feature = "port-forward")]
         App::PortForward,
+        #[cfg(feature = "metrics")]
+        App::Metrics,
     ];
     for app in apps {
         for direction in [

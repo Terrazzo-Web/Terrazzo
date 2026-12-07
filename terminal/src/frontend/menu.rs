@@ -232,6 +232,8 @@ impl App {
             App::Converter => icons::converter(),
             #[cfg(feature = "port-forward")]
             App::PortForward => icons::hub(),
+            #[cfg(feature = "metrics")]
+            App::Metrics => icons::bar_chart(),
         }
     }
 }

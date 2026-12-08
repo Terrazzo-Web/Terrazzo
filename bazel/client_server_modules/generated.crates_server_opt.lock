@@ -272,7 +272,7 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
 name = "autoclone"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "clone-macro",
  "darling",
@@ -284,7 +284,7 @@ dependencies = [
 
 [[package]]
 name = "autoclone-tests"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "autoclone",
  "tokio",
@@ -881,7 +881,7 @@ dependencies = [
 
 [[package]]
 name = "crate_universe_deps"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "axum-extra",
  "base64 0.23.1",
@@ -1377,7 +1377,7 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
 name = "feature-deps"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "clap",
  "heck",
@@ -1600,7 +1600,7 @@ dependencies = [
 
 [[package]]
 name = "game"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "scopeguard",
  "terrazzo",
@@ -2517,7 +2517,7 @@ dependencies = [
  "log",
  "simd_cesu8",
  "thiserror 2.0.21",
- "walkdir",
+ "walkdir 2.5.1",
  "windows-link 0.2.1",
 ]
 
@@ -2918,14 +2918,14 @@ checksum = "a8afc6df942f4c022d70c5725e18df1a705773870e5b7f96fde94ca0334ce77a"
 
 [[package]]
 name = "nameth"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "nameth-macro",
 ]
 
 [[package]]
 name = "nameth-macro"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "darling",
  "proc-macro2",
@@ -2935,7 +2935,7 @@ dependencies = [
 
 [[package]]
 name = "nameth-tests"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "nameth",
 ]
@@ -3055,7 +3055,7 @@ dependencies = [
  "notify-types",
  "objc2-core-foundation",
  "objc2-core-services",
- "walkdir",
+ "walkdir 2.5.1",
  "windows-sys 0.61.2",
  "xxhash-rust",
 ]
@@ -5265,7 +5265,7 @@ dependencies = [
 
 [[package]]
 name = "terrazzo"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "autoclone",
  "axum",
@@ -5290,7 +5290,7 @@ dependencies = [
 
 [[package]]
 name = "terrazzo-build"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "nameth",
  "thiserror 2.0.21",
@@ -5298,7 +5298,7 @@ dependencies = [
 
 [[package]]
 name = "terrazzo-client"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "autoclone",
  "nameth",
@@ -5314,26 +5314,26 @@ dependencies = [
 
 [[package]]
 name = "terrazzo-css"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "terrazzo-css-macro",
 ]
 
 [[package]]
 name = "terrazzo-css-cli"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "clap",
  "nameth",
  "tempfile",
  "terrazzo-css-shared",
  "thiserror 2.0.21",
- "walkdir",
+ "walkdir 3.0.0",
 ]
 
 [[package]]
 name = "terrazzo-css-macro"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "heck",
  "nameth",
@@ -5346,7 +5346,7 @@ dependencies = [
 
 [[package]]
 name = "terrazzo-css-shared"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "nameth",
  "serde",
@@ -5358,7 +5358,7 @@ dependencies = [
 
 [[package]]
 name = "terrazzo-demo"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "clap",
  "nameth",
@@ -5379,11 +5379,11 @@ dependencies = [
 
 [[package]]
 name = "terrazzo-fixture"
-version = "0.2.26"
+version = "0.2.27"
 
 [[package]]
 name = "terrazzo-integration-tests"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "clap",
  "libc",
@@ -5399,7 +5399,7 @@ dependencies = [
 
 [[package]]
 name = "terrazzo-macro"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "darling",
  "prettyplease 0.3.0",
@@ -5414,7 +5414,7 @@ dependencies = [
 
 [[package]]
 name = "terrazzo-pty"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "bytes",
  "futures",
@@ -5433,7 +5433,7 @@ dependencies = [
 
 [[package]]
 name = "terrazzo-synctex"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "nameth",
  "runfiles",
@@ -5444,7 +5444,7 @@ dependencies = [
 
 [[package]]
 name = "terrazzo-synctex-cli"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "clap",
  "nameth",
@@ -5455,14 +5455,14 @@ dependencies = [
 
 [[package]]
 name = "terrazzo-synctex-sys"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "cc",
 ]
 
 [[package]]
 name = "terrazzo-terminal"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "axum-extra",
  "base64 0.23.1",
@@ -6059,7 +6059,7 @@ checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 
 [[package]]
 name = "trz-gateway-client"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "autoclone",
  "bytes",
@@ -6098,7 +6098,7 @@ dependencies = [
 
 [[package]]
 name = "trz-gateway-common"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "async-trait",
  "axum",
@@ -6134,7 +6134,7 @@ dependencies = [
 
 [[package]]
 name = "trz-gateway-server"
-version = "0.2.26"
+version = "0.2.27"
 dependencies = [
  "autoclone",
  "axum",
@@ -6445,6 +6445,18 @@ checksum = "b42e295b7452c4604982280d8586001fcad9b8b201cac67bca9771e7a7475403"
 dependencies = [
  "same-file",
  "winapi-util",
+]
+
+[[package]]
+name = "walkdir"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "05d7cdb816457d06cd03c1acc71e66b07779ebd36f79365ba39d11f67e2f4886"
+dependencies = [
+ "cc",
+ "libc",
+ "same-file",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]

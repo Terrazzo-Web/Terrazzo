@@ -30,6 +30,7 @@ pub fn metrics(tile: TilePtr) -> XElement {
             div(
                 class = style::HEADER,
                 menu(tile.clone()),
+                h2(class = style::TITLE, "Metrics"),
                 show_remote(tile.remote.clone()),
             ),
             metrics_body(tile.remote.clone()),
@@ -50,16 +51,19 @@ fn metrics_body(#[signal] remote: Remote) -> XElement {
                 let mut stream = stream_metrics(remote).await?.into_inner();
                 let mut parser = NdjsonBuffer::<MetricDeltas>::default();
                 while let Some(chunk) = stream.next().await {
-                    for deltas in parser.push_chunk(&chunk?) {
-                        let deltas = deltas?;
-                        updates.update(|values| {
-                            let mut values = values.clone();
+                    let deltas = parser
+                        .push_chunk(&chunk?)
+                        .into_iter()
+                        .collect::<Result<Vec<_>, _>>()?;
+                    updates.update(|values| {
+                        let mut values = values.clone();
+                        for deltas in deltas {
                             for (name, delta) in deltas {
                                 *values.entry(name).or_default() += i64::from(delta);
                             }
-                            Some(values)
-                        });
-                    }
+                        }
+                        Some(values)
+                    });
                 }
                 Ok::<_, server_fn::ServerFnError>(())
             },
@@ -73,7 +77,6 @@ fn metrics_body(#[signal] remote: Remote) -> XElement {
     tag(
         class = style::BODY,
         class = APP_COLLAPSIBLE_CONTENT,
-        h2("Metrics"),
         metrics_table(values),
         after_render = move |_| {
             let _keep = &lifetime;

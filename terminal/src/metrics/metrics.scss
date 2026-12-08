@@ -23,6 +23,12 @@
     flex: 0 0 auto;
 }
 
+.title {
+    margin: 0;
+    padding: 0 var(--padding);
+    font: inherit;
+}
+
 .body {
     flex: 1;
     min-height: 0;

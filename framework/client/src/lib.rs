@@ -27,8 +27,19 @@ mod utils;
 pub fn setup_logging() {
     use tracing_subscriber_wasm::MakeConsoleWriter;
 
+    use crate::prelude::diagnostics::Level;
+
+    // Honor the client limit at runtime too: Bazel does not forward Cargo's
+    // tracing dependency features, so its static filter can still allow TRACE.
+    let level = if cfg!(feature = "max_level_info") {
+        Level::INFO
+    } else if cfg!(feature = "max_level_debug") {
+        Level::DEBUG
+    } else {
+        Level::TRACE
+    };
     tracing_subscriber::fmt()
-        .with_max_level(crate::prelude::diagnostics::Level::TRACE)
+        .with_max_level(level)
         .with_writer(MakeConsoleWriter::default())
         .without_time()
         .with_ansi(false)

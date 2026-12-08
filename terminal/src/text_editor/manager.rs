@@ -1,5 +1,6 @@
 #![cfg(feature = "client")]
 
+use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -19,6 +20,8 @@ use crate::tiles::signals::TilePtr;
 
 pub(super) struct TextEditorManager {
     pub flush_editor: std::cell::RefCell<Option<Ptr<dyn Fn()>>>,
+    pub git_changes: XSignal<Option<Arc<Vec<fsio::FileMetadata>>>>,
+    pub viewed_paths: std::cell::RefCell<HashSet<Arc<Path>>>,
     pub tile: TilePtr,
     pub remote: Remote,
     pub path: FilePath<XSignal<Arc<Path>>>,
@@ -61,14 +64,8 @@ impl TextEditorManager {
         }
     }
 
-    pub(super) fn update_content(&self, path: &FilePath<Arc<Path>>, content: Arc<str>) {
-        let EditorState::Data(editor) = self.editor_state.get_value_untracked() else {
-            return;
-        };
-        if &editor.path != path {
-            return;
-        }
-        editor.data.update(|file| {
+    pub(super) fn update_text_content(data: &XSignal<Arc<fsio::File>>, content: Arc<str>) {
+        data.update(|file| {
             let fsio::File::TextFile { .. } = &**file else {
                 return None;
             };

@@ -8,6 +8,7 @@ mod backend;
 mod converter;
 mod frontend;
 mod logs;
+mod metrics;
 mod portforward;
 mod processes;
 mod terminal;

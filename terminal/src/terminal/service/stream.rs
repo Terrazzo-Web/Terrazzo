@@ -16,6 +16,8 @@ use crate::api::shared::terminal_schema::TerminalDef;
 use crate::api::shared::terminal_schema::TerminalSnapshot;
 use crate::backend::client_service::remote_fn_service;
 use crate::backend::throttling_stream::ThrottleProcessOutput;
+use crate::metrics::backend::MeteredStream as _;
+use crate::metrics::backend::gauge;
 use crate::processes;
 use crate::processes::get_processes;
 use crate::terminal::api::LeaseMessage;
@@ -34,7 +36,8 @@ pub async fn stream(
                 .expect("serializing a string cannot fail")
         })
     });
-    Ok(TextStream::new(stream.map_err(Into::into)))
+    let stream = stream.map_err(Into::into).meter(gauge!(TerminalStreams));
+    Ok(TextStream::new(stream))
 }
 
 remote_fn_service::streaming::declare_remote_fn!(

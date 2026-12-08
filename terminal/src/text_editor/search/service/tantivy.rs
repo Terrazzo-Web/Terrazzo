@@ -82,6 +82,7 @@ use tracing::info;
 use tracing::info_span;
 use tracing::warn;
 
+use crate::metrics::backend::Metric;
 use crate::text_editor::fsio;
 
 const INDEX_WRITER_MEMORY_BUDGET: usize = 50_000_000;
@@ -568,6 +569,8 @@ impl RepositoryIndex {
                 }
             })?;
         watcher.watch(&self.root, RecursiveMode::NonRecursive)?;
+        debug!(root = %self.root.display(), "Watching root");
+
         *self.watcher.lock().unwrap() = Some(WatcherState {
             watcher,
             directories: HashSet::from([self.root.to_path_buf()]),
@@ -616,6 +619,7 @@ impl RepositoryIndex {
                 if let Err(error) = state.watcher.unwatch(&directory) {
                     debug!(%error, ?directory, "Failed to remove stale search index watch");
                 }
+                Metric::NotifyWatches.decr();
                 state.directories.remove(&directory);
             }
             for directory in directories_to_watch {
@@ -625,6 +629,8 @@ impl RepositoryIndex {
                 state
                     .watcher
                     .watch(&directory, RecursiveMode::NonRecursive)?;
+                Metric::NotifyWatches.incr();
+                debug!(directory = %directory.display(), "Watching");
                 state.directories.insert(directory);
             }
             Ok::<_, SearchIndexError>(())

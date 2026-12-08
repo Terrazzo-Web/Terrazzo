@@ -300,6 +300,9 @@ fn show_app(tile: TilePtr, #[signal] app: App) -> XElement {
 
             #[cfg(feature = "port-forward")]
             App::PortForward => crate::portforward::ui::port_forward(tile),
+
+            #[cfg(feature = "metrics")]
+            App::Metrics => crate::metrics::ui::metrics(tile),
         },
     )
 }

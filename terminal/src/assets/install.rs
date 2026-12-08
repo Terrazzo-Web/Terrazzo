@@ -116,6 +116,9 @@ fn install_icons() {
         install_icon(super::icons::converter());
     }
 
+    #[cfg(feature = "metrics")]
+    install_icon(super::icons::bar_chart());
+
     #[cfg(any(feature = "converter", feature = "text-editor"))]
     {
         install_icon(super::icons::copy());

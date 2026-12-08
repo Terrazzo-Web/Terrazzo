@@ -2,7 +2,7 @@
 
 load("//bazel/feature_deps:feature_deps_rules.bzl", "base_compute_srcs")
 
-_ALL_FEATURES = ["bazel", "client", "client-all", "client-prod", "concise-traces", "converter", "converter-client", "converter-server", "debug", "diagnostics", "logs-panel", "logs-panel-client", "logs-panel-server", "max-level-debug", "max-level-info", "no_wasm_build", "port-forward", "port-forward-client", "port-forward-server", "prod", "remote-fn", "remote-fn-streaming", "remote-fn-unary", "remotes-ui", "rustdoc", "server", "server-all", "terminal", "terminal-client", "terminal-server", "text-editor", "text-editor-client", "text-editor-server", "tiles-state", "tiles-state-client", "tiles-state-server"]
+_ALL_FEATURES = ["bazel", "client", "client-all", "client-prod", "concise-traces", "converter", "converter-client", "converter-server", "debug", "diagnostics", "logs-panel", "logs-panel-client", "logs-panel-server", "max-level-debug", "max-level-info", "metrics", "metrics-client", "metrics-server", "no_wasm_build", "port-forward", "port-forward-client", "port-forward-server", "prod", "remote-fn", "remote-fn-streaming", "remote-fn-unary", "remotes-ui", "rustdoc", "server", "server-all", "terminal", "terminal-client", "terminal-server", "text-editor", "text-editor-client", "text-editor-server", "tiles-state", "tiles-state-client", "tiles-state-server"]
 BAZEL_DEPS = []
 BAZEL_FEATURES = ["bazel"]
 CLIENT_DEPS = [
@@ -28,6 +28,14 @@ LOGS_PANEL_CLIENT_DEPS = CLIENT_DEPS + LOGS_PANEL_DEPS + [
     "@crates//:scopeguard",
 ]
 LOGS_PANEL_CLIENT_FEATURES = CLIENT_FEATURES + LOGS_PANEL_FEATURES + ["logs-panel-client"]
+METRICS_DEPS = []
+METRICS_FEATURES = ["metrics"]
+METRICS_CLIENT_DEPS = CLIENT_DEPS + METRICS_DEPS + REMOTES_UI_DEPS + [
+    "@crates//:futures",
+    "@crates//:scopeguard",
+    "@crates//:web-sys",
+]
+METRICS_CLIENT_FEATURES = CLIENT_FEATURES + METRICS_FEATURES + REMOTES_UI_FEATURES + ["metrics-client"]
 PORT_FORWARD_DEPS = []
 PORT_FORWARD_FEATURES = ["port-forward"]
 PORT_FORWARD_CLIENT_DEPS = CLIENT_DEPS + PORT_FORWARD_DEPS + REMOTES_UI_DEPS + [
@@ -55,8 +63,8 @@ TEXT_EDITOR_CLIENT_DEPS = CLIENT_DEPS + REMOTES_UI_DEPS + TEXT_EDITOR_DEPS + TIL
     "@crates//:web-sys",
 ]
 TEXT_EDITOR_CLIENT_FEATURES = CLIENT_FEATURES + REMOTES_UI_FEATURES + TEXT_EDITOR_FEATURES + TILES_STATE_CLIENT_FEATURES + ["text-editor-client"]
-CLIENT_ALL_DEPS = CONVERTER_CLIENT_DEPS + LOGS_PANEL_CLIENT_DEPS + PORT_FORWARD_CLIENT_DEPS + TERMINAL_CLIENT_DEPS + TEXT_EDITOR_CLIENT_DEPS
-CLIENT_ALL_FEATURES = CONVERTER_CLIENT_FEATURES + LOGS_PANEL_CLIENT_FEATURES + PORT_FORWARD_CLIENT_FEATURES + TERMINAL_CLIENT_FEATURES + TEXT_EDITOR_CLIENT_FEATURES + ["client-all"]
+CLIENT_ALL_DEPS = CONVERTER_CLIENT_DEPS + LOGS_PANEL_CLIENT_DEPS + METRICS_CLIENT_DEPS + PORT_FORWARD_CLIENT_DEPS + TERMINAL_CLIENT_DEPS + TEXT_EDITOR_CLIENT_DEPS
+CLIENT_ALL_FEATURES = CONVERTER_CLIENT_FEATURES + LOGS_PANEL_CLIENT_FEATURES + METRICS_CLIENT_FEATURES + PORT_FORWARD_CLIENT_FEATURES + TERMINAL_CLIENT_FEATURES + TEXT_EDITOR_CLIENT_FEATURES + ["client-all"]
 CONCISE_TRACES_DEPS = []
 CONCISE_TRACES_FEATURES = ["concise-traces"]
 MAX_LEVEL_INFO_DEPS = CONCISE_TRACES_DEPS
@@ -132,6 +140,8 @@ LOGS_PANEL_SERVER_DEPS = LOGS_PANEL_DEPS + REMOTE_FN_STREAMING_DEPS + SERVER_DEP
 LOGS_PANEL_SERVER_FEATURES = LOGS_PANEL_FEATURES + REMOTE_FN_STREAMING_FEATURES + SERVER_FEATURES + ["logs-panel-server"]
 MAX_LEVEL_DEBUG_DEPS = []
 MAX_LEVEL_DEBUG_FEATURES = ["max-level-debug"]
+METRICS_SERVER_DEPS = METRICS_DEPS + REMOTE_FN_STREAMING_DEPS + SERVER_DEPS
+METRICS_SERVER_FEATURES = METRICS_FEATURES + REMOTE_FN_STREAMING_FEATURES + SERVER_FEATURES + ["metrics-server"]
 NO_WASM_BUILD_DEPS = []
 NO_WASM_BUILD_FEATURES = ["no_wasm_build"]
 PORT_FORWARD_SERVER_DEPS = PORT_FORWARD_DEPS + REMOTE_FN_UNARY_DEPS + SERVER_DEPS
@@ -154,8 +164,8 @@ TEXT_EDITOR_SERVER_DEPS = REMOTE_FN_STREAMING_DEPS + REMOTE_FN_UNARY_DEPS + SERV
     "@crates//:tokio-stream",
 ]
 TEXT_EDITOR_SERVER_FEATURES = REMOTE_FN_STREAMING_FEATURES + REMOTE_FN_UNARY_FEATURES + SERVER_FEATURES + TEXT_EDITOR_FEATURES + TILES_STATE_SERVER_FEATURES + ["text-editor-server"]
-SERVER_ALL_DEPS = CONVERTER_SERVER_DEPS + LOGS_PANEL_SERVER_DEPS + PORT_FORWARD_SERVER_DEPS + TERMINAL_SERVER_DEPS + TEXT_EDITOR_SERVER_DEPS
-SERVER_ALL_FEATURES = CONVERTER_SERVER_FEATURES + LOGS_PANEL_SERVER_FEATURES + PORT_FORWARD_SERVER_FEATURES + TERMINAL_SERVER_FEATURES + TEXT_EDITOR_SERVER_FEATURES + ["server-all"]
+SERVER_ALL_DEPS = CONVERTER_SERVER_DEPS + LOGS_PANEL_SERVER_DEPS + METRICS_SERVER_DEPS + PORT_FORWARD_SERVER_DEPS + TERMINAL_SERVER_DEPS + TEXT_EDITOR_SERVER_DEPS
+SERVER_ALL_FEATURES = CONVERTER_SERVER_FEATURES + LOGS_PANEL_SERVER_FEATURES + METRICS_SERVER_FEATURES + PORT_FORWARD_SERVER_FEATURES + TERMINAL_SERVER_FEATURES + TEXT_EDITOR_SERVER_FEATURES + ["server-all"]
 PROD_DEPS = MAX_LEVEL_INFO_DEPS + SERVER_ALL_DEPS
 PROD_FEATURES = MAX_LEVEL_INFO_FEATURES + SERVER_ALL_FEATURES + ["prod"]
 RUSTDOC_DEPS = []
@@ -173,6 +183,8 @@ _EXCLUSION_MAP = [
     {"feature": "logs-panel-server", "delta": []},
     {"feature": "max-level-debug", "delta": []},
     {"feature": "max-level-info", "delta": []},
+    {"feature": "metrics-client", "delta": []},
+    {"feature": "metrics-server", "delta": []},
     {"feature": "no_wasm_build", "delta": []},
     {"feature": "port-forward-client", "delta": []},
     {"feature": "port-forward-server", "delta": []},
@@ -187,16 +199,17 @@ _EXCLUSION_MAP = [
     {"feature": "tiles-state", "delta": []},
     {"feature": "tiles-state-client", "delta": []},
     {"feature": "tiles-state-server", "delta": []},
-    {"feature": "remote-fn-streaming", "delta": [90, 9]},
-    {"feature": "remote-fn", "delta": [89, 108, 6, 555]},
-    {"feature": "remote-fn-unary", "delta": [-553, -106, 10]},
+    {"feature": "metrics", "delta": [261]},
+    {"feature": "remote-fn-streaming", "delta": [-259, 90, 9]},
+    {"feature": "remote-fn", "delta": [89, 108, 6, 565]},
+    {"feature": "remote-fn-unary", "delta": [-563, -106, 10]},
     {"feature": "converter", "delta": [-118, 6, 176, 2, 182, 15]},
     {"feature": "logs-panel", "delta": [-210, 15, -178, 2, 240, 4, 250, 5]},
-    {"feature": "port-forward", "delta": [-258, 5, -246, 4, 74, 7, 260, 3, 268, 4]},
-    {"feature": "terminal", "delta": [-274, 4, -264, 3, -86, 7, 276, 2, 282, 5, 294, 4, 304, 22, 497, 557]},
-    {"feature": "text-editor", "delta": [-555, -346, 22, -300, 4, -290, 5, -278, 2, 52, 11, 128, 3, 232, 3, 350, 21, 394, 16, 430, 33]},
-    {"feature": "server", "delta": [-496, 26, -434, 3, -424, 16, -390, 2, -384, 2, -375, -367, -364, 3, -356, 4, -236, 3, 16, 3, 34, 9, 74, 27, 134, 12, 160, 8, 184, 13, 263, 276, 2, 282, 5, 304, 12, 337, 553]},
-    {"feature": "client", "delta": [-551, -444, 5, -385, -380, 2, -374, 3, -365, -357, -335, -326, 12, -290, 5, -278, 2, -261, -208, 13, -174, 8, -156, 62, -20, 3, 3, 6, 2, 212, 3, 220, 9, 241, 245, 296, 3, 328, 3, 338, 5, 369, 383, 389, 433, 446, 2, 454, 5, 472, 13, 527, 531, 539, 551, 557]},
+    {"feature": "port-forward", "delta": [-258, 5, -246, 4, 74, 7, 270, 3, 278, 4]},
+    {"feature": "terminal", "delta": [-284, 4, -274, 3, -86, 7, 286, 2, 292, 5, 304, 4, 314, 22, 507, 567]},
+    {"feature": "text-editor", "delta": [-565, -356, 22, -310, 4, -300, 5, -288, 2, 52, 11, 128, 3, 232, 3, 360, 21, 404, 16, 440, 33]},
+    {"feature": "client", "delta": [-480, 4, -462, 2, -454, 6, -439, -434, 16, -399, -396, 2, -390, 6, -376, 9, -132, 3, -72, 11, 3, 6, 2, 212, 3, 220, 6, 241, 245, 306, 3, 338, 3, 348, 5, 537, 541, 549, 561, 567]},
+    {"feature": "server", "delta": [-565, -559, -547, -539, -535, -506, 13, -472, 5, -458, 2, -441, -397, -391, -377, -356, 5, -342, 3, -310, 3, -243, -239, -236, 9, -216, 3, -8, 2, -1, 16, 3, 34, 62, 160, 8, 184, 13, 263, 273, 286, 2, 292, 5, 314, 12, 347, 369, 377, 380, 3, 388, 2, 397, 446, 5, 563]},
 ]
 
 def compute_srcs(features):

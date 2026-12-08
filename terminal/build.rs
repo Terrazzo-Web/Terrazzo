@@ -41,6 +41,10 @@ enum Feature {
     PortForwardClient,
     PortForwardServer,
 
+    Metrics,
+    MetricsClient,
+    MetricsServer,
+
     LogsPanel,
     LogsPanelClient,
     LogsPanelServer,

@@ -8,6 +8,7 @@ ASSETS = [
     "assets/icons/arrows-collapse.svg",
     "assets/icons/arrows-expand-vertical.svg",
     "assets/icons/arrows-expand.svg",
+    "assets/icons/bar-chart.svg",
     "assets/icons/chevron-bar-contract.svg",
     "assets/icons/chevron-bar-down.svg",
     "assets/icons/chevron-bar-expand.svg",

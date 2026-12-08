@@ -100,6 +100,8 @@ fn install_icons() {
         install_icon(super::icons::filetype_folder_base());
 
         install_icon(super::icons::git());
+        install_icon(super::icons::viewed());
+        install_icon(super::icons::unviewed());
         install_icon(super::icons::hdd());
         install_icon(super::icons::loading());
         install_icon(super::icons::new_file());

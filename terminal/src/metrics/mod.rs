@@ -1,6 +1,5 @@
 #![cfg(feature = "metrics")]
 
-#[cfg(feature = "server")]
 mod api;
 #[cfg(feature = "server")]
 pub mod backend;

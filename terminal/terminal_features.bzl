@@ -71,8 +71,8 @@ MAX_LEVEL_INFO_DEPS = CONCISE_TRACES_DEPS
 MAX_LEVEL_INFO_FEATURES = CONCISE_TRACES_FEATURES + ["max-level-info"]
 CLIENT_PROD_DEPS = CLIENT_ALL_DEPS + MAX_LEVEL_INFO_DEPS
 CLIENT_PROD_FEATURES = CLIENT_ALL_FEATURES + MAX_LEVEL_INFO_FEATURES + ["client-prod"]
-REMOTE_FN_DEPS = METRICS_DEPS
-REMOTE_FN_FEATURES = METRICS_FEATURES + ["remote-fn"]
+REMOTE_FN_DEPS = []
+REMOTE_FN_FEATURES = ["remote-fn"]
 REMOTE_FN_UNARY_DEPS = REMOTE_FN_DEPS + ["@crates//:inventory"]
 REMOTE_FN_UNARY_FEATURES = REMOTE_FN_FEATURES + ["remote-fn-unary"]
 SERVER_DEPS = [
@@ -199,17 +199,17 @@ _EXCLUSION_MAP = [
     {"feature": "tiles-state", "delta": []},
     {"feature": "tiles-state-client", "delta": []},
     {"feature": "tiles-state-server", "delta": []},
-    {"feature": "remote-fn-streaming", "delta": [90, 9]},
+    {"feature": "metrics", "delta": [261]},
+    {"feature": "remote-fn-streaming", "delta": [-259, 90, 9]},
     {"feature": "remote-fn", "delta": [89, 108, 6, 565]},
     {"feature": "remote-fn-unary", "delta": [-563, -106, 10]},
     {"feature": "converter", "delta": [-118, 6, 176, 2, 182, 15]},
     {"feature": "logs-panel", "delta": [-210, 15, -178, 2, 240, 4, 250, 5]},
-    {"feature": "metrics", "delta": [-258, 5, -246, 4, 260, 2, 266, 2]},
-    {"feature": "port-forward", "delta": [-268, 2, -262, 2, 74, 7, 270, 3, 278, 4]},
+    {"feature": "port-forward", "delta": [-258, 5, -246, 4, 74, 7, 270, 3, 278, 4]},
     {"feature": "terminal", "delta": [-284, 4, -274, 3, -86, 7, 286, 2, 292, 5, 304, 4, 314, 22, 507, 567]},
     {"feature": "text-editor", "delta": [-565, -356, 22, -310, 4, -300, 5, -288, 2, 52, 11, 128, 3, 232, 3, 360, 21, 404, 16, 440, 33]},
-    {"feature": "client", "delta": [-480, 4, -462, 2, -454, 6, -439, -434, 16, -399, -396, 2, -390, 6, -376, 9, -132, 3, -72, 11, 3, 6, 2, 212, 3, 220, 6, 241, 245, 269, 306, 3, 338, 3, 348, 5, 537, 541, 549, 561, 567]},
-    {"feature": "server", "delta": [-565, -559, -547, -539, -535, -506, 13, -472, 5, -458, 2, -441, -397, -391, -377, -356, 5, -342, 3, -310, 3, -267, -243, -239, -236, 9, -216, 3, -8, 2, -1, 16, 3, 34, 62, 160, 8, 184, 13, 263, 267, 273, 286, 2, 292, 5, 314, 12, 347, 369, 377, 380, 3, 388, 2, 397, 446, 5, 563]},
+    {"feature": "client", "delta": [-480, 4, -462, 2, -454, 6, -439, -434, 16, -399, -396, 2, -390, 6, -376, 9, -132, 3, -72, 11, 3, 6, 2, 212, 3, 220, 6, 241, 245, 306, 3, 338, 3, 348, 5, 537, 541, 549, 561, 567]},
+    {"feature": "server", "delta": [-565, -559, -547, -539, -535, -506, 13, -472, 5, -458, 2, -441, -397, -391, -377, -356, 5, -342, 3, -310, 3, -243, -239, -236, 9, -216, 3, -8, 2, -1, 16, 3, 34, 62, 160, 8, 184, 13, 263, 273, 286, 2, 292, 5, 314, 12, 347, 369, 377, 380, 3, 388, 2, 397, 446, 5, 563]},
 ]
 
 def compute_srcs(features):

@@ -1,9 +1,8 @@
-#![cfg(feature = "metrics")]
-
+#[cfg(feature = "metrics")]
 mod api;
 #[cfg(feature = "server")]
 pub mod backend;
-#[cfg(feature = "server")]
+#[cfg(all(feature = "metrics", feature = "server"))]
 mod service;
-#[cfg(feature = "client")]
+#[cfg(all(feature = "metrics", feature = "client"))]
 pub mod ui;

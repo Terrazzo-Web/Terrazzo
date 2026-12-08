@@ -1,22 +1,30 @@
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
 use scopeguard::guard;
+use terrazzo::autoclone;
+use terrazzo::html;
 use terrazzo::prelude::*;
+use terrazzo::template;
 use terrazzo::widgets::element_capture::ElementCapture;
 use terrazzo::widgets::resize_event::ResizeEvent;
-use terrazzo::{autoclone, html, template};
 use wasm_bindgen::JsCast as _;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::HtmlElement;
 
-use super::editor::{EditorDocument, EditorMode, editor_with_options};
+use super::editor::EditorDocument;
+use super::editor::EditorMode;
+use super::editor::editor_with_options;
 use crate::assets::icons;
 use crate::text_editor::file_path::FilePath;
-use crate::text_editor::fsio::{self, File, FileMetadata};
-use crate::text_editor::manager::{EditorDataState, TextEditorManager};
+use crate::text_editor::fsio::File;
+use crate::text_editor::fsio::FileMetadata;
+use crate::text_editor::fsio::{self};
+use crate::text_editor::manager::EditorDataState;
+use crate::text_editor::manager::TextEditorManager;
 use crate::text_editor::state::PreviewMode;
 
 terrazzo_css::import_style!(pub(super) style, "folder_diff.scss");

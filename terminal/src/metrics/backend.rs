@@ -14,6 +14,7 @@ pub enum Metric {
     TerminalStreams,
     RemoteFn,
     StreamingRemoteFn,
+    MetricStreams,
 
     MetricsCount,
 }

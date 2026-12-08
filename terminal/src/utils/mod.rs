@@ -4,11 +4,21 @@ pub mod more_path;
 pub mod testable_once_lock;
 
 #[cfg(feature = "client")]
-#[cfg(any(feature = "logs-panel", feature = "terminal", feature = "text-editor"))]
+#[cfg(any(
+    feature = "logs-panel",
+    feature = "terminal",
+    feature = "text-editor",
+    feature = "metrics"
+))]
 pub mod ndjson;
 
 #[cfg(feature = "server")]
-#[cfg(any(feature = "logs-panel", feature = "terminal", feature = "text-editor"))]
+#[cfg(any(
+    feature = "logs-panel",
+    feature = "terminal",
+    feature = "text-editor",
+    feature = "metrics"
+))]
 pub mod ndjson_utils;
 
 #[cfg(feature = "client")]

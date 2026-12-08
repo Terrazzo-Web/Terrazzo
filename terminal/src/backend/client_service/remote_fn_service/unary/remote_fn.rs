@@ -13,6 +13,8 @@ use crate::api::client_address::ClientAddress;
 use crate::backend::Server;
 use crate::backend::client_service::remote_fn_service::remote_fn_server;
 use crate::backend::protos::terrazzo::remotefn::RemoteFnRequest;
+use crate::metrics::backend::MeteredFuture as _;
+use crate::metrics::backend::gauge;
 
 /// A struct that holds a remote server function.
 ///
@@ -94,5 +96,6 @@ impl<I, O> RemoteFn<I, O> {
                 .map_err(|error| RemoteFnError::DeserializeResponse(error, response));
         }
         .instrument(debug_span!("RemoteFn"))
+        .meter(gauge!(RemoteFn))
     }
 }

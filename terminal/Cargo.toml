@@ -332,7 +332,7 @@ tiles-state = []
 tiles-state-client = ["dep:futures", "tiles-state"]
 tiles-state-server = ["dep:const_format", "tiles-state"]
 
-remote-fn = []
+remote-fn = ["metrics"]
 remote-fn-unary = ["dep:inventory", "remote-fn"]
 remote-fn-streaming = ["dep:inventory", "dep:tracing-futures", "remote-fn"]
 

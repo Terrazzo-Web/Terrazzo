@@ -10,7 +10,7 @@ use super::api::MetricDeltas;
 use super::backend::Metric;
 use crate::api::client_address::ClientAddress;
 use crate::backend::client_service::remote_fn_service;
-use crate::metrics::backend::MeteredStream;
+use crate::metrics::backend::MeteredStream as _;
 use crate::metrics::backend::gauge;
 use crate::utils::ndjson_utils::serialize_line;
 

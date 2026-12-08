@@ -1,8 +1,10 @@
 #![cfg(feature = "server")]
 
 use std::collections::HashMap;
+use std::collections::HashSet;
 use std::collections::hash_map;
 use std::path::Path;
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -21,6 +23,7 @@ use tracing::warn;
 use super::server_fn::EventKind;
 use super::server_fn::NotifyResponse;
 use crate::backend::client_service::grpc_error::GrpcError;
+use crate::metrics::backend::Metric;
 use crate::text_editor::file_path::FilePath;
 use crate::text_editor::rust_lang::service::CargoCheckError;
 use crate::text_editor::rust_lang::service::cargo_check;
@@ -28,8 +31,46 @@ use crate::text_editor::rust_lang::synthetic::SyntheticDiagnostic;
 use crate::utils::async_throttle::Throttle;
 
 pub struct ExtendedWatcher {
-    inotify: RecommendedWatcher,
+    inotify: MeteredWatcher,
     cargo_workspaces: CargoWorkspaces,
+}
+
+struct MeteredWatcher {
+    watcher: RecommendedWatcher,
+    paths: HashSet<PathBuf>,
+}
+
+impl From<RecommendedWatcher> for MeteredWatcher {
+    fn from(watcher: RecommendedWatcher) -> Self {
+        Self {
+            watcher,
+            paths: Default::default(),
+        }
+    }
+}
+
+impl MeteredWatcher {
+    fn watch(
+        &mut self,
+        path: PathBuf,
+        recursive_mode: notify::RecursiveMode,
+    ) -> Result<(), notify::Error> {
+        let () = self.watcher.watch(&path, recursive_mode)?;
+        debug!(path = %path.display(), "Watching");
+        if self.paths.insert(path) {
+            Metric::NotifyWatches.incr();
+        }
+        Ok(())
+    }
+
+    fn unwatch(&mut self, path: PathBuf) -> Result<(), notify::Error> {
+        let () = self.watcher.unwatch(&path)?;
+        debug!(path = %path.display(), "Unwatching");
+        if self.paths.remove(&path) {
+            Metric::NotifyWatches.decr();
+        }
+        Ok(())
+    }
 }
 
 #[derive(Clone, Default)]
@@ -57,7 +98,8 @@ impl ExtendedWatcher {
         Ok(Self {
             inotify: notify::recommended_watcher(
                 cargo_workspaces.enrich_cargo_workspace(tx.clone(), make_event_handler(tx)),
-            )?,
+            )?
+            .into(),
             cargo_workspaces,
         })
     }
@@ -88,7 +130,7 @@ impl ExtendedWatcher {
         let full_path = path.full_path();
         debug!("Start watching {full_path:?}");
         self.inotify
-            .watch(&full_path, notify::RecursiveMode::NonRecursive)
+            .watch(full_path, notify::RecursiveMode::NonRecursive)
     }
 
     pub fn unwatch(
@@ -107,7 +149,7 @@ impl ExtendedWatcher {
         }
         let full_path = path.full_path();
         debug!("Stop watching {full_path:?}");
-        self.inotify.unwatch(&full_path)
+        self.inotify.unwatch(full_path)
     }
 }
 

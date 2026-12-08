@@ -27,6 +27,8 @@ use crate::api::client_address::ClientAddress;
 use crate::backend::client_service::grpc_error::GrpcError;
 use crate::backend::client_service::grpc_error::IsGrpcError;
 use crate::backend::client_service::remote_fn_service;
+use crate::metrics::backend::MeteredStream as _;
+use crate::metrics::backend::gauge;
 use crate::text_editor::fsio::FileMetadata;
 use crate::text_editor::fsio::git::git_repo_root;
 use crate::utils::ndjson_utils::serialize_line;
@@ -87,6 +89,7 @@ remote_fn_service::streaming::declare_remote_fn!(
         })
         .flatten()
         .map_err(GrpcError::from)
+        .meter(gauge!(TantivySearches))
     }
 );
 

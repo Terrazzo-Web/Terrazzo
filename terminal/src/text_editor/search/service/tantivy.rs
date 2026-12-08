@@ -569,7 +569,7 @@ impl RepositoryIndex {
                 }
             })?;
         watcher.watch(&self.root, RecursiveMode::NonRecursive)?;
-        Metric::NotifyWatches.incr();
+        debug!(root = %self.root.display(), "Watching root");
 
         *self.watcher.lock().unwrap() = Some(WatcherState {
             watcher,
@@ -630,6 +630,7 @@ impl RepositoryIndex {
                     .watcher
                     .watch(&directory, RecursiveMode::NonRecursive)?;
                 Metric::NotifyWatches.incr();
+                debug!(directory = %directory.display(), "Watching");
                 state.directories.insert(directory);
             }
             Ok::<_, SearchIndexError>(())

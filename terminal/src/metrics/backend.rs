@@ -15,6 +15,7 @@ pub enum Metric {
     RemoteFn,
     StreamingRemoteFn,
     MetricStreams,
+    TantivySearches,
 
     MetricsCount,
 }

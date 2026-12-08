@@ -256,18 +256,14 @@ text-editor-server = [
 
 metrics = []
 metrics-client = [
+  "client",
   "dep:futures",
   "dep:scopeguard",
-  "client",
   "dep:web-sys",
   "metrics",
   "remotes-ui",
 ]
-metrics-server = [
-  "remote-fn-streaming",
-  "metrics",
-  "server",
-]
+metrics-server = ["metrics", "remote-fn-streaming", "server"]
 
 converter = []
 converter-client = [

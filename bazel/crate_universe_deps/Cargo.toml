@@ -27,6 +27,7 @@ inventory = { workspace = true }
 jsonwebtoken = { workspace = true }
 libc = { workspace = true }
 lru = { workspace = true }
+lzma-rust2 = { workspace = true }
 mimalloc = { workspace = true }
 mime_guess = { workspace = true }
 nix = { workspace = true, features = ["signal"] }

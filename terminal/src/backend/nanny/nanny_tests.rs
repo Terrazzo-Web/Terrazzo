@@ -20,13 +20,14 @@ fn config(check_interval: Duration) -> Arc<ServerConfig> {
 // A real local HTTP server mocks GitHub metadata and assets. The upgraded program
 // is a shell script, so these tests never launch the web server or contact GitHub.
 struct Mock {
+    extension: &'static str,
     url: String,
     response: Arc<Mutex<Vec<u8>>>,
     checksum: Arc<Mutex<Vec<u8>>>,
 }
 
 impl Mock {
-    fn new(script: &[u8]) -> Self {
+    fn new(script: &[u8], extension: &'static str) -> Self {
         let mut archive = tar::Builder::new(Vec::new());
         let mut header = tar::Header::new_gnu();
         header.set_size(script.len() as u64);
@@ -35,11 +36,25 @@ impl Mock {
         archive
             .append_data(&mut header, "terrazzo-terminal", script)
             .unwrap();
-        let mut gzip = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
-        gzip.write_all(&archive.into_inner().unwrap()).unwrap();
-        let archive = gzip.finish().unwrap();
+        let archive = archive.into_inner().unwrap();
+        let archive = match extension {
+            "gz" => {
+                let mut gzip =
+                    flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+                gzip.write_all(&archive).unwrap();
+                gzip.finish().unwrap()
+            }
+            "xz" => {
+                let mut xz =
+                    lzma_rust2::XzWriter::new(Vec::new(), lzma_rust2::XzOptions::with_preset(1))
+                        .unwrap();
+                xz.write_all(&archive).unwrap();
+                xz.finish().unwrap()
+            }
+            _ => panic!("Unsupported test archive format"),
+        };
         let checksum = format!(
-            "{}  terrazzo-terminal-{RELEASE_PLATFORM}-9.0.0.tar.gz\n",
+            "{}  terrazzo-terminal-{RELEASE_PLATFORM}-9.0.0.tar.{extension}\n",
             sha256(&archive),
         );
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -90,6 +105,7 @@ impl Mock {
             }
         });
         Self {
+            extension,
             url,
             response,
             checksum,
@@ -97,10 +113,11 @@ impl Mock {
     }
 
     fn publish(&self) {
+        let extension = self.extension;
         *self.response.lock().unwrap() = serde_json::to_vec(&serde_json::json!([{
             "tag_name": "v9.0.0", "draft": false, "prerelease": false,
             "assets": [
-                {"name": format!("terrazzo-terminal-{RELEASE_PLATFORM}-9.0.0.tar.gz"), "browser_download_url": format!("{}/archive", self.url)},
+                {"name": format!("terrazzo-terminal-{RELEASE_PLATFORM}-9.0.0.tar.{extension}"), "browser_download_url": format!("{}/archive", self.url)},
                 {"name": "SHA256SUMS", "browser_download_url": format!("{}/checksum", self.url)}
             ]
         }])).unwrap();
@@ -148,7 +165,7 @@ async fn restarts_killed_child_then_downloads_and_runs_upgrade_with_same_argumen
     };
     std::fs::write(&old, script("old")).unwrap();
     std::fs::set_permissions(&old, std::fs::Permissions::from_mode(0o700)).unwrap();
-    let mock = Mock::new(script("new").as_bytes());
+    let mock = Mock::new(script("new").as_bytes(), "gz");
     let (shutdown, stopped) = tokio::sync::oneshot::channel();
     let args = vec![
         log.as_os_str().to_owned(),
@@ -226,7 +243,7 @@ async fn restarts_killed_child_then_downloads_and_runs_upgrade_with_same_argumen
 #[tokio::test]
 async fn rejects_bad_checksum_without_staging_and_ignores_old_or_incomplete_releases() {
     let directory = tempfile::tempdir().unwrap();
-    let mock = Mock::new(b"#!/bin/sh\nexit 0\n");
+    let mock = Mock::new(b"#!/bin/sh\nexit 0\n", "gz");
     mock.publish();
     assert!(
         mock.source()
@@ -268,7 +285,7 @@ async fn failed_upgrade_launch_restores_previous_binary() {
     let binary = directory.path().join("old");
     std::fs::write(&binary, "#!/bin/sh\necho old >> \"$1\"\nexec sleep 60\n").unwrap();
     std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o700)).unwrap();
-    let mock = Mock::new(b"#!/nonexistent/interpreter\n");
+    let mock = Mock::new(b"#!/nonexistent/interpreter\n", "gz");
     let source = mock.source();
     let task_directory = directory.path().to_owned();
     let args = vec![log.as_os_str().to_owned()];
@@ -316,4 +333,56 @@ fn child_action_runs_terminal_instead_of_another_nanny() {
                 || child[3..] == ["--action=run"]
         );
     }
+}
+
+#[tokio::test]
+async fn xz_updates_are_verified_extracted_and_preferred_over_gzip() {
+    let directory = tempfile::tempdir().unwrap();
+    let script = b"#!/bin/sh\necho upgraded\n";
+    let mock = Mock::new(script, "xz");
+    mock.publish();
+    let (_, path) = mock
+        .source()
+        .check(Version::new(1, 0, 0), directory.path())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(), script);
+    std::fs::remove_file(path).unwrap();
+    let mut metadata: serde_json::Value =
+        serde_json::from_slice(&mock.response.lock().unwrap()).unwrap();
+    // Put gzip first so asset ordering cannot accidentally determine preference.
+    metadata[0]["assets"].as_array_mut().unwrap().insert(
+        0,
+        serde_json::json!({
+            "name": format!("terrazzo-terminal-{RELEASE_PLATFORM}-9.0.0.tar.gz"),
+            "browser_download_url": format!("{}/not-an-archive", mock.url),
+        }),
+    );
+    *mock.response.lock().unwrap() = serde_json::to_vec(&metadata).unwrap();
+    let (version, path) = mock
+        .source()
+        .check(Version::new(1, 0, 0), directory.path())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(version, Version::new(9, 0, 0));
+    assert_eq!(std::fs::read(&path).unwrap(), script);
+    assert_eq!(
+        std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+    std::fs::remove_file(path).unwrap();
+    *mock.checksum.lock().unwrap() = format!(
+        "{}  terrazzo-terminal-{RELEASE_PLATFORM}-9.0.0.tar.xz\n",
+        "0".repeat(64)
+    )
+    .into_bytes();
+    let error = mock
+        .source()
+        .check(Version::new(1, 0, 0), directory.path())
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("checksum mismatch"), "{error}");
+    assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 0);
 }

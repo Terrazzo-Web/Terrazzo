@@ -68,6 +68,17 @@ using another TLS hostname cannot access the configured mTLS hostname.
 
 ## Standalone Linux and macOS downloads
 
+Download the latest release, verify its checksum, extract it into `$HOME/.terrazzo`,
+and display `--help`:
+
+```sh
+curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/Terrazzo-Web/Terrazzo/main/scripts/install.sh | sh
+```
+
+The versioned `.tar.gz` archive is kept in `$HOME/.terrazzo` alongside the executable.
+Requires `curl`, `tar` with gzip support, and `sha256sum` (Linux) or `shasum` (macOS).
+Run `$HOME/.terrazzo/terrazzo-terminal` to start, or download manually:
+
 Download `terrazzo-terminal-x86_64-musl-0.2.25.tar.gz` and `SHA256SUMS`
 from the [GitHub releases](https://github.com/Terrazzo-Web/Terrazzo/releases),
 then run:
@@ -84,15 +95,16 @@ Available archives (replace `0.2.25` with the release version):
 | Platform | Archive |
 | --- | --- |
 | Linux x86-64 (glibc or musl) | `terrazzo-terminal-x86_64-musl-0.2.25.tar.gz` |
+| Linux ARM64 (glibc or musl) | `terrazzo-terminal-aarch64-musl-0.2.25.tar.gz` |
 | macOS Apple Silicon | `terrazzo-terminal-aarch64-macos-0.2.25.tar.gz` |
 
 On macOS, download the matching archive and use `shasum -a 256` to compare its
 checksum with its entry in `SHA256SUMS`, then extract and run it as above.
-The macOS executable is built on macOS 15, statically links OpenSSL, and uses
+The macOS executable is built on macOS 26, statically links OpenSSL, and uses
 only system dynamic libraries. It is ad-hoc signed, without notarization.
 
 All executables include the web client. The Linux executable statically links
-musl and OpenSSL. Linux ARM requires a separate build. Normal runtime tools such
+musl and OpenSSL. Normal runtime tools such
 as Bash and the commands you run in terminals must still be installed. TLS
 connections use the system's CA certificates.
 
@@ -374,6 +386,8 @@ On x86-64 Linux (glibc or musl) or Apple Silicon macOS:
 
 The nanny restarts the terminal when it exits and installs newer stable GitHub
 releases for its OS and architecture, keeping the same configuration.
+The nanny accepts `.tar.gz` and `.tar.xz` archives, preferring xz when both are
+available. Releases currently use gzip so older nannies can continue updating.
 Upgrades interrupt active sessions
 and require a writable binary directory. SIGINT or SIGTERM stops both processes.
 

@@ -86,7 +86,9 @@ jobs:
           archive="terrazzo-terminal-${{ matrix.arch }}-musl-${version}.tar.gz"
           echo "archive=$archive" >> "$GITHUB_OUTPUT"
           cd dist
-          tar -czf "$archive" terrazzo-terminal
+          set -euo pipefail
+          tar -cf - terrazzo-terminal | gzip -9 > "$archive"
+          gzip -t "$archive"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -140,7 +142,9 @@ jobs:
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
           archive="terrazzo-terminal-${ARCH}-macos-${version}.tar.gz"
           echo "archive=$archive" >> "$GITHUB_OUTPUT"
-          tar -czf "dist/$archive" -C dist terrazzo-terminal
+          set -euo pipefail
+          tar -cf - -C dist terrazzo-terminal | gzip -9 > "dist/$archive"
+          gzip -t "dist/$archive"
 
       - uses: actions/upload-artifact@v7
         with:

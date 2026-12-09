@@ -85,6 +85,7 @@ SERVER_DEPS = [
     "@crates//:futures",
     "@crates//:humantime",
     "@crates//:jsonwebtoken",
+    "@crates//:lzma-rust2",
     "@crates//:mimalloc",
     "@crates//:nix",
     "@crates//:notify",

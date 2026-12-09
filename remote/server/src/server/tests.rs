@@ -48,6 +48,7 @@ use trz_gateway_common::x509::validity::Validity;
 use super::Server;
 use super::gateway_config::GatewayConfig;
 use super::gateway_config::Ports;
+use super::gateway_config::mtls::MtlsConfig;
 use super::gateway_config::p2p::P2pRegistrationConfig;
 use super::root_ca_configuration;
 use super::root_ca_configuration::RootCaConfigError;
@@ -740,12 +741,8 @@ impl TestConfig {
 }
 
 impl GatewayConfig for TestConfig {
-    fn mtls(&self) -> Option<super::gateway_config::mtls::MtlsConfig> {
-        super::gateway_config::mtls::MtlsConfig::from_settings(
-            "mtls.terrazzo.pavy.one".into(),
-            "client",
-            &"ab".repeat(32),
-        )
+    fn mtls(&self) -> Option<MtlsConfig> {
+        MtlsConfig::from_settings("mtls.terrazzo.pavy.one".into(), "client", &"ab".repeat(32))
     }
 
     fn enable_tracing(&self) -> bool {

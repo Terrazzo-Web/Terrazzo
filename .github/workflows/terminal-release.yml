@@ -15,6 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.version.outputs.tag }}
+      release-exists: ${{ steps.release.outputs.exists }}
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -24,7 +25,8 @@ jobs:
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
 
-      - name: Check version is unpublished and tag matches this commit
+      - name: Check existing release and tag
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -32,10 +34,11 @@ jobs:
         run: |
           set -euo pipefail
           tags=$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[].tag_name')
+          exists=false
           if grep -Fxq "$RELEASE_TAG" <<< "$tags"; then
-            echo "Version $RELEASE_TAG already has a GitHub release" >&2
-            exit 1
+            exists=true
           fi
+          echo "exists=$exists" >> "$GITHUB_OUTPUT"
           tag=$(git ls-remote origin "refs/tags/$RELEASE_TAG")
           if [ -n "$tag" ]; then
             git fetch --no-tags origin "refs/tags/$RELEASE_TAG"
@@ -43,6 +46,9 @@ jobs:
               echo "Tag $RELEASE_TAG already points to a different commit" >&2
               exit 1
             fi
+          elif [ "$exists" = true ]; then
+            echo "Release $RELEASE_TAG exists but its tag is missing" >&2
+            exit 1
           fi
 
   build-linux:
@@ -149,6 +155,7 @@ jobs:
       contents: write
     steps:
       - name: Create GitHub release
+        if: ${{ needs.prepare.outputs.release-exists != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -170,11 +177,6 @@ jobs:
           merge-multiple: true
           path: dist
 
-      - name: Generate checksums for available binaries
-        run: |
-          cd dist
-          sha256sum *.tar.gz > SHA256SUMS
-
       - name: Upload GitHub release assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -182,4 +184,17 @@ jobs:
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           set -euo pipefail
-          gh release upload "$RELEASE_TAG" dist/*.tar.gz dist/SHA256SUMS
+          gh release upload "$RELEASE_TAG" dist/*.tar.gz --clobber
+
+      - name: Update checksums for all published binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir checksums
+          gh release download "$RELEASE_TAG" --pattern '*.tar.gz' --dir checksums
+          cd checksums
+          sha256sum *.tar.gz > SHA256SUMS
+          gh release upload "$RELEASE_TAG" SHA256SUMS --clobber

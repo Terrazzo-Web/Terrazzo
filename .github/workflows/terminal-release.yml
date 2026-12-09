@@ -1,4 +1,4 @@
-name: Standalone terminal
+name: Publish terminal binaries
 
 on:
   workflow_dispatch:
@@ -46,8 +46,17 @@ jobs:
           fi
 
   build-linux:
-    needs: prepare
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: x86_64
+            target: x86_64-unknown-linux-musl
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+            target: aarch64-unknown-linux-musl
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7.0.1
@@ -55,6 +64,7 @@ jobs:
       - name: Build standalone musl executable and embedded web client
         run: |
           docker build --file .github/docker/terminal-musl.Dockerfile \
+            --build-arg RUST_TARGET="${{ matrix.target }}" \
             --target executable --output type=local,dest=dist .
 
       - name: Smoke-test on Alpine
@@ -63,26 +73,22 @@ jobs:
             --mount "type=bind,src=$PWD/dist,dst=/binary,readonly" \
             alpine:3.22 /binary/terrazzo-terminal --help
 
-      - name: Package executable and checksum
+      - name: Package executable
         id: package
         run: |
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
-          archive="terrazzo-terminal-x86_64-musl-${version}.tar.gz"
+          archive="terrazzo-terminal-${{ matrix.arch }}-musl-${version}.tar.gz"
           echo "archive=$archive" >> "$GITHUB_OUTPUT"
           cd dist
           tar -czf "$archive" terrazzo-terminal
-          sha256sum "$archive" > SHA256SUMS
 
       - uses: actions/upload-artifact@v7
         with:
-          name: terrazzo-terminal-x86_64-musl
-          path: |
-            dist/${{ steps.package.outputs.archive }}
-            dist/SHA256SUMS
+          name: terrazzo-terminal-${{ matrix.arch }}-musl
+          path: dist/${{ steps.package.outputs.archive }}
           if-no-files-found: error
 
   build-macos:
-    needs: prepare
     runs-on: macos-26
     timeout-minutes: 90
     env:
@@ -136,8 +142,24 @@ jobs:
           path: dist/${{ steps.package.outputs.archive }}
           if-no-files-found: error
 
-  publish:
-    needs: [prepare, build-linux, build-macos]
+  publish-release:
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          gh release create "$RELEASE_TAG" \
+            --target "$GITHUB_SHA" --generate-notes
+
+  publish-binaries:
+    needs: [prepare, publish-release, build-linux, build-macos]
+    if: ${{ !cancelled() && needs.publish-release.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -148,17 +170,16 @@ jobs:
           merge-multiple: true
           path: dist
 
-      - name: Generate checksums for all platforms
+      - name: Generate checksums for available binaries
         run: |
           cd dist
           sha256sum *.tar.gz > SHA256SUMS
 
-      - name: Publish GitHub release assets
+      - name: Upload GitHub release assets
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           set -euo pipefail
-          gh release create "$RELEASE_TAG" dist/*.tar.gz dist/SHA256SUMS \
-            --target "$GITHUB_SHA" --generate-notes
+          gh release upload "$RELEASE_TAG" dist/*.tar.gz dist/SHA256SUMS

@@ -44,6 +44,7 @@ use trz_gateway_common::security_configuration::trusted_store::tls_client::ToTls
 use trz_gateway_common::tracing::EnableTracingError;
 
 use self::gateway_config::GatewayConfig;
+use self::gateway_config::mtls::MtlsConfig;
 use self::issuer_config::IssuerConfig;
 use self::issuer_config::IssuerConfigError;
 use crate::connection::Connections;
@@ -75,6 +76,7 @@ pub struct Server {
     shutdown: Shared<Pin<Box<dyn Future<Output = ()> + Send + Sync>>>,
     root_ca: Arc<X509CertificateInfo>,
     tls_server: RustlsConfig,
+    mtls: Option<MtlsConfig>,
     p2p_tls_server: tokio_rustls::TlsAcceptor,
     tls_client: watch::Receiver<Result<TlsConnector, Arc<dyn IsGlobalError>>>,
     connections: Arc<Connections>,
@@ -117,6 +119,7 @@ impl Server {
         info!("Root CA: {:?}", root_ca.certificate.subject_name());
         debug!("Root CA details: {}", root_ca.display());
 
+        let mtls = config.mtls();
         let tls_server = config.tls().to_tls_server()?;
         debug!("Got TLS server config");
 
@@ -135,6 +138,7 @@ impl Server {
         let server = Arc::new(Self {
             shutdown: shutdown_rx.shared(),
             root_ca,
+            mtls,
             tls_server: RustlsConfig::from_config(tls_server.clone()),
             p2p_tls_server: tokio_rustls::TlsAcceptor::from(tls_server.clone()),
             tls_client: dynamic_client_config_view.view(|tls_client| {
@@ -256,7 +260,10 @@ impl Server {
         let handle = Handle::new();
         let mut axum_server = axum_server::bind(socket_addr)
             .acceptor(HttpOrHttps {
-                tls: mtls::HostnameTlsAcceptor(self.tls_server.clone()),
+                tls: mtls::HostnameTlsAcceptor {
+                    tls: self.tls_server.clone(),
+                    mtls: self.mtls.clone(),
+                },
                 plaintext: DefaultAcceptor,
             })
             .handle(handle.clone());

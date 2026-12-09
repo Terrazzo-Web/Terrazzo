@@ -46,6 +46,26 @@ editor terminal. A custom command must be compatible with the startup Bash shell
 Config changes affect new terminals. Changing the editor base folder leaves
 existing shells in their current directory.
 
+## Client certificate authentication
+
+To require mTLS on one hostname, add these fields to the existing `[server]` section:
+
+```toml
+mtls_host = "mtls.terrazzo.pavy.one"
+mtls_client_cn = "YOUR_CLIENT_CERT_CN"
+mtls_client_sha256 = "8f3a7c92d4e6b105f8a2c9d37e4b601a5c8f2d93b7e164a0c6d9f3b825e71a4c"
+```
+
+An empty or omitted `mtls_host` disables mTLS. A nonempty hostname enables mTLS;
+an empty CN or an empty or malformed SHA-256 rejects every client certificate.
+The SHA-256 is computed over the entire DER-encoded client certificate; hexadecimal digits may
+be uppercase or lowercase and optionally colon-separated. The subject CN must
+match exactly. The client must prove possession of the certificate's private key.
+This pinning policy does not validate certificate expiry or a CA chain.
+
+Restart the gateway after changing these fields. Plaintext requests and requests
+using another TLS hostname cannot access the configured mTLS hostname.
+
 ## Standalone Linux and macOS downloads
 
 Download `terrazzo-terminal-x86_64-musl-0.2.25.tar.gz` and `SHA256SUMS`

@@ -8,10 +8,12 @@ use trz_gateway_common::security_configuration::HasSecurityConfig;
 use trz_gateway_common::security_configuration::certificate::CertificateConfig;
 
 use self::app_config::AppConfig;
+use self::mtls::MtlsConfig;
 use self::p2p::P2pRegistrationConfig;
 
 pub mod app_config;
 mod arc;
+pub mod mtls;
 pub mod p2p;
 
 pub trait Ports: std::ops::Deref<Target = [u16]> + Clone + std::fmt::Debug {}
@@ -40,6 +42,11 @@ pub trait GatewayConfig: IsGlobal + std::fmt::Debug {
 
     /// Optional outbound WebRTC registration for serving this gateway behind NAT.
     fn p2p_registration(&self) -> Option<P2pRegistrationConfig> {
+        None
+    }
+
+    /// Optional hostname-specific mTLS policy, read at gateway startup.
+    fn mtls(&self) -> Option<MtlsConfig> {
         None
     }
 

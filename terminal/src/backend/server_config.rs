@@ -35,6 +35,7 @@ use trz_gateway_server::server::acme::certificate_config::AcmeCertificateConfig;
 use trz_gateway_server::server::gateway_config::GatewayConfig;
 use trz_gateway_server::server::gateway_config::Ports;
 use trz_gateway_server::server::gateway_config::app_config::AppConfig;
+use trz_gateway_server::server::gateway_config::mtls::MtlsConfig;
 use trz_gateway_server::server::gateway_config::p2p::P2pRegistrationAuthorization;
 use trz_gateway_server::server::gateway_config::p2p::P2pRegistrationConfig;
 
@@ -136,6 +137,10 @@ impl GatewayConfig for TerminalBackendServer {
             .map(|token| P2pRegistrationAuthorization::BearerToken(token.clone()));
         p2p.max_sessions = config.max_sessions.unwrap_or(64);
         Some(p2p)
+    }
+
+    fn mtls(&self) -> Option<MtlsConfig> {
+        self.config.server.borrow().mtls()
     }
 
     fn app_config(&self) -> impl AppConfig {

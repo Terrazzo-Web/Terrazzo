@@ -740,6 +740,14 @@ impl TestConfig {
 }
 
 impl GatewayConfig for TestConfig {
+    fn mtls(&self) -> Option<super::gateway_config::mtls::MtlsConfig> {
+        super::gateway_config::mtls::MtlsConfig::from_settings(
+            "mtls.terrazzo.pavy.one",
+            "client",
+            &"ab".repeat(32),
+        )
+    }
+
     fn enable_tracing(&self) -> bool {
         false
     }

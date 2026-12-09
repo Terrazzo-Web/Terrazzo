@@ -5,6 +5,7 @@ use serde::Deserialize;
 use serde::Serialize;
 use trz_gateway_common::dynamic_config::DynamicConfig;
 use trz_gateway_common::p2p::credential::Credential;
+use trz_gateway_server::server::gateway_config::mtls::MtlsConfig;
 
 use super::types::ConfigTypes;
 use super::types::Password;
@@ -24,6 +25,18 @@ pub struct ServerConfig<T: ConfigTypes = RuntimeTypes> {
 
     /// The TCP ports to listen to.
     pub ports: T::Ports,
+
+    /// DNS hostname requiring mTLS; empty disables it. Read at gateway startup.
+    #[serde(default)]
+    pub mtls_host: T::String,
+
+    /// Required subject CN of the accepted client certificate when mtls_host is set.
+    #[serde(default)]
+    pub mtls_client_cn: T::String,
+
+    /// Required SHA-256 of the full DER client certificate (64 hex digits).
+    #[serde(default)]
+    pub mtls_client_sha256: T::String,
 
     /// The shell command to run for new terminals.
     #[serde(rename = "terminal-shell", alias = "terminal_shell")]
@@ -81,6 +94,16 @@ pub struct ServerConfig<T: ConfigTypes = RuntimeTypes> {
 
     /// Optional outbound WebRTC registration for serving this gateway behind NAT.
     pub p2p_registration: Option<P2pRegistrationConfig<T>>,
+}
+
+impl ServerConfig {
+    pub(crate) fn mtls(&self) -> Option<MtlsConfig> {
+        MtlsConfig::from_settings(
+            &self.mtls_host,
+            &self.mtls_client_cn,
+            &self.mtls_client_sha256,
+        )
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

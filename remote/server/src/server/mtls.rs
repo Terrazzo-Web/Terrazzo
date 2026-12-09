@@ -1,10 +1,11 @@
-//! Initial, certificate-pinned mTLS policy for the dedicated hostname.
+//! Certificate-pinned mTLS policy for a configured hostname.
 
 use std::sync::Arc;
 use std::task::Context;
 use std::task::Poll;
 
 use axum::extract::Request;
+use axum::extract::State;
 use axum::http::StatusCode;
 use axum::http::uri::Authority;
 use axum::middleware::Next;
@@ -23,23 +24,20 @@ use rustls::server::danger::ClientCertVerified;
 use rustls::server::danger::ClientCertVerifier;
 use tower::Service;
 
+use super::gateway_config::mtls::MtlsConfig;
 use super::http_or_https::PeekStream;
 
-const MTLS_HOSTNAME: &str = "mtls.terrazzo.pavy.one";
-// SHA-256 of the entire DER-encoded leaf certificate, not its public key.
-const CLIENT_CERTIFICATE_SHA256: [u8; 32] = [
-    0x8f, 0x3a, 0x7c, 0x92, 0xd4, 0xe6, 0xb1, 0x05, 0xf8, 0xa2, 0xc9, 0xd3, 0x7e, 0x4b, 0x60, 0x1a,
-    0x5c, 0x8f, 0x2d, 0x93, 0xb7, 0xe1, 0x64, 0xa0, 0xc6, 0xd9, 0xf3, 0xb8, 0x25, 0xe7, 0x1a, 0x4c,
-];
-
-fn requires_mtls(host: &str) -> bool {
-    host.trim_end_matches('.')
-        .eq_ignore_ascii_case(MTLS_HOSTNAME)
+fn certificate_sha256(der: &[u8]) -> String {
+    openssl::sha::sha256(der)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 #[derive(Debug)]
 struct PinnedClientVerifier {
-    sha256: [u8; 32],
+    sha256: String,
+    client_cn: String,
 }
 
 impl ClientCertVerifier for PinnedClientVerifier {
@@ -55,13 +53,24 @@ impl ClientCertVerifier for PinnedClientVerifier {
     ) -> Result<ClientCertVerified, Error> {
         // The exact certificate is the trust anchor. No CA-chain or expiry policy
         // is applied; TLS signature verification below still proves key ownership.
-        if openssl::sha::sha256(end_entity.as_ref()) == self.sha256 {
-            Ok(ClientCertVerified::assertion())
-        } else {
-            Err(Error::InvalidCertificate(
-                rustls::CertificateError::ApplicationVerificationFailure,
-            ))
+        let rejected =
+            || Error::InvalidCertificate(rustls::CertificateError::ApplicationVerificationFailure);
+        if self.client_cn.is_empty() || certificate_sha256(end_entity.as_ref()) != self.sha256 {
+            return Err(rejected());
         }
+        let cert = openssl::x509::X509::from_der(end_entity.as_ref())
+            .map_err(|_| Error::InvalidCertificate(rustls::CertificateError::BadEncoding))?;
+        let mut common_names = cert
+            .subject_name()
+            .entries_by_nid(openssl::nid::Nid::COMMONNAME);
+        let cn = common_names.next().ok_or_else(rejected)?;
+        // Require exactly one CN and an exact, case-sensitive match.
+        if common_names.next().is_some()
+            || cn.data().to_string().map_err(|_| rejected())? != self.client_cn
+        {
+            return Err(rejected());
+        }
+        Ok(ClientCertVerified::assertion())
     }
 
     fn verify_tls12_signature(
@@ -105,7 +114,10 @@ impl ClientCertVerifier for PinnedClientVerifier {
 struct MtlsAuthenticated(bool);
 
 #[derive(Clone)]
-pub(super) struct HostnameTlsAcceptor(pub RustlsConfig);
+pub(super) struct HostnameTlsAcceptor {
+    pub tls: RustlsConfig,
+    pub mtls: Option<MtlsConfig>,
+}
 
 impl<S: Send + 'static> Accept<PeekStream, S> for HostnameTlsAcceptor {
     type Stream = tokio_rustls::server::TlsStream<PeekStream>;
@@ -115,7 +127,8 @@ impl<S: Send + 'static> Accept<PeekStream, S> for HostnameTlsAcceptor {
     >;
 
     fn accept(&self, stream: PeekStream, service: S) -> Self::Future {
-        let public_config = self.0.get_inner();
+        let public_config = self.tls.get_inner();
+        let policy = self.mtls.clone();
         Box::pin(async move {
             tokio::time::timeout(std::time::Duration::from_secs(10), async move {
                 let start = tokio_rustls::LazyConfigAcceptor::new(
@@ -123,14 +136,18 @@ impl<S: Send + 'static> Accept<PeekStream, S> for HostnameTlsAcceptor {
                     stream,
                 )
                 .await?;
-                let mtls = start
-                    .client_hello()
-                    .server_name()
-                    .is_some_and(requires_mtls);
-                let config = if mtls {
+                let policy = policy.filter(|policy| {
+                    start
+                        .client_hello()
+                        .server_name()
+                        .is_some_and(|host| policy.requires_mtls(host))
+                });
+                let mtls = policy.is_some();
+                let config = if let Some(policy) = policy {
                     let mut config = ServerConfig::builder()
                         .with_client_cert_verifier(Arc::new(PinnedClientVerifier {
-                            sha256: CLIENT_CERTIFICATE_SHA256,
+                            sha256: policy.client_sha256,
+                            client_cn: policy.client_cn,
                         }))
                         .with_cert_resolver(public_config.cert_resolver.clone());
                     config.alpn_protocols = public_config.alpn_protocols.clone();
@@ -181,7 +198,15 @@ where
     }
 }
 
-pub(super) async fn enforce_hostname(request: Request, next: Next) -> Result<Response, StatusCode> {
+pub(super) async fn enforce_hostname(
+    State(policy): State<Option<MtlsConfig>>,
+    request: Request,
+    next: Next,
+) -> Result<Response, StatusCode> {
+    let Some(policy) = policy else {
+        return Ok(next.run(request).await);
+    };
+    let requires_mtls = |host: &str| policy.requires_mtls(host);
     // Check both HTTP/2 :authority and HTTP/1 Host, even if they disagree.
     let protected = request.uri().host().is_some_and(requires_mtls)
         || request
@@ -207,17 +232,23 @@ pub(super) async fn enforce_hostname(request: Request, next: Next) -> Result<Res
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use axum::Router;
     use axum::body::Body;
     use axum::routing::get;
     use tower::ServiceExt as _;
 
+    use super::*;
+
+    const MTLS_HOSTNAME: &str = "mtls.terrazzo.pavy.one";
+
     #[tokio::test]
     async fn protected_authorities_require_authenticated_transport() {
-        let app = Router::new()
-            .route("/", get(|| async { "OK" }))
-            .layer(axum::middleware::from_fn(enforce_hostname));
+        let app = Router::new().route("/", get(|| async { "OK" })).layer(
+            axum::middleware::from_fn_with_state(
+                MtlsConfig::from_settings(MTLS_HOSTNAME, "client", &"ab".repeat(32)),
+                enforce_hostname,
+            ),
+        );
         for (uri, host, authenticated, expected) in [
             ("/", "public.example", false, StatusCode::OK),
             ("/", MTLS_HOSTNAME, false, StatusCode::FORBIDDEN),
@@ -254,8 +285,18 @@ mod tests {
                 expected
             );
         }
-        assert!(requires_mtls(MTLS_HOSTNAME));
-        assert!(!requires_mtls("mtls.terrazzo.pavy.one.attacker.example"));
+    }
+
+    #[tokio::test]
+    async fn disabled_policy_allows_requests_without_client_authentication() {
+        let app = Router::new()
+            .route("/", get(|| async { "OK" }))
+            .layer(axum::middleware::from_fn_with_state(None, enforce_hostname));
+        let request = Request::builder()
+            .header("host", MTLS_HOSTNAME)
+            .body(Body::empty())
+            .unwrap();
+        assert_eq!(StatusCode::OK, app.oneshot(request).await.unwrap().status());
     }
 
     #[tokio::test]
@@ -295,20 +336,22 @@ mod tests {
         let private_key = || PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key.clone()));
         trz_gateway_common::crypto_provider::crypto_provider();
 
-        // The fixture uses its own pin; the production constant cannot have a
-        // corresponding private key in the repository.
+        // Exercise both the configured fingerprint and CN on real TLS handshakes.
+        let sha256 = certificate_sha256(cert.as_ref());
+        let wrong_sha256 = "00".repeat(32);
         for version in [&rustls::version::TLS12, &rustls::version::TLS13] {
-            for (pin_matches, present_certificate, succeeds) in [
-                (true, true, true),
-                (true, false, false),
-                (false, true, false),
+            for (pin, client_cn, present_certificate, succeeds) in [
+                (sha256.as_str(), "localhost", true, true),
+                (sha256.as_str(), "localhost", false, false),
+                (wrong_sha256.as_str(), "localhost", true, false),
+                ("", "localhost", true, false),
+                ("invalid", "localhost", true, false),
+                (sha256.as_str(), "wrong-client", true, false),
+                (sha256.as_str(), "", true, false),
             ] {
                 let verifier = PinnedClientVerifier {
-                    sha256: if pin_matches {
-                        openssl::sha::sha256(cert.as_ref())
-                    } else {
-                        CLIENT_CERTIFICATE_SHA256
-                    },
+                    client_cn: client_cn.into(),
+                    sha256: pin.into(),
                 };
                 let config = ServerConfig::builder()
                     .with_client_cert_verifier(Arc::new(verifier))

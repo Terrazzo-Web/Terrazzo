@@ -4,6 +4,7 @@ use std::sync::Arc;
 use super::GatewayConfig;
 use super::Ports;
 use super::app_config::AppConfig;
+use super::mtls::MtlsConfig;
 use super::p2p::P2pRegistrationConfig;
 
 impl<T: GatewayConfig> GatewayConfig for Arc<T> {
@@ -21,6 +22,10 @@ impl<T: GatewayConfig> GatewayConfig for Arc<T> {
     }
     fn p2p_registration(&self) -> Option<P2pRegistrationConfig> {
         self.as_ref().p2p_registration()
+    }
+
+    fn mtls(&self) -> Option<MtlsConfig> {
+        self.as_ref().mtls()
     }
 
     type RootCaConfig = T::RootCaConfig;

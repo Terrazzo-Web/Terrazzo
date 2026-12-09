@@ -52,6 +52,9 @@ impl Config {
                 ),
                 host: Some(server.host.clone()),
                 ports: server.ports.clone(),
+                mtls_host: Some(server.mtls_host.clone()),
+                mtls_client_cn: Some(server.mtls_client_cn.clone()),
+                mtls_client_sha256: Some(server.mtls_client_sha256.clone()),
                 terminal_shell: server.terminal_shell.clone(),
                 terminal_cd: server.terminal_cd.clone(),
                 tiles_file: server.tiles_file.as_ref().map(collapse_tilde),
@@ -176,6 +179,9 @@ fn merge_server_config(
             host.unwrap_or(HOST).to_owned()
         },
         ports,
+        mtls_host: server.mtls_host.clone().unwrap_or_default(),
+        mtls_client_cn: server.mtls_client_cn.clone().unwrap_or_default(),
+        mtls_client_sha256: server.mtls_client_sha256.clone().unwrap_or_default(),
         terminal_shell: server.terminal_shell.clone(),
         terminal_cd: server.terminal_cd.clone(),
         tiles_file: server
@@ -338,6 +344,28 @@ mod tests {
     use crate::backend::terrazzo_home;
 
     #[test]
+    fn mtls_host_enables_policy_even_with_empty_client_settings() {
+        let parse = |settings: &str| {
+            toml::from_str::<ConfigFile>(&format!("[server]\nports = []\n{settings}"))
+                .unwrap()
+                .merge(&Default::default())
+        };
+        assert!(parse("").server.mtls().is_none());
+        let config = parse("mtls_host = 'secure.example'");
+        let mtls = config.server.mtls().unwrap();
+        assert_eq!("secure.example", mtls.host);
+        assert!(mtls.client_cn.is_empty());
+        assert!(mtls.client_sha256.is_empty());
+        let config = parse(&format!(
+            "mtls_host = 'secure.example'\nmtls_client_cn = 'client'\nmtls_client_sha256 = '{}'",
+            "ab".repeat(32)
+        ));
+        let mtls = config.server.mtls().unwrap();
+        assert_eq!("client", mtls.client_cn);
+        assert_eq!("ab".repeat(32), mtls.client_sha256);
+    }
+
+    #[test]
     fn expand_tilde() {
         assert!(!home().ends_with("/"));
         assert_eq!(
@@ -413,6 +441,9 @@ certificate = "PUBLIC CERTIFICATE"
                 tiles_file: None,
                 host: "localhost".into(),
                 ports: vec![3000],
+                mtls_host: "mtls.example".into(),
+                mtls_client_cn: "client".into(),
+                mtls_client_sha256: "ab".repeat(32),
                 terminal_shell: Some("echo test; exec /bin/bash -i".into()),
                 terminal_cd: Some("cd -- {path}".into()),
                 trash: terrazzo_home().join("trash").into(),
@@ -436,6 +467,15 @@ certificate = "PUBLIC CERTIFICATE"
         });
 
         let round_trip = config.to_config_file().merge(&Default::default());
+        assert_eq!(round_trip.server.mtls_host, config.server.mtls_host);
+        assert_eq!(
+            round_trip.server.mtls_client_cn,
+            config.server.mtls_client_cn
+        );
+        assert_eq!(
+            round_trip.server.mtls_client_sha256,
+            config.server.mtls_client_sha256
+        );
 
         assert_eq!(
             round_trip.server.terminal_shell.as_deref(),

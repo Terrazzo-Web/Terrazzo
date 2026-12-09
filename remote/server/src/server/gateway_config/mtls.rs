@@ -12,11 +12,8 @@ pub struct MtlsConfig {
 impl MtlsConfig {
     /// An empty host disables mTLS. Empty client settings reject every certificate.
     pub fn from_settings(host: Option<&str>, client_cn: &str, client_sha256: &str) -> Option<Self> {
-        let Some(host) = host else {
-            return None;
-        };
         Some(Self {
-            host: host.trim_end_matches('.').to_ascii_lowercase(),
+            host: host?.trim_end_matches('.').to_ascii_lowercase(),
             client_cn: client_cn.to_owned(),
             client_sha256: client_sha256.replace(':', "").to_ascii_lowercase(),
         })

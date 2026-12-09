@@ -10,7 +10,6 @@ publish = false
 axum-extra = { workspace = true, features = ["cookie"] }
 base64 = { workspace = true }
 bitflags = { workspace = true }
-jiff = { workspace = true }
 clap = { workspace = true }
 cms = { workspace = true }
 const_format = { workspace = true }
@@ -24,6 +23,7 @@ hyper = { workspace = true }
 include_directory = { workspace = true }
 instant-acme = { workspace = true }
 inventory = { workspace = true }
+jiff = { workspace = true }
 jsonwebtoken = { workspace = true }
 libc = { workspace = true }
 lru = { workspace = true }

@@ -531,8 +531,8 @@
           "REPO_MAPPING:rules_rust+,rules_cc rules_cc+",
           "REPO_MAPPING:rules_rust+,rules_rust rules_rust+",
           "FILE:@@//Cargo.lock 529e1efed90af25a8c81327873cdd47cde0c74a8cfaebb3df183af10aaae0d12",
-          "FILE:@@//Cargo.toml b2060ab22d73fea2bbf997160af06097ebb7ddb22de844e1d3c179105f6ddb96",
-          "FILE:@@//bazel/crate_universe_deps/Cargo.toml 8dc2670e6fe5cc3d4e750097dd7840417abddb63ca8941031ba10c8df0184b41",
+          "FILE:@@//Cargo.toml e9c5aa2f586827590b8d372b463b05c9c6a9e0094903ed9fbc3ac81d0fec9502",
+          "FILE:@@//bazel/crate_universe_deps/Cargo.toml 87908176c42cb4f552b77fa5cb92ae469f4972656d645957fcf372118ebb8916",
           "FILE:@@//bazel/feature_deps/Cargo.toml 28f7ae00a8fdfac9a44091296c1c437426fd6cd9b79a230bc56af4cde68902a7",
           "FILE:@@//utils/nameth/nameth/Cargo.toml 901f39913de1ba25b26ff4551057daf312ea61903456d94706677370a56cf79e",
           "FILE:@@//utils/nameth/nameth-macro/Cargo.toml adedef3f1c8c330a7ef8fe039e1e84037a5cbc03d2ec51f2ae817949bd5bc5aa",
@@ -550,8 +550,8 @@
           "FILE:@@//remote/common/Cargo.toml e940e2a467e857f35fecc9b247c33bd8506b6517de49a1a59461c989929db09c",
           "FILE:@@//remote/client/Cargo.toml 281365021d163d9ef88313b1d0bae40203c84b05a8226df01a14e239af44418e",
           "FILE:@@//utils/fixture/Cargo.toml fdaa2c65393c52c7d1ec69082da7fbe15f732a711a57bc713219e79ead57848c",
-          "FILE:@@//remote/server/Cargo.toml d96768607c0837f7225931ee7fd3f03bae7a59b2d61f85a8aef7444ab2d4e773",
-          "FILE:@@//terminal/Cargo.toml c5accad252c3a650206a031d31999443807fbc96036a07bde72d48491c39c59b",
+          "FILE:@@//remote/server/Cargo.toml 1b3f37522135cd1acb0d34880c06e7a8f0bcdb01fb0ff2e8ceca86839634cf18",
+          "FILE:@@//terminal/Cargo.toml cce39d99c6cd74b76d3f84b5c339d1f8d613495945c6d30112069e374ef8b13d",
           "FILE:@@//terminal/integration/Cargo.toml c1e85439e151648d474e4eb2627287ecb7a35db4a63dedeeeeec093d1d684075",
           "FILE:@@//utils/autoclone/autoclone-tests/Cargo.toml 6d241357284900e7f20b9d59e39bd6cf4fc366b456636be25383421373f58a87",
           "FILE:@@//utils/css/cli/Cargo.toml 81cafb8df18ae40742d54f2dddf340628d2cb8c7672fd014debe5c1e517e0e6b",
@@ -559,10 +559,10 @@
           "FILE:@@//utils/synctex/cli/Cargo.toml 51adf1c91020b36cd52296497f9e4274dd518a11a55116c7b1538c1d405ee061",
           "FILE:@@//utils/synctex/synctex/Cargo.toml 1b0d85044dd13b092e9e1b5c1c3fd436c60ca84d02e0d3730f7768aec1af3bb7",
           "FILE:@@//utils/synctex/sys/Cargo.toml 1d404ddbd2858c7d7dcbbb4dc98d0143597c47ab1f005b39e4b7aa3d6309cfd6",
-          "FILE:@@//bazel/client_server_modules/generated.crates_server_plain.lock 24df09c1199623985ccd489f39bed3e98e1974a9825069edc204f65743a64477",
-          "FILE:@@//bazel/client_server_modules/generated.crates_client_plain.lock 24df09c1199623985ccd489f39bed3e98e1974a9825069edc204f65743a64477",
-          "FILE:@@//bazel/client_server_modules/generated.crates_server_opt.lock 24df09c1199623985ccd489f39bed3e98e1974a9825069edc204f65743a64477",
-          "FILE:@@//bazel/client_server_modules/generated.crates_client_opt.lock 24df09c1199623985ccd489f39bed3e98e1974a9825069edc204f65743a64477"
+          "FILE:@@//bazel/client_server_modules/generated.crates_server_plain.lock 529e1efed90af25a8c81327873cdd47cde0c74a8cfaebb3df183af10aaae0d12",
+          "FILE:@@//bazel/client_server_modules/generated.crates_client_plain.lock 529e1efed90af25a8c81327873cdd47cde0c74a8cfaebb3df183af10aaae0d12",
+          "FILE:@@//bazel/client_server_modules/generated.crates_server_opt.lock 529e1efed90af25a8c81327873cdd47cde0c74a8cfaebb3df183af10aaae0d12",
+          "FILE:@@//bazel/client_server_modules/generated.crates_client_opt.lock 529e1efed90af25a8c81327873cdd47cde0c74a8cfaebb3df183af10aaae0d12"
         ],
         "generatedRepoSpecs": {
           "crates": {

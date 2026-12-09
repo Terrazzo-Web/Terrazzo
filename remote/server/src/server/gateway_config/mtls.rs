@@ -30,12 +30,13 @@ mod tests {
 
     #[test]
     fn only_an_empty_host_disables_mtls() {
-        assert!(MtlsConfig::from_settings("", "", "").is_none());
-        let config = MtlsConfig::from_settings("secure.example", "", "").unwrap();
+        assert!(MtlsConfig::from_settings(None, "", "").is_none());
+        let config = MtlsConfig::from_settings("secure.example".into(), "", "").unwrap();
         assert!(config.client_cn.is_empty());
         assert!(config.client_sha256.is_empty());
         let config =
-            MtlsConfig::from_settings("Secure.Example.", "client", &["AB"; 32].join(":")).unwrap();
+            MtlsConfig::from_settings("Secure.Example.".into(), "client", &["AB"; 32].join(":"))
+                .unwrap();
         assert_eq!("ab".repeat(32), config.client_sha256);
         assert_eq!("client", config.client_cn);
         assert!(config.requires_mtls("SECURE.EXAMPLE."));

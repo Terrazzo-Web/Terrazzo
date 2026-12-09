@@ -742,7 +742,7 @@ impl TestConfig {
 impl GatewayConfig for TestConfig {
     fn mtls(&self) -> Option<super::gateway_config::mtls::MtlsConfig> {
         super::gateway_config::mtls::MtlsConfig::from_settings(
-            "mtls.terrazzo.pavy.one",
+            "mtls.terrazzo.pavy.one".into(),
             "client",
             &"ab".repeat(32),
         )

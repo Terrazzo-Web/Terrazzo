@@ -245,7 +245,7 @@ mod tests {
     async fn protected_authorities_require_authenticated_transport() {
         let app = Router::new().route("/", get(|| async { "OK" })).layer(
             axum::middleware::from_fn_with_state(
-                MtlsConfig::from_settings(MTLS_HOSTNAME, "client", &"ab".repeat(32)),
+                MtlsConfig::from_settings(MTLS_HOSTNAME.into(), "client", &"ab".repeat(32)),
                 enforce_hostname,
             ),
         );

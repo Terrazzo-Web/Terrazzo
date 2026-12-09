@@ -11,7 +11,6 @@ use std::time::Duration;
 use autoclone::autoclone;
 use axum_server::Handle;
 use axum_server::accept::DefaultAcceptor;
-use axum_server::tls_rustls::RustlsAcceptor;
 use axum_server::tls_rustls::RustlsConfig;
 use futures::FutureExt as _;
 use futures::future::Shared;
@@ -48,6 +47,7 @@ use self::gateway_config::GatewayConfig;
 use self::issuer_config::IssuerConfig;
 use self::issuer_config::IssuerConfigError;
 use crate::connection::Connections;
+use crate::server::gateway_config::mtls::MtlsConfigPtr;
 
 pub mod acme;
 mod app;
@@ -55,6 +55,7 @@ mod certificate;
 pub mod gateway_config;
 mod http_or_https;
 mod issuer_config;
+mod mtls;
 mod p2p;
 pub mod root_ca_configuration;
 mod tunnel;
@@ -75,6 +76,7 @@ pub struct Server {
     shutdown: Shared<Pin<Box<dyn Future<Output = ()> + Send + Sync>>>,
     root_ca: Arc<X509CertificateInfo>,
     tls_server: RustlsConfig,
+    mtls: watch::Receiver<Option<MtlsConfigPtr>>,
     p2p_tls_server: tokio_rustls::TlsAcceptor,
     tls_client: watch::Receiver<Result<TlsConnector, Arc<dyn IsGlobalError>>>,
     connections: Arc<Connections>,
@@ -117,6 +119,7 @@ impl Server {
         info!("Root CA: {:?}", root_ca.certificate.subject_name());
         debug!("Root CA details: {}", root_ca.display());
 
+        let mtls = config.mtls();
         let tls_server = config.tls().to_tls_server()?;
         debug!("Got TLS server config");
 
@@ -135,6 +138,7 @@ impl Server {
         let server = Arc::new(Self {
             shutdown: shutdown_rx.shared(),
             root_ca,
+            mtls,
             tls_server: RustlsConfig::from_config(tls_server.clone()),
             p2p_tls_server: tokio_rustls::TlsAcceptor::from(tls_server.clone()),
             tls_client: dynamic_client_config_view.view(|tls_client| {
@@ -256,7 +260,10 @@ impl Server {
         let handle = Handle::new();
         let mut axum_server = axum_server::bind(socket_addr)
             .acceptor(HttpOrHttps {
-                tls: RustlsAcceptor::new(self.tls_server.clone()),
+                tls: mtls::HostnameTlsAcceptor {
+                    tls: self.tls_server.clone(),
+                    mtls: self.mtls.clone(),
+                },
                 plaintext: DefaultAcceptor,
             })
             .handle(handle.clone());

@@ -333,6 +333,18 @@ fn apply_server_config(config: &Arc<DynConfig>, new: &ServerConfig) {
             info!("Changed: search_index_stale_after");
             modified.get().search_index_stale_after = new.search_index_stale_after;
         }
+        if new.mtls_host != value.mtls_host {
+            info!("Changed: mtls_host");
+            modified.get().mtls_host = new.mtls_host.clone();
+        }
+        if new.mtls_client_cn != value.mtls_client_cn {
+            info!("Changed: mtls_client_cn");
+            modified.get().mtls_client_cn = new.mtls_client_cn.clone();
+        }
+        if new.mtls_client_sha256 != value.mtls_client_sha256 {
+            info!("Changed: mtls_client_sha256");
+            modified.get().mtls_client_sha256 = new.mtls_client_sha256.clone();
+        }
 
         modified
             .modified

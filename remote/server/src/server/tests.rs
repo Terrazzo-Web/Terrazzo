@@ -48,6 +48,7 @@ use trz_gateway_common::x509::validity::Validity;
 use super::Server;
 use super::gateway_config::GatewayConfig;
 use super::gateway_config::Ports;
+use super::gateway_config::mtls::MtlsConfigPtr;
 use super::gateway_config::p2p::P2pRegistrationConfig;
 use super::root_ca_configuration;
 use super::root_ca_configuration::RootCaConfigError;
@@ -67,6 +68,45 @@ async fn status() -> Result<(), Box<dyn Error>> {
 
     let _client = make_client(&config).await?;
 
+    let () = handle.stop("End of test").await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn mtls_hostname_policy() -> Result<(), Box<dyn Error>> {
+    let _use_temp_dir = use_temp_dir();
+    let config = TestConfig::new();
+    let (_server, handle, _crash) = Server::run(config.clone()).await?;
+    let _client = make_client(&config).await?;
+
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .danger_accept_invalid_certs(true)
+        .resolve(
+            "mtls.terrazzo.pavy.one",
+            ([127, 0, 0, 1], config.port).into(),
+        )
+        .timeout(Duration::from_secs(3))
+        .build()?;
+    for scheme in ["http", "https"] {
+        let response = client
+            .get(format!("{scheme}://localhost:{}/status", config.port))
+            .header("host", "mtls.terrazzo.pavy.one")
+            .send()
+            .await?;
+        assert_eq!(StatusCode::FORBIDDEN, response.status());
+    }
+    let response = client
+        .get(format!(
+            "https://mtls.terrazzo.pavy.one:{}/status",
+            config.port
+        ))
+        .send()
+        .await;
+    assert!(
+        response.is_err(),
+        "Protected SNI must require a client certificate"
+    );
     let () = handle.stop("End of test").await?;
     Ok(())
 }
@@ -701,6 +741,15 @@ impl TestConfig {
 }
 
 impl GatewayConfig for TestConfig {
+    fn mtls(&self) -> watch::Receiver<Option<MtlsConfigPtr>> {
+        watch::channel(MtlsConfigPtr::from_settings(
+            "mtls.terrazzo.pavy.one".into(),
+            "client",
+            &"ab".repeat(32),
+        ))
+        .1
+    }
+
     fn enable_tracing(&self) -> bool {
         false
     }

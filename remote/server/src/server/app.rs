@@ -56,6 +56,8 @@ impl Server {
                     server.p2p_connect(server_name, web_socket).instrument(span)
                 }),
             );
-        self.app_config.configure_app(self.clone(), router)
+        self.app_config.configure_app(self.clone(), router).layer(
+            axum::middleware::from_fn_with_state(self.mtls.clone(), super::mtls::enforce_hostname),
+        )
     }
 }

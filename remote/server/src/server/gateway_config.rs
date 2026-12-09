@@ -2,16 +2,19 @@
 
 use std::path::PathBuf;
 
+use tokio::sync::watch;
 use trz_gateway_common::is_global::IsGlobal;
 use trz_gateway_common::security_configuration::HasDynamicSecurityConfig;
 use trz_gateway_common::security_configuration::HasSecurityConfig;
 use trz_gateway_common::security_configuration::certificate::CertificateConfig;
 
 use self::app_config::AppConfig;
+use self::mtls::MtlsConfigPtr;
 use self::p2p::P2pRegistrationConfig;
 
 pub mod app_config;
 mod arc;
+pub mod mtls;
 pub mod p2p;
 
 pub trait Ports: std::ops::Deref<Target = [u16]> + Clone + std::fmt::Debug {}
@@ -41,6 +44,11 @@ pub trait GatewayConfig: IsGlobal + std::fmt::Debug {
     /// Optional outbound WebRTC registration for serving this gateway behind NAT.
     fn p2p_registration(&self) -> Option<P2pRegistrationConfig> {
         None
+    }
+
+    /// Live hostname-specific mTLS policy.
+    fn mtls(&self) -> watch::Receiver<Option<MtlsConfigPtr>> {
+        watch::channel(None).1
     }
 
     /// The root CA is used to issue the client certificates.

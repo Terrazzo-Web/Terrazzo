@@ -19,11 +19,12 @@ RUN cargo install --path utils/css/cli --locked
 
 # Use Alpine's static OpenSSL, without changing the workspace dependency graph.
 # An explicit target keeps target linking separate from host build tools.
+ARG RUST_TARGET
 RUN OPENSSL_STATIC=1 cargo build --locked --release \
-    --target x86_64-unknown-linux-musl \
+    --target "$RUST_TARGET" \
     --package terrazzo-terminal --bin terrazzo-terminal --features prod
 RUN mkdir /out && \
-    cp target/x86_64-unknown-linux-musl/release/terrazzo-terminal /out/ && \
+    cp "target/$RUST_TARGET/release/terrazzo-terminal" /out/ && \
     strip /out/terrazzo-terminal
 
 FROM scratch AS executable

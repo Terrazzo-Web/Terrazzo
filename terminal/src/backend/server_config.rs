@@ -36,7 +36,6 @@ use trz_gateway_server::server::acme::certificate_config::AcmeCertificateConfig;
 use trz_gateway_server::server::gateway_config::GatewayConfig;
 use trz_gateway_server::server::gateway_config::Ports;
 use trz_gateway_server::server::gateway_config::app_config::AppConfig;
-use trz_gateway_server::server::gateway_config::mtls::MtlsConfig;
 use trz_gateway_server::server::gateway_config::mtls::MtlsConfigPtr;
 use trz_gateway_server::server::gateway_config::p2p::P2pRegistrationAuthorization;
 use trz_gateway_server::server::gateway_config::p2p::P2pRegistrationConfig;
@@ -142,7 +141,7 @@ impl GatewayConfig for TerminalBackendServer {
     }
 
     fn mtls(&self) -> watch::Receiver<Option<MtlsConfigPtr>> {
-        self.config.server.view(|server| server.mtls().clone())
+        self.config.server.view(|server| server.mtls())
     }
 
     fn app_config(&self) -> impl AppConfig {

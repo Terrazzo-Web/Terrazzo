@@ -26,7 +26,7 @@ pub struct ServerConfig<T: ConfigTypes = RuntimeTypes> {
     /// The TCP ports to listen to.
     pub ports: T::Ports,
 
-    /// DNS hostname requiring mTLS; absent or empty disables it. Read at gateway startup.
+    /// DNS hostname requiring mTLS; absent or empty disables it. Supports live updates.
     #[serde(default)]
     pub mtls_host: T::MaybeString,
 

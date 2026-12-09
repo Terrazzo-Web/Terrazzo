@@ -127,8 +127,8 @@ impl ClientCertVerifier for PinnedClientVerifier {
     }
 }
 
-#[derive(Clone, Copy)]
-struct MtlsAuthenticated(bool);
+#[derive(Clone)]
+struct MtlsAuthenticated(Option<MtlsConfigPtr>);
 
 #[derive(Clone)]
 pub(super) struct HostnameTlsAcceptor {
@@ -159,7 +159,7 @@ impl<S: Send + 'static> Accept<PeekStream, S> for HostnameTlsAcceptor {
                         .server_name()
                         .is_some_and(|host| policy.requires_mtls(host))
                 });
-                let mtls = policy.is_some();
+                let mtls = policy.clone();
                 let config = if let Some(policy) = policy {
                     let mut config = ServerConfig::builder()
                         .with_client_cert_verifier(Arc::new(PinnedClientVerifier {
@@ -210,17 +210,17 @@ where
     }
 
     fn call(&mut self, mut request: axum::http::Request<B>) -> Self::Future {
-        request.extensions_mut().insert(self.authenticated);
+        request.extensions_mut().insert(self.authenticated.clone());
         self.service.call(request)
     }
 }
 
 pub(super) async fn enforce_hostname(
-    State(policy): State<Option<MtlsConfigPtr>>,
+    State(policy): State<watch::Receiver<Option<MtlsConfigPtr>>>,
     request: Request,
     next: Next,
 ) -> Result<Response, StatusCode> {
-    let Some(policy) = policy else {
+    let Some(policy) = policy.borrow().clone() else {
         return Ok(next.run(request).await);
     };
     let requires_mtls = |host: &str| policy.requires_mtls(host);
@@ -240,7 +240,12 @@ pub(super) async fn enforce_hostname(
         && !request
             .extensions()
             .get::<MtlsAuthenticated>()
-            .is_some_and(|info| info.0)
+            .and_then(|info| info.0.as_ref())
+            .is_some_and(|authenticated| {
+                authenticated.host == policy.host
+                    && authenticated.mtls_client_cn == policy.mtls_client_cn
+                    && authenticated.mtls_client_sha256 == policy.mtls_client_sha256
+            })
     {
         return Err(StatusCode::FORBIDDEN);
     }
@@ -260,9 +265,10 @@ mod tests {
 
     #[tokio::test]
     async fn protected_authorities_require_authenticated_transport() {
+        let policy = MtlsConfigPtr::from_settings(MTLS_HOSTNAME.into(), "client", &"ab".repeat(32));
         let app = Router::new().route("/", get(|| async { "OK" })).layer(
             axum::middleware::from_fn_with_state(
-                MtlsConfigPtr::from_settings(MTLS_HOSTNAME.into(), "client", &"ab".repeat(32)),
+                watch::channel(policy.clone()).1,
                 enforce_hostname,
             ),
         );
@@ -295,7 +301,9 @@ mod tests {
                 .body(Body::empty())
                 .unwrap();
             if authenticated {
-                request.extensions_mut().insert(MtlsAuthenticated(true));
+                request
+                    .extensions_mut()
+                    .insert(MtlsAuthenticated(policy.clone()));
             }
             assert_eq!(
                 app.clone().oneshot(request).await.unwrap().status(),
@@ -306,14 +314,51 @@ mod tests {
 
     #[tokio::test]
     async fn disabled_policy_allows_requests_without_client_authentication() {
-        let app = Router::new()
-            .route("/", get(|| async { "OK" }))
-            .layer(axum::middleware::from_fn_with_state(None, enforce_hostname));
+        let app = Router::new().route("/", get(|| async { "OK" })).layer(
+            axum::middleware::from_fn_with_state(watch::channel(None).1, enforce_hostname),
+        );
         let request = Request::builder()
             .header("host", MTLS_HOSTNAME)
             .body(Body::empty())
             .unwrap();
         assert_eq!(StatusCode::OK, app.oneshot(request).await.unwrap().status());
+    }
+
+    #[tokio::test]
+    async fn policy_updates_apply_to_existing_http_services() {
+        let (updates, policy) = watch::channel(None);
+        let app = Router::new().route("/", get(|| async { "OK" })).layer(
+            axum::middleware::from_fn_with_state(policy, enforce_hostname),
+        );
+        let status = |authenticated| {
+            let app = app.clone();
+            async move {
+                let mut request = Request::builder()
+                    .header("host", MTLS_HOSTNAME)
+                    .body(Body::empty())
+                    .unwrap();
+                request
+                    .extensions_mut()
+                    .insert(MtlsAuthenticated(authenticated));
+                app.oneshot(request).await.unwrap().status()
+            }
+        };
+        assert_eq!(StatusCode::OK, status(None).await);
+        let initial = MtlsConfigPtr::from_settings(Some(MTLS_HOSTNAME), "client", &"ab".repeat(32));
+        updates.send_replace(initial.clone());
+        assert_eq!(StatusCode::FORBIDDEN, status(None).await);
+        assert_eq!(StatusCode::OK, status(initial.clone()).await);
+        for (host, cn, sha256) in [
+            (MTLS_HOSTNAME, "client", "cd".repeat(32)),
+            (MTLS_HOSTNAME, "another-client", "ab".repeat(32)),
+        ] {
+            let updated = MtlsConfigPtr::from_settings(Some(host), cn, &sha256);
+            updates.send_replace(updated.clone());
+            assert_eq!(StatusCode::FORBIDDEN, status(initial.clone()).await);
+            assert_eq!(StatusCode::OK, status(updated).await);
+        }
+        updates.send_replace(None);
+        assert_eq!(StatusCode::OK, status(None).await);
     }
 
     #[tokio::test]

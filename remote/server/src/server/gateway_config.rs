@@ -46,7 +46,7 @@ pub trait GatewayConfig: IsGlobal + std::fmt::Debug {
         None
     }
 
-    /// Optional hostname-specific mTLS policy, read at gateway startup.
+    /// Live hostname-specific mTLS policy.
     fn mtls(&self) -> watch::Receiver<Option<MtlsConfigPtr>> {
         watch::channel(None).1
     }

@@ -272,7 +272,7 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
 name = "autoclone"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "clone-macro",
  "darling",
@@ -284,7 +284,7 @@ dependencies = [
 
 [[package]]
 name = "autoclone-tests"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "autoclone",
  "tokio",
@@ -881,7 +881,7 @@ dependencies = [
 
 [[package]]
 name = "crate_universe_deps"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "axum-extra",
  "base64 0.23.1",
@@ -1377,7 +1377,7 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
 name = "feature-deps"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "clap",
  "heck",
@@ -1600,7 +1600,7 @@ dependencies = [
 
 [[package]]
 name = "game"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "scopeguard",
  "terrazzo",
@@ -2918,14 +2918,14 @@ checksum = "a8afc6df942f4c022d70c5725e18df1a705773870e5b7f96fde94ca0334ce77a"
 
 [[package]]
 name = "nameth"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "nameth-macro",
 ]
 
 [[package]]
 name = "nameth-macro"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "darling",
  "proc-macro2",
@@ -2935,7 +2935,7 @@ dependencies = [
 
 [[package]]
 name = "nameth-tests"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "nameth",
 ]
@@ -3727,7 +3727,7 @@ dependencies = [
  "bytes",
  "getrandom 0.4.4",
  "lru-slab",
- "rand 0.10.4",
+ "rand 0.10.5",
  "rand_pcg",
  "ring",
  "rustc-hash",
@@ -3830,9 +3830,9 @@ dependencies = [
 
 [[package]]
 name = "rand"
-version = "0.10.4"
+version = "0.10.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8f6fa277c67e6ea590466f04c3fe82cb509f0864fe470643e5570de9514a9b11"
+checksum = "c3c39e495a89562f371647a166266ac5e2e5e1734a9961edbf41222eab2697d7"
 dependencies = [
  "chacha20",
  "getrandom 0.4.4",
@@ -4134,7 +4134,7 @@ dependencies = [
  "hex",
  "log",
  "pem 3.0.6",
- "rand 0.10.4",
+ "rand 0.10.5",
  "rcgen",
  "rtc-crypto",
  "rtc-datachannel",
@@ -4171,7 +4171,7 @@ dependencies = [
  "ctr",
  "hmac 0.12.1",
  "md-5",
- "rand 0.10.4",
+ "rand 0.10.5",
  "ring",
  "sha1 0.10.7",
  "subtle",
@@ -4238,7 +4238,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ee3132c85e886caad18c5c13cb72784fba28e9ff6fc2f3646205158884e62b91"
 dependencies = [
  "log",
- "rand 0.10.4",
+ "rand 0.10.5",
  "rtc-rtcp",
  "rtc-rtp",
  "rtc-shared",
@@ -4266,7 +4266,7 @@ checksum = "ba0feff062f889bd4f5ec217661dbde4fef088d2ac8dac9972a28385758369f8"
 dependencies = [
  "byteorder",
  "bytes",
- "rand 0.10.4",
+ "rand 0.10.5",
  "rtc-rtp",
  "rtc-shared",
  "thiserror 2.0.21",
@@ -4290,7 +4290,7 @@ checksum = "eaa7810a63188e8c41753eda63676e35c9b2f61a2f4a824844f0097ca57f1a0f"
 dependencies = [
  "bytes",
  "memchr",
- "rand 0.10.4",
+ "rand 0.10.5",
  "rtc-shared",
  "serde",
 ]
@@ -4304,7 +4304,7 @@ dependencies = [
  "bytes",
  "crc32c",
  "log",
- "rand 0.10.4",
+ "rand 0.10.5",
  "rtc-shared",
  "rustc-hash",
  "slab",
@@ -4317,7 +4317,7 @@ version = "0.21.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "511ed804c98e406cc2d60e09b8f736505b27f6e893abe35004bd43a6815b050b"
 dependencies = [
- "rand 0.10.4",
+ "rand 0.10.5",
  "rtc-shared",
  "url",
 ]
@@ -4331,7 +4331,7 @@ dependencies = [
  "bitflags 1.3.2",
  "bytes",
  "nix 0.31.4",
- "rand 0.10.4",
+ "rand 0.10.5",
  "serde",
  "substring",
  "thiserror 2.0.21",
@@ -4363,7 +4363,7 @@ dependencies = [
  "bytes",
  "crc",
  "lazy_static",
- "rand 0.10.4",
+ "rand 0.10.5",
  "rtc-crypto",
  "rtc-shared",
  "sansio",
@@ -5262,7 +5262,7 @@ dependencies = [
 
 [[package]]
 name = "terrazzo"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "autoclone",
  "axum",
@@ -5287,7 +5287,7 @@ dependencies = [
 
 [[package]]
 name = "terrazzo-build"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "nameth",
  "thiserror 2.0.21",
@@ -5295,7 +5295,7 @@ dependencies = [
 
 [[package]]
 name = "terrazzo-client"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "autoclone",
  "nameth",
@@ -5311,14 +5311,14 @@ dependencies = [
 
 [[package]]
 name = "terrazzo-css"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "terrazzo-css-macro",
 ]
 
 [[package]]
 name = "terrazzo-css-cli"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "clap",
  "nameth",
@@ -5330,7 +5330,7 @@ dependencies = [
 
 [[package]]
 name = "terrazzo-css-macro"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "heck",
  "nameth",
@@ -5343,7 +5343,7 @@ dependencies = [
 
 [[package]]
 name = "terrazzo-css-shared"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "nameth",
  "serde",
@@ -5355,7 +5355,7 @@ dependencies = [
 
 [[package]]
 name = "terrazzo-demo"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "clap",
  "nameth",
@@ -5376,11 +5376,11 @@ dependencies = [
 
 [[package]]
 name = "terrazzo-fixture"
-version = "0.2.28"
+version = "0.2.29"
 
 [[package]]
 name = "terrazzo-integration-tests"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "clap",
  "libc",
@@ -5396,7 +5396,7 @@ dependencies = [
 
 [[package]]
 name = "terrazzo-macro"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "darling",
  "prettyplease 0.3.0",
@@ -5411,7 +5411,7 @@ dependencies = [
 
 [[package]]
 name = "terrazzo-pty"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "bytes",
  "futures",
@@ -5430,7 +5430,7 @@ dependencies = [
 
 [[package]]
 name = "terrazzo-synctex"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "nameth",
  "runfiles",
@@ -5441,7 +5441,7 @@ dependencies = [
 
 [[package]]
 name = "terrazzo-synctex-cli"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "clap",
  "nameth",
@@ -5452,14 +5452,14 @@ dependencies = [
 
 [[package]]
 name = "terrazzo-synctex-sys"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "cc",
 ]
 
 [[package]]
 name = "terrazzo-terminal"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "axum-extra",
  "base64 0.23.1",
@@ -6056,7 +6056,7 @@ checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 
 [[package]]
 name = "trz-gateway-client"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "autoclone",
  "bytes",
@@ -6095,7 +6095,7 @@ dependencies = [
 
 [[package]]
 name = "trz-gateway-common"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "async-trait",
  "axum",
@@ -6131,7 +6131,7 @@ dependencies = [
 
 [[package]]
 name = "trz-gateway-server"
-version = "0.2.28"
+version = "0.2.29"
 dependencies = [
  "autoclone",
  "axum",
@@ -6198,7 +6198,7 @@ dependencies = [
  "http 1.6.0",
  "httparse",
  "log",
- "rand 0.10.4",
+ "rand 0.10.5",
  "rustls",
  "rustls-pki-types",
  "sha1 0.11.0",
@@ -6411,7 +6411,7 @@ checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
 dependencies = [
  "getrandom 0.4.4",
  "js-sys",
- "rand 0.10.4",
+ "rand 0.10.5",
  "serde_core",
  "wasm-bindgen",
 ]

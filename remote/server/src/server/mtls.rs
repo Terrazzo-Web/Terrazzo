@@ -1,0 +1,347 @@
+//! Initial, certificate-pinned mTLS policy for the dedicated hostname.
+
+use std::sync::Arc;
+use std::task::Context;
+use std::task::Poll;
+
+use axum::extract::Request;
+use axum::http::StatusCode;
+use axum::http::uri::Authority;
+use axum::middleware::Next;
+use axum::response::Response;
+use axum_server::accept::Accept;
+use axum_server::tls_rustls::RustlsConfig;
+use rustls::DigitallySignedStruct;
+use rustls::DistinguishedName;
+use rustls::Error;
+use rustls::ServerConfig;
+use rustls::SignatureScheme;
+use rustls::client::danger::HandshakeSignatureValid;
+use rustls::pki_types::CertificateDer;
+use rustls::pki_types::UnixTime;
+use rustls::server::danger::ClientCertVerified;
+use rustls::server::danger::ClientCertVerifier;
+use tower::Service;
+
+use super::http_or_https::PeekStream;
+
+const MTLS_HOSTNAME: &str = "mtls.terrazzo.pavy.one";
+// SHA-256 of the entire DER-encoded leaf certificate, not its public key.
+const CLIENT_CERTIFICATE_SHA256: [u8; 32] = [
+    0x8f, 0x3a, 0x7c, 0x92, 0xd4, 0xe6, 0xb1, 0x05, 0xf8, 0xa2, 0xc9, 0xd3, 0x7e, 0x4b, 0x60, 0x1a,
+    0x5c, 0x8f, 0x2d, 0x93, 0xb7, 0xe1, 0x64, 0xa0, 0xc6, 0xd9, 0xf3, 0xb8, 0x25, 0xe7, 0x1a, 0x4c,
+];
+
+fn requires_mtls(host: &str) -> bool {
+    host.trim_end_matches('.')
+        .eq_ignore_ascii_case(MTLS_HOSTNAME)
+}
+
+#[derive(Debug)]
+struct PinnedClientVerifier {
+    sha256: [u8; 32],
+}
+
+impl ClientCertVerifier for PinnedClientVerifier {
+    fn root_hint_subjects(&self) -> &[DistinguishedName] {
+        &[]
+    }
+
+    fn verify_client_cert(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        _intermediates: &[CertificateDer<'_>],
+        _now: UnixTime,
+    ) -> Result<ClientCertVerified, Error> {
+        // The exact certificate is the trust anchor. No CA-chain or expiry policy
+        // is applied; TLS signature verification below still proves key ownership.
+        if openssl::sha::sha256(end_entity.as_ref()) == self.sha256 {
+            Ok(ClientCertVerified::assertion())
+        } else {
+            Err(Error::InvalidCertificate(
+                rustls::CertificateError::ApplicationVerificationFailure,
+            ))
+        }
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, Error> {
+        rustls::crypto::verify_tls12_signature(
+            message,
+            cert,
+            dss,
+            &trz_gateway_common::crypto_provider::crypto_provider()
+                .signature_verification_algorithms,
+        )
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, Error> {
+        rustls::crypto::verify_tls13_signature(
+            message,
+            cert,
+            dss,
+            &trz_gateway_common::crypto_provider::crypto_provider()
+                .signature_verification_algorithms,
+        )
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        trz_gateway_common::crypto_provider::crypto_provider()
+            .signature_verification_algorithms
+            .supported_schemes()
+    }
+}
+
+#[derive(Clone, Copy)]
+struct MtlsAuthenticated(bool);
+
+#[derive(Clone)]
+pub(super) struct HostnameTlsAcceptor(pub RustlsConfig);
+
+impl<S: Send + 'static> Accept<PeekStream, S> for HostnameTlsAcceptor {
+    type Stream = tokio_rustls::server::TlsStream<PeekStream>;
+    type Service = AddMtlsInfo<S>;
+    type Future = std::pin::Pin<
+        Box<dyn Future<Output = std::io::Result<(Self::Stream, Self::Service)>> + Send>,
+    >;
+
+    fn accept(&self, stream: PeekStream, service: S) -> Self::Future {
+        let public_config = self.0.get_inner();
+        Box::pin(async move {
+            tokio::time::timeout(std::time::Duration::from_secs(10), async move {
+                let start = tokio_rustls::LazyConfigAcceptor::new(
+                    rustls::server::Acceptor::default(),
+                    stream,
+                )
+                .await?;
+                let mtls = start
+                    .client_hello()
+                    .server_name()
+                    .is_some_and(requires_mtls);
+                let config = if mtls {
+                    let mut config = ServerConfig::builder()
+                        .with_client_cert_verifier(Arc::new(PinnedClientVerifier {
+                            sha256: CLIENT_CERTIFICATE_SHA256,
+                        }))
+                        .with_cert_resolver(public_config.cert_resolver.clone());
+                    config.alpn_protocols = public_config.alpn_protocols.clone();
+                    // Each protected handshake has independent resumption state.
+                    // Public sessions cannot resume into the authenticated policy.
+                    Arc::new(config)
+                } else {
+                    public_config
+                };
+                let stream = start.into_stream(config).await?;
+                Ok((
+                    stream,
+                    AddMtlsInfo {
+                        service,
+                        authenticated: MtlsAuthenticated(mtls),
+                    },
+                ))
+            })
+            .await
+            .map_err(|_| {
+                std::io::Error::new(std::io::ErrorKind::TimedOut, "TLS handshake timed out")
+            })?
+        })
+    }
+}
+
+#[derive(Clone)]
+pub(super) struct AddMtlsInfo<S> {
+    service: S,
+    authenticated: MtlsAuthenticated,
+}
+
+impl<S, B> Service<axum::http::Request<B>> for AddMtlsInfo<S>
+where
+    S: Service<axum::http::Request<B>>,
+{
+    type Response = S::Response;
+    type Error = S::Error;
+    type Future = S::Future;
+
+    fn poll_ready(&mut self, cx: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
+        self.service.poll_ready(cx)
+    }
+
+    fn call(&mut self, mut request: axum::http::Request<B>) -> Self::Future {
+        request.extensions_mut().insert(self.authenticated);
+        self.service.call(request)
+    }
+}
+
+pub(super) async fn enforce_hostname(request: Request, next: Next) -> Result<Response, StatusCode> {
+    // Check both HTTP/2 :authority and HTTP/1 Host, even if they disagree.
+    let protected = request.uri().host().is_some_and(requires_mtls)
+        || request
+            .headers()
+            .get_all(axum::http::header::HOST)
+            .iter()
+            .any(|host| {
+                host.to_str()
+                    .ok()
+                    .and_then(|host| host.parse::<Authority>().ok())
+                    .is_some_and(|authority| requires_mtls(authority.host()))
+            });
+    if protected
+        && !request
+            .extensions()
+            .get::<MtlsAuthenticated>()
+            .is_some_and(|info| info.0)
+    {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    Ok(next.run(request).await)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::Router;
+    use axum::body::Body;
+    use axum::routing::get;
+    use tower::ServiceExt as _;
+
+    #[tokio::test]
+    async fn protected_authorities_require_authenticated_transport() {
+        let app = Router::new()
+            .route("/", get(|| async { "OK" }))
+            .layer(axum::middleware::from_fn(enforce_hostname));
+        for (uri, host, authenticated, expected) in [
+            ("/", "public.example", false, StatusCode::OK),
+            ("/", MTLS_HOSTNAME, false, StatusCode::FORBIDDEN),
+            (
+                "/",
+                "MTLS.TERRAZZO.PAVY.ONE.:443",
+                false,
+                StatusCode::FORBIDDEN,
+            ),
+            (
+                "https://mtls.terrazzo.pavy.one/",
+                "public.example",
+                false,
+                StatusCode::FORBIDDEN,
+            ),
+            (
+                "https://public.example/",
+                MTLS_HOSTNAME,
+                false,
+                StatusCode::FORBIDDEN,
+            ),
+            ("/", MTLS_HOSTNAME, true, StatusCode::OK),
+        ] {
+            let mut request = Request::builder()
+                .uri(uri)
+                .header("host", host)
+                .body(Body::empty())
+                .unwrap();
+            if authenticated {
+                request.extensions_mut().insert(MtlsAuthenticated(true));
+            }
+            assert_eq!(
+                app.clone().oneshot(request).await.unwrap().status(),
+                expected
+            );
+        }
+        assert!(requires_mtls(MTLS_HOSTNAME));
+        assert!(!requires_mtls("mtls.terrazzo.pavy.one.attacker.example"));
+    }
+
+    #[tokio::test]
+    async fn pinned_certificate_handshakes() {
+        use openssl::asn1::Asn1Time;
+        use openssl::hash::MessageDigest;
+        use openssl::pkey::PKey;
+        use openssl::rsa::Rsa;
+        use openssl::x509::X509;
+        use rustls::pki_types::PrivateKeyDer;
+        use rustls::pki_types::PrivatePkcs8KeyDer;
+        use rustls::pki_types::ServerName;
+        use tokio::io::AsyncReadExt as _;
+        use tokio::io::AsyncWriteExt as _;
+
+        let key = PKey::from_rsa(Rsa::generate(2048).unwrap()).unwrap();
+        let mut name = openssl::x509::X509NameBuilder::new().unwrap();
+        name.append_entry_by_text("CN", "localhost").unwrap();
+        let name = name.build();
+        let mut cert = X509::builder().unwrap();
+        cert.set_version(2).unwrap();
+        cert.set_subject_name(&name).unwrap();
+        cert.set_issuer_name(&name).unwrap();
+        cert.set_pubkey(&key).unwrap();
+        cert.set_not_before(&Asn1Time::days_from_now(0).unwrap())
+            .unwrap();
+        cert.set_not_after(&Asn1Time::days_from_now(1).unwrap())
+            .unwrap();
+        let san = openssl::x509::extension::SubjectAlternativeName::new()
+            .dns("localhost")
+            .build(&cert.x509v3_context(None, None))
+            .unwrap();
+        cert.append_extension(san).unwrap();
+        cert.sign(&key, MessageDigest::sha256()).unwrap();
+        let cert = CertificateDer::from(cert.build().to_der().unwrap());
+        let key = key.private_key_to_pkcs8().unwrap();
+        let private_key = || PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key.clone()));
+        trz_gateway_common::crypto_provider::crypto_provider();
+
+        // The fixture uses its own pin; the production constant cannot have a
+        // corresponding private key in the repository.
+        for version in [&rustls::version::TLS12, &rustls::version::TLS13] {
+            for (pin_matches, present_certificate, succeeds) in [
+                (true, true, true),
+                (true, false, false),
+                (false, true, false),
+            ] {
+                let verifier = PinnedClientVerifier {
+                    sha256: if pin_matches {
+                        openssl::sha::sha256(cert.as_ref())
+                    } else {
+                        CLIENT_CERTIFICATE_SHA256
+                    },
+                };
+                let config = ServerConfig::builder()
+                    .with_client_cert_verifier(Arc::new(verifier))
+                    .with_single_cert(vec![cert.clone()], private_key())
+                    .unwrap();
+                let mut roots = rustls::RootCertStore::empty();
+                roots.add(cert.clone()).unwrap();
+                let client = rustls::ClientConfig::builder_with_protocol_versions(&[version])
+                    .with_root_certificates(roots);
+                let client = if present_certificate {
+                    client
+                        .with_client_auth_cert(vec![cert.clone()], private_key())
+                        .unwrap()
+                } else {
+                    client.with_no_client_auth()
+                };
+                let (client_io, server_io) = tokio::io::duplex(16 * 1024);
+                let server = async {
+                    let mut stream = tokio_rustls::TlsAcceptor::from(Arc::new(config))
+                        .accept(server_io)
+                        .await?;
+                    stream.write_all(b"X").await
+                };
+                let client = async {
+                    let mut stream = tokio_rustls::TlsConnector::from(Arc::new(client))
+                        .connect(ServerName::try_from("localhost").unwrap(), client_io)
+                        .await?;
+                    stream.read_u8().await
+                };
+                let (server, client) = tokio::join!(server, client);
+                assert_eq!(server.is_ok(), succeeds);
+                assert_eq!(client.is_ok(), succeeds);
+            }
+        }
+    }
+}

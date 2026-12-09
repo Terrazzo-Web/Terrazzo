@@ -11,7 +11,6 @@ use std::time::Duration;
 use autoclone::autoclone;
 use axum_server::Handle;
 use axum_server::accept::DefaultAcceptor;
-use axum_server::tls_rustls::RustlsAcceptor;
 use axum_server::tls_rustls::RustlsConfig;
 use futures::FutureExt as _;
 use futures::future::Shared;
@@ -55,6 +54,7 @@ mod certificate;
 pub mod gateway_config;
 mod http_or_https;
 mod issuer_config;
+mod mtls;
 mod p2p;
 pub mod root_ca_configuration;
 mod tunnel;
@@ -256,7 +256,7 @@ impl Server {
         let handle = Handle::new();
         let mut axum_server = axum_server::bind(socket_addr)
             .acceptor(HttpOrHttps {
-                tls: RustlsAcceptor::new(self.tls_server.clone()),
+                tls: mtls::HostnameTlsAcceptor(self.tls_server.clone()),
                 plaintext: DefaultAcceptor,
             })
             .handle(handle.clone());

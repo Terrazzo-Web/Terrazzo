@@ -45,3 +45,4 @@ tar -xzf "$staging/$archive" -C "$staging" terrazzo-terminal
 mv "$staging/$archive" "$directory/$archive"
 mv "$staging/terrazzo-terminal" "$directory/terrazzo-terminal"
 "$directory/terrazzo-terminal" --help
+printf "\nExecutable installed at: %s\n" "$directory/terrazzo-terminal"

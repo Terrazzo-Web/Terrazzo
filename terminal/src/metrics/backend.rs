@@ -17,6 +17,10 @@ pub enum Metric {
     MetricStreams,
     TantivySearches,
 
+    PendingConnections,
+    HttpConnections,
+    HttpsConnections,
+
     MetricsCount,
 }
 
@@ -65,16 +69,29 @@ impl<const M: usize> Gauge<M> {
     }
 }
 
+impl<const M: usize> Default for Gauge<M> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl<const M: usize> Drop for Gauge<M> {
     fn drop(&mut self) {
         Metric::from_index(M).decr();
     }
 }
 
+macro_rules! gauge_t {
+    ($metric:ident) => {
+        crate::metrics::backend::Gauge::<{ crate::metrics::backend::Metric::$metric.index() }>
+    };
+}
+
+pub(crate) use gauge_t;
+
 macro_rules! gauge {
     ($metric:ident) => {
-        crate::metrics::backend::Gauge::<{ crate::metrics::backend::Metric::$metric.index() }>::new(
-        )
+        crate::metrics::backend::gauge_t!($metric)::new()
     };
 }
 

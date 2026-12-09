@@ -780,6 +780,8 @@ impl GatewayConfig for TestConfig {
     fn client_certificate_issuer(&self) -> Self::ClientCertificateIssuerConfig {
         watch::channel(self.tls_config.clone()).1
     }
+
+    type ConnectionHooks = ();
 }
 
 fn make_root_ca() -> Result<Arc<PemCertificate>, RootCaConfigError> {

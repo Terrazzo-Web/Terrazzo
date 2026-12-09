@@ -1,5 +1,6 @@
 use std::io::Cursor;
 use std::io::ErrorKind;
+use std::marker::PhantomData;
 use std::pin::Pin;
 use std::task::Context;
 use std::task::Poll;
@@ -19,6 +20,7 @@ use tokio::net::tcp::OwnedWriteHalf;
 use tower::Service;
 use tracing::trace;
 use tracing::warn;
+use trz_gateway_common::is_global::IsGlobal;
 
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(1);
 
@@ -86,24 +88,58 @@ where
     }
 }
 
-#[derive(Clone)]
-pub struct HttpOrHttps<TLS, PLAIN> {
-    pub tls: TLS,
-    pub plaintext: PLAIN,
+pub struct HttpOrHttps<HOOKS, TLS, PLAIN> {
+    tls: TLS,
+    plaintext: PLAIN,
+    _hooks: PhantomData<HOOKS>,
 }
 
-impl<T, P, S> Accept<TcpStream, S> for HttpOrHttps<T, P>
+impl<HOOKS, TLS, PLAIN> HttpOrHttps<HOOKS, TLS, PLAIN> {
+    pub fn new(tls: TLS, plaintext: PLAIN) -> Self {
+        Self {
+            tls,
+            plaintext,
+            _hooks: PhantomData,
+        }
+    }
+}
+
+impl<HOOKS, TLS: Clone, PLAIN: Clone> Clone for HttpOrHttps<HOOKS, TLS, PLAIN> {
+    fn clone(&self) -> Self {
+        Self {
+            tls: self.tls.clone(),
+            plaintext: self.plaintext.clone(),
+            _hooks: PhantomData,
+        }
+    }
+}
+
+pub trait HttpOrHttpsHooks: IsGlobal + Unpin {
+    type OnPending: Default + IsGlobal;
+    type OnHttp: Default + IsGlobal;
+    type OnHttps: Default + IsGlobal;
+}
+
+impl HttpOrHttpsHooks for () {
+    type OnPending = ();
+    type OnHttp = ();
+    type OnHttps = ();
+}
+
+impl<H, T, P, S> Accept<TcpStream, S> for HttpOrHttps<H, T, P>
 where
+    H: HttpOrHttpsHooks,
     T: Accept<PeekStream, S> + Clone + Unpin,
     P: Accept<PeekStream, S> + Clone + Unpin,
     S: Unpin,
 {
     type Service = AddHttpConnectionInfo<TlsOrPlaintextService<T::Service, P::Service>>;
     type Stream = TlsOrPlaintextStream<
+        H,
         <T as Accept<PeekStream, S>>::Stream,
         <P as Accept<PeekStream, S>>::Stream,
     >;
-    type Future = FuturePeekStream<T, P, S>;
+    type Future = FuturePeekStream<H, T, P, S>;
 
     fn accept(&self, stream: TcpStream, service: S) -> Self::Future {
         FuturePeekStream(FuturePeekStreamImpl::Header {
@@ -117,14 +153,16 @@ where
     }
 }
 
-pub struct FuturePeekStream<T, P, S>(FuturePeekStreamImpl<T, P, S>)
+pub struct FuturePeekStream<H, T, P, S>(FuturePeekStreamImpl<H, T, P, S>)
 where
+    H: HttpOrHttpsHooks,
     T: Accept<PeekStream, S>,
     P: Accept<PeekStream, S>;
 
 #[derive(Default)]
-enum FuturePeekStreamImpl<T, P, S>
+enum FuturePeekStreamImpl<H, T, P, S>
 where
+    H: HttpOrHttpsHooks,
     T: Accept<PeekStream, S>,
     P: Accept<PeekStream, S>,
 {
@@ -133,7 +171,7 @@ where
         service: S,
         buffer: StreamHeader,
         pos: usize,
-        accept: HttpOrHttps<T, P>,
+        accept: HttpOrHttps<H, T, P>,
         timeout: Pin<Box<tokio::time::Sleep>>,
     },
 
@@ -153,14 +191,16 @@ where
 
 type StreamHeader = [u8; 11];
 
-impl<T, P, S> Future for FuturePeekStream<T, P, S>
+impl<H, T, P, S> Future for FuturePeekStream<H, T, P, S>
 where
+    H: HttpOrHttpsHooks,
     T: Accept<PeekStream, S> + Unpin,
     P: Accept<PeekStream, S> + Unpin,
     S: Unpin,
 {
     type Output = std::io::Result<(
         TlsOrPlaintextStream<
+            H,
             <T as Accept<PeekStream, S>>::Stream,
             <P as Accept<PeekStream, S>>::Stream,
         >,
@@ -263,7 +303,10 @@ where
                             is_localhost: *is_localhost,
                         },
                     };
-                    return Poll::Ready(Ok((TlsOrPlaintextStream::Tls(stream), service)));
+                    return Poll::Ready(Ok((
+                        TlsOrPlaintextStream::Tls(Default::default(), stream),
+                        service,
+                    )));
                 }
                 FuturePeekStreamImpl::AcceptPlaintext {
                     future,
@@ -277,7 +320,10 @@ where
                             is_localhost: *is_localhost,
                         },
                     };
-                    return Poll::Ready(Ok((TlsOrPlaintextStream::Plaintext(stream), service)));
+                    return Poll::Ready(Ok((
+                        TlsOrPlaintextStream::Plaintext(Default::default(), stream),
+                        service,
+                    )));
                 }
                 FuturePeekStreamImpl::Undefined => unreachable!(),
             }
@@ -345,13 +391,16 @@ impl tokio::io::AsyncWrite for PeekStream {
 }
 
 #[pin_project(project = TlsOrPlaintextStreamProj)]
-pub enum TlsOrPlaintextStream<TLS, PLAIN> {
-    Tls(#[pin] TLS),
-    Plaintext(#[pin] PLAIN),
+pub enum TlsOrPlaintextStream<HOOKS: HttpOrHttpsHooks, TLS, PLAIN> {
+    Tls(HOOKS::OnHttps, #[pin] TLS),
+    Plaintext(HOOKS::OnHttp, #[pin] PLAIN),
 }
 
-impl<T: tokio::io::AsyncRead, P: tokio::io::AsyncRead> tokio::io::AsyncRead
-    for TlsOrPlaintextStream<T, P>
+impl<H, T, P> tokio::io::AsyncRead for TlsOrPlaintextStream<H, T, P>
+where
+    H: HttpOrHttpsHooks,
+    T: tokio::io::AsyncRead,
+    P: tokio::io::AsyncRead,
 {
     fn poll_read(
         self: Pin<&mut Self>,
@@ -359,13 +408,16 @@ impl<T: tokio::io::AsyncRead, P: tokio::io::AsyncRead> tokio::io::AsyncRead
         buf: &mut ReadBuf<'_>,
     ) -> Poll<std::io::Result<()>> {
         match self.project() {
-            TlsOrPlaintextStreamProj::Tls(s) => s.poll_read(cx, buf),
-            TlsOrPlaintextStreamProj::Plaintext(s) => s.poll_read(cx, buf),
+            TlsOrPlaintextStreamProj::Tls(_, s) => s.poll_read(cx, buf),
+            TlsOrPlaintextStreamProj::Plaintext(_, s) => s.poll_read(cx, buf),
         }
     }
 }
-impl<T: tokio::io::AsyncWrite, P: tokio::io::AsyncWrite> tokio::io::AsyncWrite
-    for TlsOrPlaintextStream<T, P>
+impl<H, T, P> tokio::io::AsyncWrite for TlsOrPlaintextStream<H, T, P>
+where
+    H: HttpOrHttpsHooks,
+    T: tokio::io::AsyncWrite,
+    P: tokio::io::AsyncWrite,
 {
     fn poll_write(
         self: Pin<&mut Self>,
@@ -373,8 +425,8 @@ impl<T: tokio::io::AsyncWrite, P: tokio::io::AsyncWrite> tokio::io::AsyncWrite
         buf: &[u8],
     ) -> Poll<Result<usize, std::io::Error>> {
         match self.project() {
-            TlsOrPlaintextStreamProj::Tls(s) => s.poll_write(cx, buf),
-            TlsOrPlaintextStreamProj::Plaintext(s) => s.poll_write(cx, buf),
+            TlsOrPlaintextStreamProj::Tls(_, s) => s.poll_write(cx, buf),
+            TlsOrPlaintextStreamProj::Plaintext(_, s) => s.poll_write(cx, buf),
         }
     }
 
@@ -383,8 +435,8 @@ impl<T: tokio::io::AsyncWrite, P: tokio::io::AsyncWrite> tokio::io::AsyncWrite
         cx: &mut std::task::Context<'_>,
     ) -> Poll<Result<(), std::io::Error>> {
         match self.project() {
-            TlsOrPlaintextStreamProj::Tls(s) => s.poll_flush(cx),
-            TlsOrPlaintextStreamProj::Plaintext(s) => s.poll_flush(cx),
+            TlsOrPlaintextStreamProj::Tls(_, s) => s.poll_flush(cx),
+            TlsOrPlaintextStreamProj::Plaintext(_, s) => s.poll_flush(cx),
         }
     }
 
@@ -393,8 +445,8 @@ impl<T: tokio::io::AsyncWrite, P: tokio::io::AsyncWrite> tokio::io::AsyncWrite
         cx: &mut std::task::Context<'_>,
     ) -> Poll<Result<(), std::io::Error>> {
         match self.project() {
-            TlsOrPlaintextStreamProj::Tls(s) => s.poll_shutdown(cx),
-            TlsOrPlaintextStreamProj::Plaintext(s) => s.poll_shutdown(cx),
+            TlsOrPlaintextStreamProj::Tls(_, s) => s.poll_shutdown(cx),
+            TlsOrPlaintextStreamProj::Plaintext(_, s) => s.poll_shutdown(cx),
         }
     }
 
@@ -404,15 +456,15 @@ impl<T: tokio::io::AsyncWrite, P: tokio::io::AsyncWrite> tokio::io::AsyncWrite
         bufs: &[std::io::IoSlice<'_>],
     ) -> Poll<Result<usize, std::io::Error>> {
         match self.project() {
-            TlsOrPlaintextStreamProj::Tls(s) => s.poll_write_vectored(cx, bufs),
-            TlsOrPlaintextStreamProj::Plaintext(s) => s.poll_write_vectored(cx, bufs),
+            TlsOrPlaintextStreamProj::Tls(_, s) => s.poll_write_vectored(cx, bufs),
+            TlsOrPlaintextStreamProj::Plaintext(_, s) => s.poll_write_vectored(cx, bufs),
         }
     }
 
     fn is_write_vectored(&self) -> bool {
         match self {
-            TlsOrPlaintextStream::Tls(s) => s.is_write_vectored(),
-            TlsOrPlaintextStream::Plaintext(s) => s.is_write_vectored(),
+            TlsOrPlaintextStream::Tls(_, s) => s.is_write_vectored(),
+            TlsOrPlaintextStream::Plaintext(_, s) => s.is_write_vectored(),
         }
     }
 }

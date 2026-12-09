@@ -30,6 +30,7 @@ use trz_gateway_common::security_configuration::certificate::dynamic::DynamicCer
 use trz_gateway_common::security_configuration::either::EitherConfig;
 use trz_gateway_common::security_configuration::trusted_store::native::NativeTrustedStoreConfig;
 use trz_gateway_server::server::HttpConnectionInfo;
+use trz_gateway_server::server::HttpOrHttpsHooks;
 use trz_gateway_server::server::Server as GatewayServer;
 use trz_gateway_server::server::acme::active_challenges::ActiveChallenges;
 use trz_gateway_server::server::acme::certificate_config::AcmeCertificateConfig;
@@ -46,6 +47,7 @@ use super::auth::layer::AuthLayer;
 use super::config::DynConfig;
 use super::root_ca_config::PrivateRootCa;
 use crate::api;
+use crate::metrics::backend::gauge_t;
 
 #[nameth]
 pub struct TerminalBackendServer {
@@ -201,6 +203,16 @@ impl GatewayConfig for TerminalBackendServer {
             return router;
         }
     }
+
+    type ConnectionHooks = ConnectionHooks;
+}
+
+pub struct ConnectionHooks;
+
+impl HttpOrHttpsHooks for ConnectionHooks {
+    type OnPending = gauge_t!(TantivySearches);
+    type OnHttp = gauge_t!(TantivySearches);
+    type OnHttps = gauge_t!(TantivySearches);
 }
 
 async fn require_secure_connection(request: Request, next: Next) -> Response {

@@ -48,4 +48,6 @@ impl<T: GatewayConfig> GatewayConfig for Arc<T> {
     fn app_config(&self) -> impl AppConfig {
         self.as_ref().app_config()
     }
+
+    type ConnectionHooks = T::ConnectionHooks;
 }

@@ -101,6 +101,8 @@ impl GatewayConfig for TestGatewayConfig {
         // The signing certificate is the same as the TLS server certificate.
         watch::channel(self.tls_config.clone()).1
     }
+
+    type ConnectionHooks = ();
 }
 
 fn make_root_ca() -> Result<Arc<PemCertificate>, RootCaConfigError> {

@@ -23,6 +23,7 @@ use rustls::pki_types::UnixTime;
 use rustls::server::danger::ClientCertVerified;
 use rustls::server::danger::ClientCertVerifier;
 use tower::Service;
+use tracing::warn;
 
 use super::gateway_config::mtls::MtlsConfig;
 use super::http_or_https::PeekStream;
@@ -55,7 +56,17 @@ impl ClientCertVerifier for PinnedClientVerifier {
         // is applied; TLS signature verification below still proves key ownership.
         let rejected =
             || Error::InvalidCertificate(rustls::CertificateError::ApplicationVerificationFailure);
-        if self.client_cn.is_empty() || certificate_sha256(end_entity.as_ref()) != self.sha256 {
+        if self.client_cn.is_empty() {
+            warn!("Missing expected client CN");
+            return Err(rejected());
+        }
+        let client_certificate_sha256 = certificate_sha256(end_entity.as_ref());
+        if client_certificate_sha256 != self.sha256 {
+            warn!(
+                expected_sha256 = self.sha256,
+                actual_sha256 = client_certificate_sha256,
+                "Invalid client certificate"
+            );
             return Err(rejected());
         }
         let cert = openssl::x509::X509::from_der(end_entity.as_ref())
@@ -68,6 +79,11 @@ impl ClientCertVerifier for PinnedClientVerifier {
         if common_names.next().is_some()
             || cn.data().to_string().map_err(|_| rejected())? != self.client_cn
         {
+            warn!(
+                expected_CN = self.client_cn,
+                actual_CN = cn.data().to_string().map_err(|_| rejected())?,
+                "Invalid client certificate"
+            );
             return Err(rejected());
         }
         Ok(ClientCertVerified::assertion())

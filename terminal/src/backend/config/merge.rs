@@ -358,16 +358,16 @@ mod tests {
         assert!(round_trip.server.mtls_client_sha256.is_none());
         let config = parse("mtls_host = 'secure.example'");
         let mtls = config.server.mtls().unwrap();
-        assert_eq!("secure.example", mtls.host);
-        assert!(mtls.client_cn.is_empty());
-        assert!(mtls.client_sha256.is_empty());
+        assert_eq!("secure.example", mtls.host.as_ref());
+        assert!(mtls.mtls_client_cn.is_empty());
+        assert!(mtls.mtls_client_sha256.is_empty());
         let config = parse(&format!(
             "mtls_host = 'secure.example'\nmtls_client_cn = 'client'\nmtls_client_sha256 = '{}'",
             "ab".repeat(32)
         ));
         let mtls = config.server.mtls().unwrap();
-        assert_eq!("client", mtls.client_cn);
-        assert_eq!("ab".repeat(32), mtls.client_sha256);
+        assert_eq!("client", mtls.mtls_client_cn.as_ref());
+        assert_eq!("ab".repeat(32), mtls.mtls_client_sha256.as_ref());
     }
 
     #[test]

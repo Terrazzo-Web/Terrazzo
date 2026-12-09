@@ -1,22 +1,37 @@
 //! Hostname-specific client certificate authentication settings.
 
+use std::sync::Arc;
+
+use autoclone::envelope;
+
 /// The exact client certificate and subject CN accepted on one TLS hostname.
-#[derive(Clone, Debug)]
+#[envelope]
+#[derive(Debug)]
 pub struct MtlsConfig {
-    pub host: String,
-    pub client_cn: String,
+    pub host: Arc<str>,
+    pub mtls_client_cn: Arc<str>,
     /// Hexadecimal SHA-256 of the entire DER-encoded leaf certificate.
-    pub client_sha256: String,
+    pub mtls_client_sha256: Arc<str>,
 }
 
-impl MtlsConfig {
+impl MtlsConfigPtr {
     /// An empty host disables mTLS. Empty client settings reject every certificate.
-    pub fn from_settings(host: Option<&str>, client_cn: &str, client_sha256: &str) -> Option<Self> {
-        Some(Self {
-            host: host?.trim_end_matches('.').to_ascii_lowercase(),
-            client_cn: client_cn.to_owned(),
-            client_sha256: client_sha256.replace(':', "").to_ascii_lowercase(),
-        })
+    pub fn from_settings(
+        mtls_host: Option<&str>,
+        mtls_client_cn: &str,
+        mtls_client_sha256: &str,
+    ) -> Option<Self> {
+        Some(
+            MtlsConfig {
+                host: mtls_host?.trim_end_matches('.').to_ascii_lowercase().into(),
+                mtls_client_cn: mtls_client_cn.into(),
+                mtls_client_sha256: mtls_client_sha256
+                    .replace(':', "")
+                    .to_ascii_lowercase()
+                    .into(),
+            }
+            .into(),
+        )
     }
 
     pub(crate) fn requires_mtls(&self, host: &str) -> bool {
@@ -30,15 +45,15 @@ mod tests {
 
     #[test]
     fn only_an_empty_host_disables_mtls() {
-        assert!(MtlsConfig::from_settings(None, "", "").is_none());
-        let config = MtlsConfig::from_settings("secure.example".into(), "", "").unwrap();
-        assert!(config.client_cn.is_empty());
-        assert!(config.client_sha256.is_empty());
+        assert!(MtlsConfigPtr::from_settings(None, "", "").is_none());
+        let config = MtlsConfigPtr::from_settings("secure.example".into(), "", "").unwrap();
+        assert!(config.mtls_client_cn.is_empty());
+        assert!(config.mtls_client_sha256.is_empty());
         let config =
-            MtlsConfig::from_settings("Secure.Example.".into(), "client", &["AB"; 32].join(":"))
+            MtlsConfigPtr::from_settings("Secure.Example.".into(), "client", &["AB"; 32].join(":"))
                 .unwrap();
-        assert_eq!("ab".repeat(32), config.client_sha256);
-        assert_eq!("client", config.client_cn);
+        assert_eq!("ab".repeat(32), config.mtls_client_sha256.as_ref());
+        assert_eq!("client", config.mtls_client_cn.as_ref());
         assert!(config.requires_mtls("SECURE.EXAMPLE."));
         assert!(!config.requires_mtls("secure.example.attacker.example"));
     }

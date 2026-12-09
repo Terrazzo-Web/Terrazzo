@@ -44,10 +44,10 @@ use trz_gateway_common::security_configuration::trusted_store::tls_client::ToTls
 use trz_gateway_common::tracing::EnableTracingError;
 
 use self::gateway_config::GatewayConfig;
-use self::gateway_config::mtls::MtlsConfig;
 use self::issuer_config::IssuerConfig;
 use self::issuer_config::IssuerConfigError;
 use crate::connection::Connections;
+use crate::server::gateway_config::mtls::MtlsConfigPtr;
 
 pub mod acme;
 mod app;
@@ -76,7 +76,7 @@ pub struct Server {
     shutdown: Shared<Pin<Box<dyn Future<Output = ()> + Send + Sync>>>,
     root_ca: Arc<X509CertificateInfo>,
     tls_server: RustlsConfig,
-    mtls: Option<MtlsConfig>,
+    mtls: watch::Receiver<Option<MtlsConfigPtr>>,
     p2p_tls_server: tokio_rustls::TlsAcceptor,
     tls_client: watch::Receiver<Result<TlsConnector, Arc<dyn IsGlobalError>>>,
     connections: Arc<Connections>,

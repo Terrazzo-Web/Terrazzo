@@ -22,10 +22,11 @@ use rustls::pki_types::CertificateDer;
 use rustls::pki_types::UnixTime;
 use rustls::server::danger::ClientCertVerified;
 use rustls::server::danger::ClientCertVerifier;
+use tokio::sync::watch;
 use tower::Service;
 use tracing::warn;
 
-use super::gateway_config::mtls::MtlsConfig;
+use super::gateway_config::mtls::MtlsConfigPtr;
 use super::http_or_https::PeekStream;
 
 fn certificate_sha256(der: &[u8]) -> String {
@@ -37,8 +38,8 @@ fn certificate_sha256(der: &[u8]) -> String {
 
 #[derive(Debug)]
 struct PinnedClientVerifier {
-    sha256: String,
-    client_cn: String,
+    sha256: Arc<str>,
+    client_cn: Arc<str>,
 }
 
 impl ClientCertVerifier for PinnedClientVerifier {
@@ -61,9 +62,9 @@ impl ClientCertVerifier for PinnedClientVerifier {
             return Err(rejected());
         }
         let client_certificate_sha256 = certificate_sha256(end_entity.as_ref());
-        if client_certificate_sha256 != self.sha256 {
+        if client_certificate_sha256 != self.sha256.as_ref() {
             warn!(
-                expected_sha256 = self.sha256,
+                expected_sha256 = self.sha256.as_ref(),
                 actual_sha256 = client_certificate_sha256,
                 "Invalid client certificate"
             );
@@ -77,10 +78,10 @@ impl ClientCertVerifier for PinnedClientVerifier {
         let cn = common_names.next().ok_or_else(rejected)?;
         // Require exactly one CN and an exact, case-sensitive match.
         if common_names.next().is_some()
-            || cn.data().to_string().map_err(|_| rejected())? != self.client_cn
+            || cn.data().to_string().map_err(|_| rejected())? != self.client_cn.as_ref()
         {
             warn!(
-                expected_CN = self.client_cn,
+                expected_CN = self.client_cn.as_ref(),
                 actual_CN = cn.data().to_string().map_err(|_| rejected())?,
                 "Invalid client certificate"
             );
@@ -132,7 +133,7 @@ struct MtlsAuthenticated(bool);
 #[derive(Clone)]
 pub(super) struct HostnameTlsAcceptor {
     pub tls: RustlsConfig,
-    pub mtls: Option<MtlsConfig>,
+    pub mtls: watch::Receiver<Option<MtlsConfigPtr>>,
 }
 
 impl<S: Send + 'static> Accept<PeekStream, S> for HostnameTlsAcceptor {
@@ -144,7 +145,7 @@ impl<S: Send + 'static> Accept<PeekStream, S> for HostnameTlsAcceptor {
 
     fn accept(&self, stream: PeekStream, service: S) -> Self::Future {
         let public_config = self.tls.get_inner();
-        let policy = self.mtls.clone();
+        let policy = self.mtls.borrow().clone();
         Box::pin(async move {
             tokio::time::timeout(std::time::Duration::from_secs(10), async move {
                 let start = tokio_rustls::LazyConfigAcceptor::new(
@@ -162,8 +163,8 @@ impl<S: Send + 'static> Accept<PeekStream, S> for HostnameTlsAcceptor {
                 let config = if let Some(policy) = policy {
                     let mut config = ServerConfig::builder()
                         .with_client_cert_verifier(Arc::new(PinnedClientVerifier {
-                            sha256: policy.client_sha256,
-                            client_cn: policy.client_cn,
+                            sha256: policy.mtls_client_sha256.clone(),
+                            client_cn: policy.mtls_client_cn.clone(),
                         }))
                         .with_cert_resolver(public_config.cert_resolver.clone());
                     config.alpn_protocols = public_config.alpn_protocols.clone();
@@ -215,7 +216,7 @@ where
 }
 
 pub(super) async fn enforce_hostname(
-    State(policy): State<Option<MtlsConfig>>,
+    State(policy): State<Option<MtlsConfigPtr>>,
     request: Request,
     next: Next,
 ) -> Result<Response, StatusCode> {
@@ -261,7 +262,7 @@ mod tests {
     async fn protected_authorities_require_authenticated_transport() {
         let app = Router::new().route("/", get(|| async { "OK" })).layer(
             axum::middleware::from_fn_with_state(
-                MtlsConfig::from_settings(MTLS_HOSTNAME.into(), "client", &"ab".repeat(32)),
+                MtlsConfigPtr::from_settings(MTLS_HOSTNAME.into(), "client", &"ab".repeat(32)),
                 enforce_hostname,
             ),
         );

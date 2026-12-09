@@ -23,6 +23,7 @@ use tower_http::sensitive_headers::SetSensitiveRequestHeadersLayer;
 use tower_http::trace::TraceLayer;
 use tracing::Level;
 use tracing::enabled;
+use trz_gateway_common::dynamic_config::DynamicConfigView;
 use trz_gateway_common::security_configuration::SecurityConfig;
 use trz_gateway_common::security_configuration::certificate::cache::CachedCertificate;
 use trz_gateway_common::security_configuration::certificate::dynamic::DynamicCertificate;
@@ -36,6 +37,7 @@ use trz_gateway_server::server::gateway_config::GatewayConfig;
 use trz_gateway_server::server::gateway_config::Ports;
 use trz_gateway_server::server::gateway_config::app_config::AppConfig;
 use trz_gateway_server::server::gateway_config::mtls::MtlsConfig;
+use trz_gateway_server::server::gateway_config::mtls::MtlsConfigPtr;
 use trz_gateway_server::server::gateway_config::p2p::P2pRegistrationAuthorization;
 use trz_gateway_server::server::gateway_config::p2p::P2pRegistrationConfig;
 
@@ -139,8 +141,8 @@ impl GatewayConfig for TerminalBackendServer {
         Some(p2p)
     }
 
-    fn mtls(&self) -> Option<MtlsConfig> {
-        self.config.server.borrow().mtls()
+    fn mtls(&self) -> watch::Receiver<Option<MtlsConfigPtr>> {
+        self.config.server.view(|server| server.mtls().clone())
     }
 
     fn app_config(&self) -> impl AppConfig {

@@ -5,7 +5,7 @@ use serde::Deserialize;
 use serde::Serialize;
 use trz_gateway_common::dynamic_config::DynamicConfig;
 use trz_gateway_common::p2p::credential::Credential;
-use trz_gateway_server::server::gateway_config::mtls::MtlsConfig;
+use trz_gateway_server::server::gateway_config::mtls::MtlsConfigPtr;
 
 use super::types::ConfigTypes;
 use super::types::Password;
@@ -97,8 +97,8 @@ pub struct ServerConfig<T: ConfigTypes = RuntimeTypes> {
 }
 
 impl ServerConfig {
-    pub(crate) fn mtls(&self) -> Option<MtlsConfig> {
-        MtlsConfig::from_settings(
+    pub(crate) fn mtls(&self) -> Option<MtlsConfigPtr> {
+        MtlsConfigPtr::from_settings(
             self.mtls_host.as_deref(),
             self.mtls_client_cn.as_deref().unwrap_or_default(),
             self.mtls_client_sha256.as_deref().unwrap_or_default(),

@@ -52,9 +52,9 @@ impl Config {
                 ),
                 host: Some(server.host.clone()),
                 ports: server.ports.clone(),
-                mtls_host: Some(server.mtls_host.clone()),
-                mtls_client_cn: Some(server.mtls_client_cn.clone()),
-                mtls_client_sha256: Some(server.mtls_client_sha256.clone()),
+                mtls_host: server.mtls_host.clone(),
+                mtls_client_cn: server.mtls_client_cn.clone(),
+                mtls_client_sha256: server.mtls_client_sha256.clone(),
                 terminal_shell: server.terminal_shell.clone(),
                 terminal_cd: server.terminal_cd.clone(),
                 tiles_file: server.tiles_file.as_ref().map(collapse_tilde),
@@ -179,9 +179,9 @@ fn merge_server_config(
             host.unwrap_or(HOST).to_owned()
         },
         ports,
-        mtls_host: server.mtls_host.clone().unwrap_or_default(),
-        mtls_client_cn: server.mtls_client_cn.clone().unwrap_or_default(),
-        mtls_client_sha256: server.mtls_client_sha256.clone().unwrap_or_default(),
+        mtls_host: server.mtls_host.clone(),
+        mtls_client_cn: server.mtls_client_cn.clone(),
+        mtls_client_sha256: server.mtls_client_sha256.clone(),
         terminal_shell: server.terminal_shell.clone(),
         terminal_cd: server.terminal_cd.clone(),
         tiles_file: server
@@ -350,7 +350,12 @@ mod tests {
                 .unwrap()
                 .merge(&Default::default())
         };
-        assert!(parse("").server.mtls().is_none());
+        let disabled = parse("");
+        assert!(disabled.server.mtls().is_none());
+        let round_trip = disabled.to_config_file().merge(&Default::default());
+        assert!(round_trip.server.mtls_host.is_none());
+        assert!(round_trip.server.mtls_client_cn.is_none());
+        assert!(round_trip.server.mtls_client_sha256.is_none());
         let config = parse("mtls_host = 'secure.example'");
         let mtls = config.server.mtls().unwrap();
         assert_eq!("secure.example", mtls.host);
@@ -441,9 +446,9 @@ certificate = "PUBLIC CERTIFICATE"
                 tiles_file: None,
                 host: "localhost".into(),
                 ports: vec![3000],
-                mtls_host: "mtls.example".into(),
-                mtls_client_cn: "client".into(),
-                mtls_client_sha256: "ab".repeat(32),
+                mtls_host: Some("mtls.example".into()),
+                mtls_client_cn: Some("client".into()),
+                mtls_client_sha256: Some("ab".repeat(32)),
                 terminal_shell: Some("echo test; exec /bin/bash -i".into()),
                 terminal_cd: Some("cd -- {path}".into()),
                 trash: terrazzo_home().join("trash").into(),

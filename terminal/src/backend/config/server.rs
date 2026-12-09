@@ -26,17 +26,17 @@ pub struct ServerConfig<T: ConfigTypes = RuntimeTypes> {
     /// The TCP ports to listen to.
     pub ports: T::Ports,
 
-    /// DNS hostname requiring mTLS; empty disables it. Read at gateway startup.
+    /// DNS hostname requiring mTLS; absent or empty disables it. Read at gateway startup.
     #[serde(default)]
-    pub mtls_host: T::String,
+    pub mtls_host: T::MaybeString,
 
     /// Required subject CN of the accepted client certificate when mtls_host is set.
     #[serde(default)]
-    pub mtls_client_cn: T::String,
+    pub mtls_client_cn: T::MaybeString,
 
     /// Required SHA-256 of the full DER client certificate (64 hex digits).
     #[serde(default)]
-    pub mtls_client_sha256: T::String,
+    pub mtls_client_sha256: T::MaybeString,
 
     /// The shell command to run for new terminals.
     #[serde(rename = "terminal-shell", alias = "terminal_shell")]
@@ -99,9 +99,9 @@ pub struct ServerConfig<T: ConfigTypes = RuntimeTypes> {
 impl ServerConfig {
     pub(crate) fn mtls(&self) -> Option<MtlsConfig> {
         MtlsConfig::from_settings(
-            &self.mtls_host,
-            &self.mtls_client_cn,
-            &self.mtls_client_sha256,
+            self.mtls_host.as_deref(),
+            self.mtls_client_cn.as_deref().unwrap_or_default(),
+            self.mtls_client_sha256.as_deref().unwrap_or_default(),
         )
     }
 }

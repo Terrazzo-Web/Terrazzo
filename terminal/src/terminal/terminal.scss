@@ -62,7 +62,6 @@
 
             padding-left: var(--padding);
             padding-right: 0;
-
         }
     }
 
@@ -126,7 +125,9 @@
             line-height: 1.2;
             font-size: calc(var(--font-size) * 3);
             z-index: 1;
-            opacity: 0.15;
+            --node-label-opacity-show: 0.35;
+            --node-label-opacity-hide: 0.12;
+            opacity: var(--node-label-opacity-hide);
             pointer-events: none;
             user-select: none;
 
@@ -139,11 +140,11 @@
 
 @keyframes terminal-node-label-fade {
     from {
-        opacity: 0.3;
+        opacity: var(--node-label-opacity-show);
     }
 
     to {
-        opacity: 0.15;
+        opacity: var(--node-label-opacity-hide);
     }
 }
 

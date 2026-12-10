@@ -186,7 +186,8 @@ impl TabDescriptor for TerminalTab {
             },
         );
 
-        div([title_link, close_button]..)
+        let node_label = (!terminal.via.is_empty()).then(|| terminal.via.to_string());
+        div(title = node_label, [title_link, close_button]..)
     }
 
     #[html]
@@ -239,11 +240,18 @@ fn terminal_item2(this: TerminalTab, state: TerminalsState, generation: usize) -
         textarea: input_overlay_textarea,
     } = InputOverlay::new(send_to_terminal, focus_terminal);
     let notify_mouse_rx = this.activity.subscribe();
+    let node_label = if this.address.via.is_empty() {
+        XString::from("Local")
+    } else {
+        XString::from(this.address.via.to_string())
+    };
+    let node_label_appearance = XSignal::new("terminal-node-label-appearance", 0);
     tag(
         class = style::TERMINAL,
         mouseenter = move |_| {
-            autoclone!(this);
+            autoclone!(this, node_label_appearance);
             this.recover();
+            node_label_appearance.update(|node_label_appearance| Some(node_label_appearance + 1));
             if is_input_overlay_open.get_value_untracked() {
                 input_overlay_textarea.try_with(|textarea| {
                     let () = textarea.focus().unwrap_or_else(|error| {
@@ -263,8 +271,20 @@ fn terminal_item2(this: TerminalTab, state: TerminalsState, generation: usize) -
                 notify_mouse_rx.clone(),
             )
         }),
+        terminal_node_label(node_label, node_label_appearance.clone()),
         input_overlay_html,
     )
+}
+
+#[html]
+#[template(tag = span)]
+fn terminal_node_label(node_label: XString, #[signal] node_label_appearance: usize) -> XElement {
+    tag(span(
+        key = node_label_appearance.to_string(),
+        class = style::TERMINAL_NODE_LABEL,
+        class = (node_label_appearance > 0).then_some(style::TERMINAL_NODE_LABEL_FADE),
+        "{node_label}",
+    ))
 }
 
 impl Deref for TerminalTab {

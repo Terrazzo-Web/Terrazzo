@@ -26,7 +26,7 @@
         "@codemirror/search": "^6.7.3",
         "@codemirror/state": "^6.7.6",
         "@codemirror/theme-one-dark": "^6.1.3",
-        "@codemirror/view": "^6.44.2",
+        "@codemirror/view": "^6.44.3",
         "@marimo-team/codemirror-languageserver": "^2.0.2",
         "@milkdown/crepe": "^7.25.0",
         "@milkdown/kit": "^7.25.0",

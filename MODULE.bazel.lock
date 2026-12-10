@@ -531,7 +531,7 @@
           "REPO_MAPPING:rules_rust+,rules_cc rules_cc+",
           "REPO_MAPPING:rules_rust+,rules_rust rules_rust+",
           "FILE:@@//Cargo.lock beba9aea2140b4cd4929f587f8ddf524c187fab66112f3f8ecb2e14163d81e53",
-          "FILE:@@//Cargo.toml 5e40829ab5f385080a85a9207a8f9ee75c6a01d6b010745f69ea624b46bf1003",
+          "FILE:@@//Cargo.toml 38b9c8eaf83f952232bd51f240b77787eda9388a7ce4839b3a85ff3c273fd81c",
           "FILE:@@//bazel/crate_universe_deps/Cargo.toml c9eb1aeeea5944be8c34da89bc09629d9d9e087b9850eaa1ef4313ba9cc72faa",
           "FILE:@@//bazel/feature_deps/Cargo.toml 28f7ae00a8fdfac9a44091296c1c437426fd6cd9b79a230bc56af4cde68902a7",
           "FILE:@@//utils/nameth/nameth/Cargo.toml 901f39913de1ba25b26ff4551057daf312ea61903456d94706677370a56cf79e",

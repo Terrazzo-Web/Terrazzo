@@ -96,7 +96,7 @@ http = { version = "1.6.0" }
 http-body-util = { version = "0.1.5" }
 humantime = { version = "2.4.0" }
 hyper = { version = "1.13.1" }
-hyper-util = { version = "0.1.21" }
+hyper-util = { version = "0.1.22" }
 include_directory = { version = "0.1.1" }
 instant-acme = { version = "0.8.6" }
 inventory = { version = "0.3.25" }

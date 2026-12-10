@@ -123,5 +123,5 @@ def playwright_test(name, server, test, target_server = None, extra_data = [], t
         data = data,
         # Chromium and the server processes share the runner's CPU budget.
         tags = tags + ["playwright", "cpu:2"],
-        **kwargs
+        **kwargs,
     )

@@ -1,5 +1,6 @@
 #![cfg(feature = "client")]
 
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -468,6 +469,21 @@ fn editor_container(
 }
 
 impl TextEditorManager {
+    fn empty_side_view(self: &Ptr<Self>, base: Arc<Path>) -> Arc<SideViewNode> {
+        Arc::new(SideViewNode {
+            properties: SvnProperties {
+                status: SvnStatus::Active,
+            },
+            item: SvnItem::Folder {
+                folder: Default::default(),
+                notify: self.watch_side_view_folder(&FilePath {
+                    base,
+                    file: ROOT_FILE_PATH.clone(),
+                }),
+            },
+        })
+    }
+
     /// Restores the paths
     #[autoclone]
     #[nameth]
@@ -499,18 +515,7 @@ impl TextEditorManager {
                         this.git_changes.force(None);
                         this.viewed_paths.borrow_mut().clear();
                         this.path.file.force(ROOT_FILE_PATH.clone());
-                        this.side_view.force(Some(Arc::new(SideViewNode {
-                            properties: SvnProperties {
-                                status: SvnStatus::Active,
-                            },
-                            item: SvnItem::Folder {
-                                folder: Default::default(),
-                                notify: this.watch_side_view_folder(&FilePath {
-                                    base: base_path,
-                                    file: ROOT_FILE_PATH.clone(),
-                                }),
-                            },
-                        })));
+                        this.side_view.force(Some(this.empty_side_view(base_path)));
                         drop(batch);
                         super::git::ui::refresh(&this);
                     }))
@@ -572,6 +577,12 @@ impl TextEditorManager {
                 this.side_view
                     .force(this.live_side_view(&base_path, side_view));
             }
+            // A new tile has no saved tree, but still needs a root folder to expand.
+            this.side_view.update(|side_view| {
+                side_view
+                    .is_none()
+                    .then(|| Some(this.empty_side_view(this.path.base.get_value_untracked())))
+            });
             this.force_edit_path.set(
                 this.path.base.get_value_untracked().iter().next().is_none()
                     || this.path.file.get_value_untracked().iter().next().is_none(),

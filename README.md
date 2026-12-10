@@ -57,8 +57,20 @@ web client, so you don't need a separate frontend installation.
 
 ## Get started
 
+Download the latest release for Linux (x86-64 or ARM64) or macOS Apple Silicon,
+verify its checksum, and run `--help`:
+
+```sh
+curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/Terrazzo-Web/Terrazzo/main/scripts/install.sh | sh
+```
+
+The archive is saved as `$HOME/.terrazzo/terrazzo-terminal-<platform>-<version>.tar.gz`
+and extracted into `$HOME/.terrazzo`. Run `$HOME/.terrazzo/terrazzo-terminal` to start.
+
+Or download manually:
+
 1. Open the [GitHub releases](https://github.com/Terrazzo-Web/Terrazzo/releases)
-   and download the archive for **Linux x86-64** or **macOS Apple Silicon**,
+   and download the archive for **Linux x86-64/ARM64** or **macOS Apple Silicon**,
    along with `SHA256SUMS` to verify your download.
 2. Extract the archive and run the executable from its folder:
 

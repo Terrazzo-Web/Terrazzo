@@ -85,7 +85,6 @@ impl Github {
             .filter_map(|release| {
                 debug!("Found release {}", release.tag_name);
                 let version = Version::parse(release.tag_name.strip_prefix('v')?).ok()?;
-                let archive = format!("terrazzo-terminal-{RELEASE_PLATFORM}-{version}.tar.gz");
                 if release.draft || release.prerelease || !version.pre.is_empty() {
                     return None;
                 }
@@ -100,7 +99,12 @@ impl Github {
                     return None;
                 }
 
-                let archive = release.assets.iter().find(|asset| asset.name == archive)?;
+                // Prefer xz when both formats are published; keep accepting gzip releases.
+                let archive = ["xz", "gz"].into_iter().find_map(|extension| {
+                    let name =
+                        format!("terrazzo-terminal-{RELEASE_PLATFORM}-{version}.tar.{extension}");
+                    release.assets.iter().find(|asset| asset.name == name)
+                })?;
                 let checksum = release
                     .assets
                     .iter()
@@ -142,7 +146,12 @@ impl Github {
         }
         let path = directory.join(format!("terrazzo-terminal-{version}"));
         // Never unpack paths, symlinks or permissions supplied by the archive.
-        let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(archive.as_slice()));
+        let reader: Box<dyn io::Read> = if name.ends_with(".tar.xz") {
+            Box::new(lzma_rust2::XzReader::new(archive.as_slice(), false))
+        } else {
+            Box::new(flate2::read::GzDecoder::new(archive.as_slice()))
+        };
+        let mut archive = tar::Archive::new(reader);
         let mut binary = None;
         for entry in archive.entries()? {
             let mut entry = entry?;

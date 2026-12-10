@@ -893,6 +893,7 @@ dependencies = [
  "jsonwebtoken",
  "libc",
  "lru 0.19.2",
+ "lzma-rust2",
  "mimalloc",
  "mime_guess",
  "nix 0.32.0",
@@ -2739,6 +2740,15 @@ name = "lz4_flex"
 version = "0.14.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f56455fff36934a9500d69062aec1c77037179b6f0669e4d5d6b72b84722d6a3"
+
+[[package]]
+name = "lzma-rust2"
+version = "0.26.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4c7861572250348d13073a9035c6a83f3e583ec9a76a65ce92f338fe1107d8f5"
+dependencies = [
+ "sha2",
+]
 
 [[package]]
 name = "matchers"
@@ -5487,6 +5497,7 @@ dependencies = [
  "jsonwebtoken",
  "libc",
  "lru 0.19.2",
+ "lzma-rust2",
  "mimalloc",
  "nameth",
  "nix 0.32.0",

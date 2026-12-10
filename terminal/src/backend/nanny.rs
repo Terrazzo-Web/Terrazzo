@@ -30,6 +30,9 @@ const MAX_DOWNLOAD: u64 = 512 * 1024 * 1024;
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 const RELEASE_PLATFORM: &str = "x86_64-musl";
 
+#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+const RELEASE_PLATFORM: &str = "aarch64-musl";
+
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 const RELEASE_PLATFORM: &str = "aarch64-macos";
 

@@ -1,5 +1,18 @@
 import { CodeMirrorJsImpl } from "./code_mirror.js";
 
+function relativeLinkPath(href) {
+    if (!href) return null;
+    href = href.trim();
+    const nonRelative = /^[#?\/\\]|^[a-z][a-z\d+.-]*:/i;
+    if (nonRelative.test(href)) return null;
+    try {
+        const path = decodeURIComponent(href.split(/[?#]/, 1)[0]);
+        return !path || nonRelative.test(path) || /[\\\0]/.test(path) ? null : path;
+    } catch {
+        return null;
+    }
+}
+
 class MilkdownJsImpl {
     crepe;
     source;
@@ -22,6 +35,7 @@ class MilkdownJsImpl {
         oncursor,
         onflush,
         ondirty,
+        onopenfile,
         cursorPosition,
         basePath,
         fullPath,
@@ -52,6 +66,18 @@ class MilkdownJsImpl {
             this.lastFocusedPane = "source";
         });
         this.wysiwygPane = wysiwygPane;
+        this.onLinkClick = (event) => {
+            if (this.destroyed || event.button !== 0) return;
+            const link = event.target instanceof Element
+                ? event.target.closest("a[href]")
+                : null;
+            if (!link || !wysiwygPane.contains(link)) return;
+            const path = relativeLinkPath(link.getAttribute("href"));
+            if (path === null || !onopenfile(path)) return;
+            event.preventDefault();
+            event.stopPropagation();
+        };
+        wysiwygPane.addEventListener("click", this.onLinkClick, { capture: true });
 
         const sourceOnChange = (markdown, immediate) => {
             if (this.destroyed) return;
@@ -181,6 +207,7 @@ class MilkdownJsImpl {
         this.flush(true);
         this.destroyed = true;
         this.wysiwygPane.removeEventListener("input", this.onMilkdownInput);
+        this.wysiwygPane.removeEventListener("click", this.onLinkClick, { capture: true });
         this.source.destroy();
         if (this.ready) {
             this.crepe.destroy();

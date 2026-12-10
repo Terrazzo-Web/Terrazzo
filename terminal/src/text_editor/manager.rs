@@ -76,7 +76,7 @@ impl TextEditorManager {
                 manager.file_history.set(vec![]);
             } else if !while_prev_nav && previous.file != path.file {
                 manager.file_history.update(|history| {
-                    let mut history = history.clone();
+                    let mut history = history.iter().cloned().take(100).collect::<Vec<_>>();
                     history.push(previous.file);
                     Some(history)
                 });

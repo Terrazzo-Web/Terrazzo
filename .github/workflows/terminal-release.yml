@@ -109,7 +109,7 @@ jobs:
         run: |
           brew install openssl@3 protobuf
           rustup show active-toolchain
-          cargo install --locked wasm-pack --version 0.15.0
+          bash .github/scripts/install-wasm-pack.sh
           cargo install --path utils/css/cli --locked
 
       - name: Build standalone macOS executable and embedded web client

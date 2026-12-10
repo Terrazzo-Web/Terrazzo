@@ -530,8 +530,8 @@
           "REPO_MAPPING:rules_rust+,bazel_tools bazel_tools",
           "REPO_MAPPING:rules_rust+,rules_cc rules_cc+",
           "REPO_MAPPING:rules_rust+,rules_rust rules_rust+",
-          "FILE:@@//Cargo.lock 7299569ec25ecf9690328c10eea3cd3055264eb22b334bfbb8641fc7610f426f",
-          "FILE:@@//Cargo.toml 38b9c8eaf83f952232bd51f240b77787eda9388a7ce4839b3a85ff3c273fd81c",
+          "FILE:@@//Cargo.lock 2f8527d6287c52e834697fa5ab24fd28fd298f108979ebe0aa335e5acd65bfe9",
+          "FILE:@@//Cargo.toml 267cd1d1497ffcd6d4d70fcf0146e036abdf3fa73dae4294432e59662cee9e64",
           "FILE:@@//bazel/crate_universe_deps/Cargo.toml c9eb1aeeea5944be8c34da89bc09629d9d9e087b9850eaa1ef4313ba9cc72faa",
           "FILE:@@//bazel/feature_deps/Cargo.toml 28f7ae00a8fdfac9a44091296c1c437426fd6cd9b79a230bc56af4cde68902a7",
           "FILE:@@//utils/nameth/nameth/Cargo.toml 901f39913de1ba25b26ff4551057daf312ea61903456d94706677370a56cf79e",
@@ -559,10 +559,10 @@
           "FILE:@@//utils/synctex/cli/Cargo.toml 51adf1c91020b36cd52296497f9e4274dd518a11a55116c7b1538c1d405ee061",
           "FILE:@@//utils/synctex/synctex/Cargo.toml 1b0d85044dd13b092e9e1b5c1c3fd436c60ca84d02e0d3730f7768aec1af3bb7",
           "FILE:@@//utils/synctex/sys/Cargo.toml 1d404ddbd2858c7d7dcbbb4dc98d0143597c47ab1f005b39e4b7aa3d6309cfd6",
-          "FILE:@@//bazel/client_server_modules/generated.crates_server_plain.lock 7299569ec25ecf9690328c10eea3cd3055264eb22b334bfbb8641fc7610f426f",
-          "FILE:@@//bazel/client_server_modules/generated.crates_client_plain.lock 7299569ec25ecf9690328c10eea3cd3055264eb22b334bfbb8641fc7610f426f",
-          "FILE:@@//bazel/client_server_modules/generated.crates_server_opt.lock 7299569ec25ecf9690328c10eea3cd3055264eb22b334bfbb8641fc7610f426f",
-          "FILE:@@//bazel/client_server_modules/generated.crates_client_opt.lock 7299569ec25ecf9690328c10eea3cd3055264eb22b334bfbb8641fc7610f426f"
+          "FILE:@@//bazel/client_server_modules/generated.crates_server_plain.lock 2f8527d6287c52e834697fa5ab24fd28fd298f108979ebe0aa335e5acd65bfe9",
+          "FILE:@@//bazel/client_server_modules/generated.crates_client_plain.lock 2f8527d6287c52e834697fa5ab24fd28fd298f108979ebe0aa335e5acd65bfe9",
+          "FILE:@@//bazel/client_server_modules/generated.crates_server_opt.lock 2f8527d6287c52e834697fa5ab24fd28fd298f108979ebe0aa335e5acd65bfe9",
+          "FILE:@@//bazel/client_server_modules/generated.crates_client_opt.lock 2f8527d6287c52e834697fa5ab24fd28fd298f108979ebe0aa335e5acd65bfe9"
         ],
         "generatedRepoSpecs": {
           "crates": {

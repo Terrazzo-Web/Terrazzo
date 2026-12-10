@@ -118,7 +118,13 @@ jobs:
           cargo generate-lockfile
           bazel mod deps
       - name: Install taplo
-        run: cargo install taplo-cli --locked
+        run: |
+          curl --fail --location --retry 3 \
+            https://github.com/tamasfe/taplo/releases/download/0.10.0/taplo-linux-x86_64.gz \
+            --output "$RUNNER_TEMP/taplo.gz"
+          gzip -dc "$RUNNER_TEMP/taplo.gz" > "$RUNNER_TEMP/taplo"
+          install -m 755 "$RUNNER_TEMP/taplo" "$HOME/.cargo/bin/taplo"
+          taplo --version
       - name: Format Cargo.toml files
         run: find . -name "Cargo.toml" -exec taplo fmt {} +
       - name: Run Prettier

@@ -186,7 +186,8 @@ impl TabDescriptor for TerminalTab {
             },
         );
 
-        div([title_link, close_button]..)
+        let node_label = (!terminal.via.is_empty()).then(|| terminal.via.to_string());
+        div(title = node_label, [title_link, close_button]..)
     }
 
     #[html]

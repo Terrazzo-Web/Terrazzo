@@ -513,6 +513,7 @@ impl RepositoryIndex {
                     .watcher
                     .watch(&directory, RecursiveMode::NonRecursive)?;
                 state.directories.insert(directory);
+                Metric::NotifyWatches.incr();
             }
             for directory in state
                 .directories
@@ -523,8 +524,8 @@ impl RepositoryIndex {
                 if let Err(error) = state.watcher.unwatch(&directory) {
                     debug!(%error, ?directory, "Failed to remove stale search index watch");
                 }
-                Metric::NotifyWatches.decr();
                 state.directories.remove(&directory);
+                Metric::NotifyWatches.decr();
             }
             Ok::<_, SearchIndexError>(())
         })

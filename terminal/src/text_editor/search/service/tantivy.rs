@@ -113,6 +113,12 @@ struct WatcherState {
     directories: HashSet<PathBuf>,
 }
 
+impl Drop for WatcherState {
+    fn drop(&mut self) {
+        Metric::NotifyWatches.decr_by(self.directories.len() as i64);
+    }
+}
+
 #[nameth]
 #[derive(thiserror::Error, Debug)]
 pub enum SearchIndexError {

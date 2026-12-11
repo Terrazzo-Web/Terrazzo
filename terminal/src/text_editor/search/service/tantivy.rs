@@ -95,14 +95,12 @@ enum WriterCommand {
 
 pub struct RepositoryIndex {
     root: Arc<Path>,
-    cache_dir: Arc<Path>,
+    settings: IndexSettings,
     pub(super) index: Index,
     pub(super) reader: IndexReader,
     pub(super) fields: IndexFields,
     tx: mpsc::UnboundedSender<WriterCommand>,
     last_full_reconcile: Arc<Mutex<Option<Instant>>>,
-    refresh_interval: Duration,
-    stale_after: Duration,
     git_files: Arc<RwLock<Arc<HashSet<PathBuf>>>>,
     watcher: Mutex<Option<WatcherState>>,
     query_concurrency_limit: Arc<tokio::sync::Semaphore>,
@@ -139,28 +137,25 @@ pub enum SearchIndexError {
     WriterStopped,
 }
 
-pub async fn repository_index(
+pub fn repository_index(
     root: Arc<Path>,
     settings: IndexSettings,
-) -> Result<Arc<RepositoryIndex>, Arc<SearchIndexError>> {
+) -> impl Future<Output = Result<Arc<RepositoryIndex>, Arc<SearchIndexError>>> {
     let cache_dir = root.join(&settings.cache_dir);
     debug_assert!(cache_dir.is_absolute());
-    let future_repository_index = {
-        let mut indexes = INDEXES.lock().unwrap();
-        indexes
-            .entry(cache_dir)
-            .or_insert_with(|| {
-                async move {
-                    RepositoryIndex::initialize(root, settings)
-                        .await
-                        .map_err(Arc::new)
-                }
-                .boxed()
-                .shared()
-            })
-            .clone()
-    };
-    return future_repository_index.await;
+    let mut indexes = INDEXES.lock().unwrap();
+    indexes
+        .entry(cache_dir)
+        .or_insert_with(|| {
+            async move {
+                RepositoryIndex::initialize(root, settings)
+                    .await
+                    .map_err(Arc::new)
+            }
+            .boxed()
+            .shared()
+        })
+        .clone()
 }
 
 fn path_query(
@@ -229,14 +224,12 @@ impl RepositoryIndex {
 
         let repository = Arc::new(Self {
             root: root.clone(),
-            cache_dir,
+            settings,
             index,
             reader: reader.clone(),
             fields,
             tx,
             last_full_reconcile: last_full_reconcile.clone(),
-            refresh_interval: settings.refresh_interval,
-            stale_after: settings.stale_after,
             git_files: Arc::new(RwLock::new(Arc::new(HashSet::new()))),
             watcher: Mutex::new(None),
             query_concurrency_limit: Arc::new(tokio::sync::Semaphore::new(2)),
@@ -245,7 +238,7 @@ impl RepositoryIndex {
 
         tokio::spawn(forward_commands_to_blocking_writer(
             root.clone(),
-            repository.cache_dir.clone(),
+            repository.settings.cache_dir.clone(),
             fields,
             writer,
             reader,
@@ -389,7 +382,7 @@ impl RepositoryIndex {
             .last_full_reconcile
             .lock()
             .unwrap()
-            .is_none_or(|last| last.elapsed() >= self.stale_after);
+            .is_none_or(|last| last.elapsed() >= self.settings.stale_after);
         if !is_stale {
             return;
         }
@@ -434,12 +427,12 @@ impl RepositoryIndex {
     }
 
     fn is_cache_path(&self, path: &Path) -> bool {
-        path.starts_with(&self.cache_dir)
+        path.starts_with(&self.settings.cache_dir)
     }
 
     fn install_watcher(&self) -> Result<(), SearchIndexError> {
         let root = self.root.clone();
-        let cache_dir = self.cache_dir.clone();
+        let cache_dir = self.settings.cache_dir.clone();
         let git_files = self.git_files.clone();
         let tx = self.tx.clone();
         let mut watcher =
@@ -539,7 +532,7 @@ impl RepositoryIndex {
 
     fn spawn_periodic_refresh(self: &Arc<Self>) {
         let index = Arc::downgrade(self);
-        let refresh_interval = self.refresh_interval;
+        let refresh_interval = self.settings.refresh_interval;
         tokio::spawn(async move {
             let mut interval = tokio::time::interval(refresh_interval);
             interval.tick().await;

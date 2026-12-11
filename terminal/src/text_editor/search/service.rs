@@ -212,7 +212,6 @@ async fn tantivy_search(
     index.refresh_if_stale();
     let content_matches =
         futures::stream::iter(content_paths.into_iter().map(Ok)).filter_map(move |path| {
-            let _keep_index_alive = &index;
             process_index_path(repo_root.clone(), base.clone(), path).map(|maybe| maybe.transpose())
         });
     Ok(content_matches)

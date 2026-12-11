@@ -73,6 +73,12 @@ impl MeteredWatcher {
     }
 }
 
+impl Drop for MeteredWatcher {
+    fn drop(&mut self) {
+        Metric::NotifyWatches.decr_by(self.paths.len() as i64);
+    }
+}
+
 #[derive(Clone, Default)]
 struct CargoWorkspaces {
     map: Arc<Mutex<HashMap<Arc<Path>, CargoWorkspace>>>,

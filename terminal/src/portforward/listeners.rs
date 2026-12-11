@@ -136,7 +136,7 @@ mod backend {
         #[test]
         fn localhost_matches_loopback_and_wildcard_addresses() {
             assert!(reachable(
-                IpAddr::V4(std::net::Ipv4Addr::LOCALHOST.into()),
+                IpAddr::V4(std::net::Ipv4Addr::LOCALHOST),
                 "localhost"
             ));
             assert!(reachable(
@@ -144,7 +144,7 @@ mod backend {
                 "localhost"
             ));
             assert!(reachable(
-                IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED.into()),
+                IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED),
                 "127.0.0.1"
             ));
             assert!(!reachable(

@@ -391,6 +391,7 @@ fn show_host_port_definition(
     let listener_picker = show_listeners.then(|| {
         listening_port_picker(
             format!("listeners-{endpoint}-{id}"),
+            port,
             remote.clone(),
             forwarded_remote.clone(),
             host.clone(),
@@ -472,6 +473,7 @@ fn editable_port_input(
 #[template(tag = div)]
 fn listening_port_picker(
     tag_id: String,
+    selected_port: u16,
     remote: ClientAddress,
     destination: ClientAddress,
     host: String,
@@ -495,7 +497,7 @@ fn listening_port_picker(
     tag(
         class = style::LISTENING_PORTS,
         label(r#for = tag_id.clone(), "Port:"),
-        listening_port_select(tag_id, ports.clone(), refresh, set),
+        listening_port_select(tag_id, selected_port, ports.clone(), refresh, set),
     )
 }
 
@@ -504,6 +506,7 @@ fn listening_port_picker(
 #[template(tag = select)]
 fn listening_port_select(
     tag_id: String,
+    selected_port: u16,
     #[signal] ports: Result<Vec<super::listeners::ListeningPort>, &'static str>,
     refresh: Rc<dyn Fn()>,
     set: impl Fn(u16) + Clone + 'static,
@@ -513,6 +516,16 @@ fn listening_port_select(
         Ok(_) => "Choose a listening port…",
         Err(message) => *message,
     };
+    let selected_port_is_listening = ports
+        .as_ref()
+        .is_ok_and(|ports| ports.iter().any(|listener| listener.port == selected_port));
+    let selected_port_option = (!selected_port_is_listening).then(|| {
+        option(
+            value = selected_port.to_string(),
+            "{selected_port} (not listening)",
+        )
+    });
+    let selected_port_value = selected_port.to_string();
     let options = ports.unwrap_or_default().into_iter().map(|listener| {
         let label = listener
             .process_name
@@ -523,9 +536,9 @@ fn listening_port_select(
     tag(
         id = tag_id,
         aria_label = "Listening destination ports",
-        after_render = |select| {
+        after_render = move |select| {
             let select: &HtmlSelectElement = select.dyn_ref().or_throw("listener select");
-            select.set_selected_index(0);
+            select.set_value(&selected_port_value);
         },
         focus = move |_| {
             autoclone!(refresh);
@@ -551,6 +564,7 @@ fn listening_port_select(
             disabled = "disabled",
             "{placeholder}",
         ),
+        selected_port_option..,
         options..,
     )
 }

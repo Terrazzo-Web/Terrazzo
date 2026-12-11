@@ -13,6 +13,7 @@ use url::Url;
 
 use self::buffered_stream::BufferedStream;
 use super::AddConversionFn;
+use trz_gateway_common::crypto_provider::crypto_provider;
 
 pub async fn add_tls_info(input: &str, add: &mut impl AddConversionFn) -> bool {
     add_tls_info_impl(input, add).await.is_ok()
@@ -33,7 +34,9 @@ async fn add_tls_info_impl(input: &str, add: &mut impl AddConversionFn) -> Resul
         let mut root_store = RootCertStore::empty();
         root_store.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
 
-        let mut client_config = ClientConfig::builder_with_protocol_versions(&[&TLS12])
+        let mut client_config = ClientConfig::builder_with_provider(crypto_provider().clone())
+            .with_protocol_versions(&[&TLS12])
+            .ignore_err("TLS protocol versions")?
             .with_root_certificates(root_store)
             .with_no_client_auth();
         client_config.resumption = Resumption::disabled();

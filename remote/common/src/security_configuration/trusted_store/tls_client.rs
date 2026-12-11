@@ -42,19 +42,23 @@ where
     V: CustomServerCertificateVerifier + 'static,
 {
     let _span = info_span!("Setup TLS client").entered();
-    crypto_provider();
+    let provider = crypto_provider().clone();
     let root_store = Arc::new(trusted_store_config.to_root_cert_store()?);
     let builder = if V::has_custom_logic() {
         info!("Use root certificates + custom server certificate verifier");
-        ClientConfig::builder()
+        ClientConfig::builder_with_provider(provider.clone())
+            .with_safe_default_protocol_versions()?
             .dangerous()
             .with_custom_certificate_verifier(Arc::new(CustomWebPkiServerVerifier {
                 custom: server_certificate_verifier,
-                chain: WebPkiServerVerifier::builder(root_store).build()?,
+                chain: WebPkiServerVerifier::builder_with_provider(root_store, provider.clone())
+                    .build()?,
             }))
     } else {
         info!("Use root certificates");
-        ClientConfig::builder().with_root_certificates(root_store)
+        ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()?
+            .with_root_certificates(root_store)
     };
     Ok(builder.with_no_client_auth())
 }
@@ -67,6 +71,9 @@ pub enum ToTlsClientError<E: std::error::Error> {
 
     #[error("[{n}] {0}", n = self.name())]
     VerifierBuilderError(#[from] VerifierBuilderError),
+
+    #[error("[{n}] {0}", n = self.name())]
+    ProtocolVersions(#[from] rustls::Error),
 }
 
 #[nameth]

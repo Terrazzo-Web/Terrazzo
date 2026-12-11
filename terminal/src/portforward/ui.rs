@@ -1,5 +1,7 @@
 #![cfg(feature = "client")]
 
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use terrazzo::autoclone;
@@ -8,6 +10,7 @@ use terrazzo::html;
 use terrazzo::prelude::*;
 use terrazzo::template;
 use wasm_bindgen::JsCast;
+use wasm_bindgen_futures::spawn_local;
 use web_sys::HtmlInputElement;
 use web_sys::HtmlOptionElement;
 use web_sys::HtmlSelectElement;
@@ -353,16 +356,9 @@ fn show_host_port_definition(
         )
     };
 
-    let set_port = move |event: web_sys::Event| {
+    let set_port_value = move |port: u16| {
         autoclone!(manager, remote);
         autoclone!(forwarded_remote, host, set, sync_state);
-        let target = event.target().or_throw("targtet for set_port");
-        let target: HtmlInputElement = target.dyn_into().or_throw("input for set_port");
-        let port = target.value();
-        let Ok(port) = port.trim().parse() else {
-            diagnostics::warn!("Value doesn't parse as u16: '{port}'");
-            return;
-        };
         manager.set(
             &remote,
             sync_state.clone(),
@@ -375,15 +371,41 @@ fn show_host_port_definition(
             },
         )
     };
+    let set_port = move |event: web_sys::Event| {
+        autoclone!(set_port_value);
+        let target = event.target().or_throw("target for set_port");
+        let target: HtmlInputElement = target.dyn_into().or_throw("input for set_port");
+        if let Ok(port) = target.value().trim().parse() {
+            set_port_value(port);
+        }
+    };
+    let show_listeners = endpoint == "To" && super::listeners::is_localhost(host);
+    let port_input = (!show_listeners).then(|| {
+        editable_port_input(
+            format!("port-{endpoint}-{id}"),
+            port,
+            set_port.clone(),
+            sync_state.clone(),
+        )
+    });
+    let listener_picker = show_listeners.then(|| {
+        listening_port_picker(
+            format!("listeners-{endpoint}-{id}"),
+            remote.clone(),
+            forwarded_remote.clone(),
+            host.clone(),
+            set_port_value.clone(),
+        )
+    });
 
     div(
         class = style::HOST_PORT_DEFINITION,
         div(class = style::ENDPOINT, "{endpoint}"),
         div(
             class = style::REMOTE,
-            label(r#for = format!("remote-{id}"), "Remote: "),
+            label(r#for = format!("remote-{endpoint}-{id}"), "Remote: "),
             show_remote_select(
-                format!("host-{id}"),
+                format!("remote-{endpoint}-{id}"),
                 manager.remotes(),
                 forwarded_remote.clone(),
                 set_remote,
@@ -391,10 +413,10 @@ fn show_host_port_definition(
         ),
         div(
             class = style::HOST,
-            label(r#for = format!("host-{id}"), "Host: "),
+            label(r#for = format!("host-{endpoint}-{id}"), "Host: "),
             input(
                 r#type = "text",
-                id = format!("host-{id}"),
+                id = format!("host-{endpoint}-{id}"),
                 value = host.to_owned(),
                 change = set_host,
                 keydown = move |_event| {
@@ -408,27 +430,125 @@ fn show_host_port_definition(
                 autocomplete = "off",
             ),
         ),
-        div(
-            class = style::PORT,
-            label(r#for = format!("port-{id}"), "Port: "),
-            input(
-                r#type = "number",
-                min = "1",
-                max = "65535",
-                id = format!("port-{id}"),
-                value = host_port_definition.port.to_string(),
-                change = set_port,
-                keydown = move |_event| {
-                    autoclone!(sync_state);
-                    SyncState::incr_pending(sync_state.clone(), Fields::PORT)
-                },
-                blur = move |_event| {
-                    autoclone!(sync_state);
-                    SyncState::decr_pending(sync_state.clone(), Fields::PORT)
-                },
-                autocomplete = "off",
-            ),
+        port_input..,
+        listener_picker..,
+    )
+}
+
+#[autoclone]
+#[html]
+#[template(tag = div)]
+fn editable_port_input(
+    tag_id: String,
+    port: u16,
+    set: impl Fn(web_sys::Event) + Clone + 'static,
+    sync_state: XSignal<SyncState>,
+) -> XElement {
+    tag(
+        class = style::PORT,
+        label(r#for = tag_id.clone(), "Port: "),
+        input(
+            r#type = "number",
+            min = "1",
+            max = "65535",
+            id = tag_id,
+            value = port.to_string(),
+            change = set,
+            keydown = move |_event| {
+                autoclone!(sync_state);
+                SyncState::incr_pending(sync_state.clone(), Fields::PORT)
+            },
+            blur = move |_event| {
+                autoclone!(sync_state);
+                SyncState::decr_pending(sync_state.clone(), Fields::PORT)
+            },
+            autocomplete = "off",
         ),
+    )
+}
+
+#[autoclone]
+#[html]
+#[template(tag = div)]
+fn listening_port_picker(
+    tag_id: String,
+    remote: ClientAddress,
+    destination: ClientAddress,
+    host: String,
+    set: impl Fn(u16) + Clone + 'static,
+) -> XElement {
+    let ports = XSignal::new("listening-ports", Err("Loading listeners…"));
+    let pending = Rc::new(Cell::new(false));
+    let refresh: Rc<dyn Fn()> = Rc::new(move || {
+        autoclone!(ports, pending, remote, destination, host);
+        if pending.replace(true) {
+            return;
+        }
+        spawn_local(async move {
+            autoclone!(ports, pending, remote, destination, host);
+            let result = super::listeners::listening_ports(remote, destination, host).await;
+            ports.set(result.map_err(|_| "Listener discovery unavailable"));
+            pending.set(false);
+        });
+    });
+    refresh();
+    tag(
+        class = style::LISTENING_PORTS,
+        label(r#for = tag_id.clone(), "Port:"),
+        listening_port_select(tag_id, ports.clone(), refresh, set),
+    )
+}
+
+#[autoclone]
+#[html]
+#[template(tag = select)]
+fn listening_port_select(
+    tag_id: String,
+    #[signal] ports: Result<Vec<u16>, &'static str>,
+    refresh: Rc<dyn Fn()>,
+    set: impl Fn(u16) + Clone + 'static,
+) -> XElement {
+    let placeholder = match &ports {
+        Ok(ports) if ports.is_empty() => "No listening ports found",
+        Ok(_) => "Choose a listening port…",
+        Err(message) => *message,
+    };
+    let options = ports
+        .unwrap_or_default()
+        .into_iter()
+        .map(|port| option(value = port.to_string(), "{port}"));
+    tag(
+        id = tag_id,
+        aria_label = "Listening destination ports",
+        after_render = |select| {
+            let select: &HtmlSelectElement = select.dyn_ref().or_throw("listener select");
+            select.set_selected_index(0);
+        },
+        focus = move |_| {
+            autoclone!(refresh);
+            refresh();
+        },
+        mousedown = move |_| {
+            autoclone!(refresh);
+            refresh();
+        },
+        change = move |event: web_sys::Event| {
+            let select: HtmlSelectElement = event
+                .target()
+                .or_throw("listener target")
+                .dyn_into()
+                .or_throw("listener select");
+            if let Ok(port) = select.value().parse() {
+                set(port);
+            }
+        },
+        option(
+            value = "",
+            selected = "selected",
+            disabled = "disabled",
+            "{placeholder}",
+        ),
+        options..,
     )
 }
 

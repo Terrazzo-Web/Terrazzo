@@ -133,7 +133,8 @@
 
         .remote,
         .host,
-        .port {
+        .port,
+        .listening-ports {
             display: flex;
             flex-direction: row;
             align-items: center;
@@ -162,6 +163,11 @@
             }
         }
 
+        select option {
+            color: var(--color);
+            background-color: var(--port-forward-field);
+        }
+
         .remote {
             position: relative;
 
@@ -178,11 +184,6 @@
             select {
                 appearance: none;
                 padding-right: 2em;
-
-                option {
-                    color: var(--color);
-                    background-color: var(--port-forward-field);
-                }
             }
         }
     }

@@ -504,7 +504,7 @@ fn listening_port_picker(
 #[template(tag = select)]
 fn listening_port_select(
     tag_id: String,
-    #[signal] ports: Result<Vec<u16>, &'static str>,
+    #[signal] ports: Result<Vec<super::listeners::ListeningPort>, &'static str>,
     refresh: Rc<dyn Fn()>,
     set: impl Fn(u16) + Clone + 'static,
 ) -> XElement {
@@ -513,10 +513,13 @@ fn listening_port_select(
         Ok(_) => "Choose a listening port…",
         Err(message) => *message,
     };
-    let options = ports
-        .unwrap_or_default()
-        .into_iter()
-        .map(|port| option(value = port.to_string(), "{port}"));
+    let options = ports.unwrap_or_default().into_iter().map(|listener| {
+        let label = listener
+            .process_name
+            .map(|process_name| format!("{} ({process_name})", listener.port))
+            .unwrap_or_else(|| listener.port.to_string());
+        option(value = listener.port.to_string(), "{label}")
+    });
     tag(
         id = tag_id,
         aria_label = "Listening destination ports",

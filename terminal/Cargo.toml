@@ -40,6 +40,7 @@ lru = { workspace = true, optional = true }
 lzma-rust2 = { workspace = true, optional = true }
 mimalloc = { workspace = true, optional = true }
 nameth = { workspace = true }
+netstat2 = { workspace = true, optional = true }
 nix = { workspace = true, optional = true, features = ["signal"] }
 notify = { workspace = true, optional = true }
 oid-registry = { workspace = true, optional = true }
@@ -55,6 +56,7 @@ rpassword = { workspace = true, optional = true }
 rustls-native-certs = { workspace = true, optional = true }
 scopeguard = { workspace = true, optional = true }
 semver = { workspace = true, optional = true }
+sysinfo = { workspace = true, optional = true }
 serde = { workspace = true }
 serde-saphyr = { workspace = true, optional = true }
 serde-wasm-bindgen = { workspace = true, optional = true }
@@ -312,7 +314,13 @@ port-forward-client = [
   "web-sys/HtmlSelectElement",
   "web-sys/KeyboardEvent",
 ]
-port-forward-server = ["port-forward", "remote-fn-unary", "server"]
+port-forward-server = [
+  "dep:netstat2",
+  "dep:sysinfo",
+  "port-forward",
+  "remote-fn-unary",
+  "server",
+]
 
 logs-panel = []
 logs-panel-client = [

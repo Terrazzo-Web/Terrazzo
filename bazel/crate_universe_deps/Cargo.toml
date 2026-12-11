@@ -30,6 +30,7 @@ lru = { workspace = true }
 lzma-rust2 = { workspace = true }
 mimalloc = { workspace = true }
 mime_guess = { workspace = true }
+netstat2 = { workspace = true }
 nix = { workspace = true, features = ["signal"] }
 notify = { workspace = true }
 oid-registry = { workspace = true }
@@ -52,6 +53,7 @@ serde-wasm-bindgen = { workspace = true }
 sha2 = { workspace = true }
 simple_asn1 = { workspace = true }
 static_assertions = { workspace = true }
+sysinfo = { workspace = true }
 tantivy = { workspace = true }
 tar = { workspace = true }
 thiserror = { workspace = true }

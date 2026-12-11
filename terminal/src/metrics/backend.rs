@@ -24,12 +24,22 @@ static METRICS: [AtomicI64; Metric::MetricsCount.index()] =
     [const { AtomicI64::new(0) }; Metric::MetricsCount.index()];
 
 impl Metric {
+    #[inline]
+    pub fn incr_by(self, count: i64) {
+        METRICS[self.index()].fetch_add(count, Relaxed);
+    }
+    #[inline]
     pub fn incr(self) {
-        METRICS[self.index()].fetch_add(1, Relaxed);
+        self.incr_by(1);
     }
 
+    #[inline]
+    pub fn decr_by(self, count: i64) {
+        self.incr_by(-count);
+    }
+    #[inline]
     pub fn decr(self) {
-        METRICS[self.index()].fetch_add(-1, Relaxed);
+        self.decr_by(1);
     }
 
     pub fn values() -> [(Metric, i64); Metric::MetricsCount.index()] {

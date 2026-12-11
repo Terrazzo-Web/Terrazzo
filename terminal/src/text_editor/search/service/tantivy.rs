@@ -178,7 +178,9 @@ struct WatcherState {
 impl Drop for RepositoryIndex {
     fn drop(&mut self) {
         // Stop event delivery and release the watcher's sender before closing the writer.
-        self.watcher.get_mut().unwrap().take();
+        if let Some(watcher) = self.watcher.get_mut().unwrap().take() {
+            Metric::NotifyWatches.decr_by(watcher.directories.len() as i64);
+        }
         let mut indexes = ACTIVE_INDEXES.lock().unwrap();
         if indexes
             .get(self.root.as_ref())

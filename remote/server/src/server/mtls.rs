@@ -425,7 +425,9 @@ mod tests {
                     .unwrap();
                 let mut roots = rustls::RootCertStore::empty();
                 roots.add(cert.clone()).unwrap();
-                let client = rustls::ClientConfig::builder_with_protocol_versions(&[version])
+                let client = rustls::ClientConfig::builder_with_provider(crypto_provider().clone())
+                    .with_protocol_versions(&[version])
+                    .unwrap()
                     .with_root_certificates(roots);
                 let client = if present_certificate {
                     client

@@ -1,8 +1,11 @@
 #![cfg(feature = "client")]
 
+use std::cell::RefCell;
 use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::Ordering::SeqCst;
 
 use terrazzo::prelude::*;
 
@@ -25,6 +28,8 @@ pub(super) struct TextEditorManager {
     pub tile: TilePtr,
     pub remote: Remote,
     pub path: FilePath<XSignal<Arc<Path>>>,
+    pub file_history: XSignal<Vec<Arc<Path>>>,
+    pub while_prev_nav: AtomicBool,
     pub force_edit_path: XSignal<bool>,
     pub editor_state: XSignal<EditorState>,
     pub show_editor_diff: XSignal<bool>,
@@ -57,6 +62,42 @@ pub(super) enum EditorState {
 }
 
 impl TextEditorManager {
+    pub(super) fn track_file_history(self: &Ptr<Self>) -> Consumers {
+        let previous = RefCell::new(self.path.as_ref().map(|path| path.get_value_untracked()));
+        let manager = self.clone();
+        self.path.file.add_subscriber(move |file| {
+            let path = FilePath {
+                base: manager.path.base.get_value_untracked(),
+                file,
+            };
+            let previous = previous.replace(path.clone());
+            let while_prev_nav = manager.while_prev_nav.swap(false, SeqCst);
+            if previous.base != path.base {
+                manager.file_history.set(vec![]);
+            } else if !while_prev_nav && previous.file != path.file {
+                manager.file_history.update(|history| {
+                    let mut history = history.iter().take(100).cloned().collect::<Vec<_>>();
+                    history.push(previous.file);
+                    Some(history)
+                });
+            }
+        })
+    }
+
+    pub(super) fn navigate_to_previous_file(&self) {
+        let previous = self.file_history.update(|history| {
+            let mut history = history.clone();
+            let previous = history.pop();
+            previous.is_some().then_some(history).and_return(previous)
+        });
+        if let Some(previous) = previous {
+            self.flush_editor();
+            self.while_prev_nav.store(true, SeqCst);
+            // Force a notification so the registration always clears the guard.
+            self.path.file.force(previous);
+        }
+    }
+
     pub(super) fn flush_editor(&self) {
         let flush = self.flush_editor.borrow().clone();
         if let Some(flush) = flush {

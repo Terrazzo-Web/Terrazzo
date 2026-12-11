@@ -78,6 +78,7 @@ ASSETS = [
     "assets/icons/port-forward-loading.svg",
     "assets/icons/port-forward-pending.svg",
     "assets/icons/port-forward-synchronized.svg",
+    "assets/icons/previous-file.svg",
     "assets/icons/regex.svg",
     "assets/icons/search.svg",
     "assets/icons/send-fill.svg",

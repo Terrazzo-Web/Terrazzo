@@ -40,6 +40,7 @@ use tantivy::schema::STRING;
 use tantivy::schema::Schema;
 use tantivy::schema::TEXT;
 use tantivy::schema::Value as _;
+use terrazzo::autoclone;
 use tokio::sync::mpsc;
 use tokio::sync::oneshot;
 use tracing::Instrument as _;
@@ -237,25 +238,25 @@ impl RepositoryIndex {
         });
 
         tokio::spawn(forward_commands_to_blocking_writer(
-            root.clone(),
-            repository.settings.cache_dir.clone(),
-            fields,
+            repository.clone(),
             writer,
-            reader,
             fingerprints,
-            last_full_reconcile,
             rx,
         ));
         Ok(repository)
     }
 
+    #[autoclone]
     async fn initialize(
         root: Arc<Path>,
         settings: IndexSettings,
     ) -> Result<Arc<Self>, SearchIndexError> {
         let repository = Self::open_index_and_start_writer(root.clone(), settings).await?;
-        let index_to_watch = repository.clone();
-        tokio::task::spawn_blocking(move || index_to_watch.install_watcher()).await??;
+        tokio::task::spawn_blocking(move || {
+            autoclone!(repository);
+            repository.install_watcher()
+        })
+        .await??;
         repository.full_reconcile(ReconcileKind::First).await?;
         ACTIVE_INDEXES
             .lock()
@@ -620,13 +621,9 @@ fn load_fingerprints(
 
 #[allow(clippy::too_many_arguments)]
 async fn forward_commands_to_blocking_writer(
-    root: Arc<Path>,
-    cache_dir: Arc<Path>,
-    fields: IndexFields,
+    repository: Arc<RepositoryIndex>,
     writer: IndexWriter,
-    reader: IndexReader,
     fingerprints: HashMap<PathBuf, Fingerprint>,
-    last_full_reconcile: Arc<Mutex<Option<Instant>>>,
     mut incoming_commands: mpsc::UnboundedReceiver<WriterCommand>,
 ) {
     // The async task owns the blocking writer's input, so shutdown closes it even
@@ -635,13 +632,9 @@ async fn forward_commands_to_blocking_writer(
     let runtime_handle = tokio::runtime::Handle::current();
     let blocking_writer = tokio::task::spawn_blocking(move || {
         run_blocking_index_writer(
-            root,
-            cache_dir,
-            fields,
+            repository,
             writer,
-            reader,
             fingerprints,
-            last_full_reconcile,
             pending_writer_commands,
             runtime_handle,
         );
@@ -659,13 +652,9 @@ async fn forward_commands_to_blocking_writer(
 
 #[allow(clippy::too_many_arguments)]
 fn run_blocking_index_writer(
-    root: Arc<Path>,
-    cache_dir: Arc<Path>,
-    fields: IndexFields,
+    repository: Arc<RepositoryIndex>,
     mut writer: IndexWriter,
-    reader: IndexReader,
     mut fingerprints: HashMap<PathBuf, Fingerprint>,
-    last_full_reconcile: Arc<Mutex<Option<Instant>>>,
     mut rx: mpsc::UnboundedReceiver<WriterCommand>,
     runtime: tokio::runtime::Handle,
 ) {
@@ -678,13 +667,9 @@ fn run_blocking_index_writer(
             } => {
                 runtime.block_on(
                     full_reconcile(
-                        &root,
-                        &cache_dir,
-                        fields,
+                        &repository,
                         &mut writer,
-                        &reader,
                         &mut fingerprints,
-                        &last_full_reconcile,
                         reconcile_kind,
                         reply,
                     )
@@ -697,10 +682,8 @@ fn run_blocking_index_writer(
             } => {
                 let _span = info_span!("Reconcile", ?path).entered();
                 reconcile(
-                    &root,
-                    fields,
+                    &repository,
                     &mut writer,
-                    &reader,
                     &mut fingerprints,
                     path,
                     add_if_missing,
@@ -711,13 +694,9 @@ fn run_blocking_index_writer(
 }
 
 async fn full_reconcile(
-    root: &Arc<Path>,
-    cache_dir: &Arc<Path>,
-    fields: IndexFields,
+    repository: &RepositoryIndex,
     writer: &mut IndexWriter,
-    reader: &IndexReader,
     fingerprints: &mut HashMap<PathBuf, Fingerprint>,
-    last_full_reconcile: &Arc<Mutex<Option<Instant>>>,
     reconcile_kind: ReconcileKind,
     reply: oneshot::Sender<Result<HashSet<PathBuf>, Arc<SearchIndexError>>>,
 ) {
@@ -725,7 +704,7 @@ async fn full_reconcile(
     info!("Start");
     defer!(info!("End"));
     let result = async {
-        let paths = super::utils::git_files(root.clone(), root.clone())
+        let paths = super::utils::git_files(repository.root.clone(), repository.root.clone())
             .await
             .map_err(|error| SearchIndexError::GitFiles(error.to_string()))?;
         let paths = match reconcile_kind {
@@ -751,40 +730,41 @@ async fn full_reconcile(
             if index % 64 == 0 {
                 tokio::task::yield_now().await;
             }
-            if !root.join(&path).starts_with(cache_dir.as_ref()) {
+            if !Path::starts_with(
+                &repository.root.join(&path),
+                repository.settings.cache_dir.as_ref(),
+            ) {
                 indexable_paths.insert(path);
             }
         }
         let paths = indexable_paths;
-        reconcile_all(root, fields, writer, reader, fingerprints, &paths)?;
+        reconcile_all(repository, writer, fingerprints, &paths)?;
         Ok(paths)
     }
     .await
     .map_err(Arc::new);
     if result.is_ok() {
-        *last_full_reconcile.lock().unwrap() = Some(Instant::now());
+        *repository.last_full_reconcile.lock().unwrap() = Some(Instant::now());
     }
     let _ = reply.send(result);
     info!("Elapsed: {}", humantime::format_duration(start.elapsed()))
 }
 
 fn reconcile(
-    root: &Arc<Path>,
-    fields: IndexFields,
+    repository: &RepositoryIndex,
     writer: &mut IndexWriter,
-    reader: &IndexReader,
     fingerprints: &mut HashMap<PathBuf, Fingerprint>,
     path: PathBuf,
     add_if_missing: bool,
 ) {
     debug!("Start");
     defer!(debug!("End"));
-    let result = reconcile_one(root, fields, writer, fingerprints, &path, add_if_missing).and_then(
+    let result = reconcile_one(repository, writer, fingerprints, &path, add_if_missing).and_then(
         |changed| {
             if changed {
                 debug!("Updated index");
                 writer.commit()?;
-                reader.reload()?;
+                repository.reader.reload()?;
             } else {
                 debug!("Ignored");
             }
@@ -817,16 +797,14 @@ async fn collect_paths(
 }
 
 fn reconcile_all(
-    root: &Path,
-    fields: IndexFields,
+    repository: &RepositoryIndex,
     writer: &mut IndexWriter,
-    reader: &IndexReader,
     fingerprints: &mut HashMap<PathBuf, Fingerprint>,
     paths: &HashSet<PathBuf>,
 ) -> Result<(), SearchIndexError> {
     let mut changed = false;
     for path in paths {
-        changed |= reconcile_one(root, fields, writer, fingerprints, path, true)?;
+        changed |= reconcile_one(repository, writer, fingerprints, path, true)?;
     }
     let deleted: Vec<_> = fingerprints
         .keys()
@@ -834,20 +812,22 @@ fn reconcile_all(
         .cloned()
         .collect();
     for path in deleted {
-        writer.delete_term(Term::from_field_text(fields.path, &path.to_string_lossy()));
+        writer.delete_term(Term::from_field_text(
+            repository.fields.path,
+            &path.to_string_lossy(),
+        ));
         fingerprints.remove(&path);
         changed = true;
     }
     if changed {
         writer.commit()?;
-        reader.reload()?;
+        repository.reader.reload()?;
     }
     Ok(())
 }
 
 fn reconcile_one(
-    root: &Path,
-    fields: IndexFields,
+    repository: &RepositoryIndex,
     writer: &mut IndexWriter,
     fingerprints: &mut HashMap<PathBuf, Fingerprint>,
     path: &Path,
@@ -857,12 +837,12 @@ fn reconcile_one(
     if previous.is_none() && !add_if_missing {
         return Ok(false);
     }
-    let full_path = root.join(path);
+    let full_path = repository.root.join(path);
     let metadata = match std::fs::metadata(&full_path) {
         Ok(metadata) if metadata.is_file() => metadata,
-        Ok(_) => return remove_document(writer, fields, fingerprints, path),
+        Ok(_) => return remove_document(writer, repository.fields, fingerprints, path),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return remove_document(writer, fields, fingerprints, path);
+            return remove_document(writer, repository.fields, fingerprints, path);
         }
         Err(error) => return Err(error.into()),
     };
@@ -876,16 +856,19 @@ fn reconcile_one(
     let body = match std::fs::read_to_string(&full_path) {
         Ok(body) => body,
         Err(error) if error.kind() == std::io::ErrorKind::InvalidData => {
-            return remove_document(writer, fields, fingerprints, path);
+            return remove_document(writer, repository.fields, fingerprints, path);
         }
         Err(error) => return Err(error.into()),
     };
-    writer.delete_term(Term::from_field_text(fields.path, &path.to_string_lossy()));
+    writer.delete_term(Term::from_field_text(
+        repository.fields.path,
+        &path.to_string_lossy(),
+    ));
     writer.add_document(tantivy::doc!(
-        fields.path => path.to_string_lossy().into_owned(),
-        fields.body => body,
-        fields.size => fingerprint.size,
-        fields.modified => fingerprint.modified,
+        repository.fields.path => path.to_string_lossy().into_owned(),
+        repository.fields.body => body,
+        repository.fields.size => fingerprint.size,
+        repository.fields.modified => fingerprint.modified,
     ))?;
     fingerprints.insert(path.to_owned(), fingerprint);
     Ok(true)

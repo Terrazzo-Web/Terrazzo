@@ -25,6 +25,7 @@ use rustls::server::danger::ClientCertVerifier;
 use tokio::sync::watch;
 use tower::Service;
 use tracing::warn;
+use trz_gateway_common::crypto_provider::crypto_provider;
 
 use super::gateway_config::mtls::MtlsConfigPtr;
 use super::http_or_https::PeekStream;
@@ -100,8 +101,7 @@ impl ClientCertVerifier for PinnedClientVerifier {
             message,
             cert,
             dss,
-            &trz_gateway_common::crypto_provider::crypto_provider()
-                .signature_verification_algorithms,
+            &crypto_provider().signature_verification_algorithms,
         )
     }
 
@@ -115,13 +115,12 @@ impl ClientCertVerifier for PinnedClientVerifier {
             message,
             cert,
             dss,
-            &trz_gateway_common::crypto_provider::crypto_provider()
-                .signature_verification_algorithms,
+            &crypto_provider().signature_verification_algorithms,
         )
     }
 
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-        trz_gateway_common::crypto_provider::crypto_provider()
+        crypto_provider()
             .signature_verification_algorithms
             .supported_schemes()
     }
@@ -161,7 +160,9 @@ impl<S: Send + 'static> Accept<PeekStream, S> for HostnameTlsAcceptor {
                 });
                 let mtls = policy.clone();
                 let config = if let Some(policy) = policy {
-                    let mut config = ServerConfig::builder()
+                    let mut config = ServerConfig::builder_with_provider(crypto_provider().clone())
+                        .with_safe_default_protocol_versions()
+                        .map_err(std::io::Error::other)?
                         .with_client_cert_verifier(Arc::new(PinnedClientVerifier {
                             sha256: policy.mtls_client_sha256.clone(),
                             client_cn: policy.mtls_client_cn.clone(),
@@ -258,6 +259,7 @@ mod tests {
     use axum::body::Body;
     use axum::routing::get;
     use tower::ServiceExt as _;
+    use trz_gateway_common::crypto_provider::crypto_provider;
 
     use super::*;
 
@@ -396,7 +398,7 @@ mod tests {
         let cert = CertificateDer::from(cert.build().to_der().unwrap());
         let key = key.private_key_to_pkcs8().unwrap();
         let private_key = || PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key.clone()));
-        trz_gateway_common::crypto_provider::crypto_provider();
+        crypto_provider();
 
         // Exercise both the configured fingerprint and CN on real TLS handshakes.
         let sha256 = certificate_sha256(cert.as_ref());
@@ -415,7 +417,9 @@ mod tests {
                     client_cn: client_cn.into(),
                     sha256: pin.into(),
                 };
-                let config = ServerConfig::builder()
+                let config = ServerConfig::builder_with_provider(crypto_provider().clone())
+                    .with_safe_default_protocol_versions()
+                    .unwrap()
                     .with_client_cert_verifier(Arc::new(verifier))
                     .with_single_cert(vec![cert.clone()], private_key())
                     .unwrap();

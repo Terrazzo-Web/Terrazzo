@@ -6,6 +6,9 @@ use std::sync::Arc;
 use std::sync::LazyLock;
 use std::sync::Mutex;
 use std::sync::RwLock;
+use std::sync::Weak;
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::Ordering::SeqCst;
 use std::time::Duration;
 use std::time::Instant;
 use std::time::SystemTime;
@@ -45,6 +48,7 @@ use tokio::sync::mpsc;
 use tokio::sync::oneshot;
 use tracing::Instrument as _;
 use tracing::debug;
+use tracing::debug_span;
 use tracing::info;
 use tracing::info_span;
 use tracing::warn;
@@ -106,6 +110,17 @@ pub struct RepositoryIndex {
     watcher: Mutex<Option<WatcherState>>,
     query_concurrency_limit: Arc<tokio::sync::Semaphore>,
     watcher_update_lock: tokio::sync::Mutex<()>,
+    is_active: AtomicBool,
+}
+
+impl Drop for RepositoryIndex {
+    fn drop(&mut self) {
+        debug!(root = %self.root.display(), "Dropping RepositoryIndex");
+        let Some(weak) = ACTIVE_INDEXES.lock().unwrap().remove(self.root.as_ref()) else {
+            return;
+        };
+        assert_eq!(0, weak.strong_count());
+    }
 }
 
 struct WatcherState {
@@ -207,6 +222,7 @@ pub enum ReconcileKind {
 }
 
 impl RepositoryIndex {
+    #[autoclone]
     async fn open_index_and_start_writer(
         root: Arc<Path>,
         settings: IndexSettings,
@@ -214,11 +230,11 @@ impl RepositoryIndex {
         let cache_dir: Arc<Path> = root.join(&settings.cache_dir).into();
         tokio::fs::create_dir_all(&cache_dir).await?;
 
-        let index_directory = cache_dir.clone();
         let (index, reader, fields, writer, fingerprints) =
             tokio::task::spawn_blocking(move || {
+                autoclone!(cache_dir);
                 let (schema, fields) = make_schema();
-                let directory = MmapDirectory::open(&index_directory)?;
+                let directory = MmapDirectory::open(&cache_dir)?;
                 let index = Index::open_or_create(directory, schema)?;
                 let reader = index.reader()?;
                 let fingerprints = load_fingerprints(&reader, fields)?;
@@ -241,15 +257,47 @@ impl RepositoryIndex {
             watcher: Mutex::new(None),
             query_concurrency_limit: Arc::new(tokio::sync::Semaphore::new(2)),
             watcher_update_lock: tokio::sync::Mutex::new(()),
+            is_active: AtomicBool::new(false),
         });
 
         tokio::spawn(forward_commands_to_blocking_writer(
-            repository.clone(),
+            Arc::downgrade(&repository),
             writer,
             fingerprints,
             rx,
         ));
+
+        tokio::spawn(repository.monitor_is_active(cache_dir));
+
         Ok(repository)
+    }
+
+    fn monitor_is_active(
+        self: &Arc<Self>,
+        cache_dir: Arc<Path>,
+    ) -> impl Future<Output = ()> + 'static {
+        let repository = self.clone();
+        let span = debug_span!(
+            "Polling active RepositoryIndex",
+            root = %repository.root.display()
+        );
+        async move {
+            loop {
+                debug!("Tick");
+                tokio::time::sleep(if cfg!(debug_assertions) {
+                    Duration::from_mins(5)
+                } else {
+                    Duration::from_hours(3)
+                })
+                .await;
+                if !repository.is_active.swap(false, SeqCst) {
+                    let found = INDEXES.lock().unwrap().remove(cache_dir.as_ref()).is_some();
+                    debug!(found, "Inative");
+                    return;
+                }
+            }
+        }
+        .instrument(span)
     }
 
     #[autoclone]
@@ -277,6 +325,7 @@ impl RepositoryIndex {
         input: &str,
         limit: usize,
     ) -> Result<Vec<PathBuf>, SearchIndexError> {
+        self.is_active.store(true, SeqCst);
         let permit = self
             .query_concurrency_limit
             .clone()
@@ -329,6 +378,7 @@ impl RepositoryIndex {
         base: &Path,
         limit: usize,
     ) -> Result<Vec<PathBuf>, SearchIndexError> {
+        self.is_active.store(true, SeqCst);
         let permit = self
             .query_concurrency_limit
             .clone()
@@ -476,6 +526,7 @@ impl RepositoryIndex {
             watcher,
             directories: HashSet::from([self.root.to_path_buf()]),
         });
+        Metric::NotifyWatches.incr();
         Ok(())
     }
 
@@ -530,8 +581,9 @@ impl RepositoryIndex {
                 if let Err(error) = state.watcher.unwatch(&directory) {
                     debug!(%error, ?directory, "Failed to remove stale search index watch");
                 }
-                state.directories.remove(&directory);
-                Metric::NotifyWatches.decr();
+                if state.directories.remove(&directory) {
+                    Metric::NotifyWatches.decr();
+                }
             }
             Ok::<_, SearchIndexError>(())
         })
@@ -626,9 +678,8 @@ fn load_fingerprints(
     Ok(fingerprints)
 }
 
-#[allow(clippy::too_many_arguments)]
 async fn forward_commands_to_blocking_writer(
-    repository: Arc<RepositoryIndex>,
+    repository: Weak<RepositoryIndex>,
     writer: IndexWriter,
     fingerprints: HashMap<PathBuf, Fingerprint>,
     mut incoming_commands: mpsc::UnboundedReceiver<WriterCommand>,
@@ -657,9 +708,8 @@ async fn forward_commands_to_blocking_writer(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn run_blocking_index_writer(
-    repository: Arc<RepositoryIndex>,
+    repository: Weak<RepositoryIndex>,
     mut writer: IndexWriter,
     mut fingerprints: HashMap<PathBuf, Fingerprint>,
     mut rx: mpsc::UnboundedReceiver<WriterCommand>,
@@ -667,6 +717,9 @@ fn run_blocking_index_writer(
 ) {
     let _span = info_span!("Tantivy Index").entered();
     while let Some(command) = rx.blocking_recv() {
+        let Some(repository) = repository.upgrade() else {
+            break;
+        };
         match command {
             WriterCommand::FullReconcile {
                 reconcile_kind,

@@ -79,7 +79,10 @@ mod tests {
             file: Arc::<Path>::from(Path::new("certificate.PFX")),
         };
         std::fs::write(path.full_path(), &data).unwrap();
-        let file = service::load_file(path.clone()).await.unwrap().unwrap();
+        let file = service::load_file(path.clone(), 2000)
+            .await
+            .unwrap()
+            .unwrap();
         let File::TextFile {
             content,
             read_only,

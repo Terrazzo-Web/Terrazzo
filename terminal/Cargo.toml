@@ -124,14 +124,16 @@ server-all = [
   "logs-panel-server",
   "metrics-server",
   "port-forward-server",
+  "rdp-server",
   "terminal-server",
-  "text-editor-server","rdp-server",
+  "text-editor-server",
 ]
 client-all = [
-  "converter-client","rdp-client",
+  "converter-client",
   "logs-panel-client",
   "metrics-client",
   "port-forward-client",
+  "rdp-client",
   "terminal-client",
   "text-editor-client",
 ]

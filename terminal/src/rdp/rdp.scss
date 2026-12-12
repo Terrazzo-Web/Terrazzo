@@ -1,0 +1,29 @@
+.outer {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
+.header {
+    @include trz-header;
+    flex-wrap: wrap;
+    h2 { margin: 0; font: inherit; }
+}
+
+.settings {
+    @include trz-header;
+    flex-wrap: wrap;
+    gap: var(--padding);
+    label { display: flex; align-items: center; gap: 0.3em; }
+    input { min-width: 0; max-width: 12em; }
+    input[type="number"] { width: 5em; }
+}
+
+.body {
+    flex: 1;
+    min-height: 0;
+    padding: var(--padding);
+    display: grid;
+    place-items: center;
+}

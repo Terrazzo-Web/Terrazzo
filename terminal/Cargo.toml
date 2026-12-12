@@ -258,6 +258,16 @@ text-editor-server = [
   "tiles-state-server",
 ]
 
+rdp = []
+rdp-client = [
+  "client",
+  "dep:web-sys",
+  "rdp",
+  "remotes-ui",
+  "web-sys/HtmlInputElement",
+]
+rdp-server = ["rdp", "server"]
+
 metrics = []
 metrics-client = [
   "client",

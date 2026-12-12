@@ -2,7 +2,7 @@
 
 load("//bazel/feature_deps:feature_deps_rules.bzl", "base_compute_srcs")
 
-_ALL_FEATURES = ["bazel", "client", "client-all", "client-prod", "concise-traces", "converter", "converter-client", "converter-server", "debug", "diagnostics", "logs-panel", "logs-panel-client", "logs-panel-server", "max-level-debug", "max-level-info", "metrics", "metrics-client", "metrics-server", "no_wasm_build", "port-forward", "port-forward-client", "port-forward-server", "prod", "remote-fn", "remote-fn-streaming", "remote-fn-unary", "remotes-ui", "rustdoc", "server", "server-all", "terminal", "terminal-client", "terminal-server", "text-editor", "text-editor-client", "text-editor-server", "tiles-state", "tiles-state-client", "tiles-state-server"]
+_ALL_FEATURES = ["bazel", "client", "client-all", "client-prod", "concise-traces", "converter", "converter-client", "converter-server", "debug", "diagnostics", "logs-panel", "logs-panel-client", "logs-panel-server", "max-level-debug", "max-level-info", "metrics", "metrics-client", "metrics-server", "no_wasm_build", "port-forward", "port-forward-client", "port-forward-server", "prod", "rdp", "rdp-client", "rdp-server", "remote-fn", "remote-fn-streaming", "remote-fn-unary", "remotes-ui", "rustdoc", "server", "server-all", "terminal", "terminal-client", "terminal-server", "text-editor", "text-editor-client", "text-editor-server", "tiles-state", "tiles-state-client", "tiles-state-server"]
 BAZEL_DEPS = []
 BAZEL_FEATURES = ["bazel"]
 CLIENT_DEPS = [
@@ -172,6 +172,12 @@ SERVER_ALL_DEPS = CONVERTER_SERVER_DEPS + LOGS_PANEL_SERVER_DEPS + METRICS_SERVE
 SERVER_ALL_FEATURES = CONVERTER_SERVER_FEATURES + LOGS_PANEL_SERVER_FEATURES + METRICS_SERVER_FEATURES + PORT_FORWARD_SERVER_FEATURES + TERMINAL_SERVER_FEATURES + TEXT_EDITOR_SERVER_FEATURES + ["server-all"]
 PROD_DEPS = MAX_LEVEL_INFO_DEPS + SERVER_ALL_DEPS
 PROD_FEATURES = MAX_LEVEL_INFO_FEATURES + SERVER_ALL_FEATURES + ["prod"]
+RDP_DEPS = []
+RDP_FEATURES = ["rdp"]
+RDP_CLIENT_DEPS = CLIENT_DEPS + RDP_DEPS + REMOTES_UI_DEPS + ["@crates//:web-sys"]
+RDP_CLIENT_FEATURES = CLIENT_FEATURES + RDP_FEATURES + REMOTES_UI_FEATURES + ["rdp-client"]
+RDP_SERVER_DEPS = RDP_DEPS + SERVER_DEPS
+RDP_SERVER_FEATURES = RDP_FEATURES + SERVER_FEATURES + ["rdp-server"]
 RUSTDOC_DEPS = []
 RUSTDOC_FEATURES = ["rustdoc"]
 _EXCLUSION_MAP = [
@@ -193,6 +199,8 @@ _EXCLUSION_MAP = [
     {"feature": "port-forward-client", "delta": []},
     {"feature": "port-forward-server", "delta": []},
     {"feature": "prod", "delta": []},
+    {"feature": "rdp-client", "delta": []},
+    {"feature": "rdp-server", "delta": []},
     {"feature": "remotes-ui", "delta": []},
     {"feature": "rustdoc", "delta": []},
     {"feature": "server-all", "delta": []},
@@ -204,16 +212,17 @@ _EXCLUSION_MAP = [
     {"feature": "tiles-state-client", "delta": []},
     {"feature": "tiles-state-server", "delta": []},
     {"feature": "metrics", "delta": [261]},
-    {"feature": "remote-fn-streaming", "delta": [-259, 90, 9]},
-    {"feature": "remote-fn", "delta": [89, 108, 6, 569]},
-    {"feature": "remote-fn-unary", "delta": [-567, -106, 10]},
+    {"feature": "rdp", "delta": [-259, 306, 2]},
+    {"feature": "remote-fn-streaming", "delta": [-308, 2, 90, 9]},
+    {"feature": "remote-fn", "delta": [89, 108, 7, 573]},
+    {"feature": "remote-fn-unary", "delta": [-571, -119, -106, 10]},
     {"feature": "converter", "delta": [-118, 6, 176, 2, 182, 15]},
     {"feature": "logs-panel", "delta": [-210, 15, -178, 2, 240, 4, 250, 5]},
     {"feature": "port-forward", "delta": [-258, 5, -246, 4, 74, 7, 270, 4, 280, 4]},
-    {"feature": "terminal", "delta": [-286, 4, -276, 4, -86, 7, 288, 2, 294, 6, 308, 4, 318, 22, 511, 571]},
-    {"feature": "text-editor", "delta": [-569, -360, 22, -314, 4, -304, 6, -290, 2, 52, 11, 128, 3, 232, 3, 364, 21, 408, 16, 444, 33]},
-    {"feature": "client", "delta": [-484, 4, -466, 2, -458, 6, -443, -438, 16, -403, -400, 2, -394, 6, -380, 9, -132, 3, -72, 11, 3, 6, 2, 212, 3, 220, 6, 241, 245, 310, 3, 342, 3, 352, 5, 541, 545, 553, 565, 571]},
-    {"feature": "server", "delta": [-569, -563, -551, -543, -539, -510, 13, -476, 5, -462, 2, -445, -401, -395, -381, -360, 5, -346, 3, -314, 3, -243, -239, -236, 9, -216, 3, -8, 2, -1, 16, 3, 34, 62, 160, 8, 184, 13, 263, 273, 288, 2, 294, 6, 318, 12, 351, 373, 381, 384, 3, 392, 2, 401, 450, 5, 567]},
+    {"feature": "terminal", "delta": [-286, 4, -276, 4, -86, 7, 288, 2, 294, 6, 312, 4, 322, 22, 515, 575]},
+    {"feature": "text-editor", "delta": [-573, -364, 22, -318, 4, -304, 6, -290, 2, 52, 11, 128, 3, 232, 3, 368, 21, 412, 16, 448, 33]},
+    {"feature": "server", "delta": [-514, 26, -452, 3, -442, 16, -408, 2, -402, 2, -393, -385, -382, 3, -374, 4, -236, 3, 16, 3, 34, 9, 74, 27, 134, 12, 160, 8, 184, 13, 263, 273, 288, 2, 294, 6, 322, 12, 355, 571]},
+    {"feature": "client", "delta": [-569, -462, 5, -403, -398, 2, -392, 3, -383, -375, -353, -344, 12, -304, 6, -290, 2, -271, -261, -208, 13, -174, 8, -156, 62, -20, 3, 3, 6, 2, 212, 3, 220, 9, 241, 245, 309, 314, 3, 346, 3, 356, 5, 387, 401, 407, 451, 464, 2, 472, 5, 490, 13, 545, 549, 557, 569, 575]},
 ]
 
 def compute_srcs(features):

@@ -118,7 +118,14 @@ fn install_icons() {
     }
 
     #[cfg(feature = "metrics")]
-    install_icon(super::icons::bar_chart());
+    {
+        install_icon(super::icons::bar_chart());
+    }
+
+    #[cfg(feature = "rdp")]
+    {
+        install_icon(super::icons::rdp());
+    }
 
     #[cfg(any(feature = "converter", feature = "text-editor"))]
     {

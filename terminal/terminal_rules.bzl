@@ -83,7 +83,7 @@ def terminal_rules(
     )
 
     server_assets_common = [
-        ASSETS,
+        ASSETS + (["assets/icons/rdp.svg"] if "rdp" in server_features else []),
         {
             "targets": [":terminal_scss"],
             "prefix": "target/css",

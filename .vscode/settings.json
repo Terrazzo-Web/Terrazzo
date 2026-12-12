@@ -10,5 +10,6 @@
         "server-all",
         "no_wasm_build",
     ],
+    "rust-analyzer.cfg.setTest": false,
     "protobuf.protoc.path": "/usr/bin/protoc",
 }

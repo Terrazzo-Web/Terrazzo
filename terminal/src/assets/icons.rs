@@ -59,6 +59,7 @@ declare_icon!(mic_mute_fill, "/icons/mic-mute-fill.svg"; any(feature = "terminal
 declare_icon!(new_file, "/icons/file-earmark-plus.svg"; feature = "text-editor");
 declare_icon!(new_folder, "/icons/folder-plus.svg"; feature = "text-editor");
 declare_icon!(paragraph, "/icons/paragraph.svg"; any(feature = "terminal", feature = "text-editor"));
+declare_icon!(previous_file, "/icons/previous-file.svg"; feature = "text-editor");
 declare_icon!(port_forward_loading,"/icons/port-forward-loading.svg"; feature = "port-forward");
 declare_icon!(port_forward_pending,"/icons/port-forward-pending.svg"; feature = "port-forward");
 declare_icon!(port_forward_synchronized,"/icons/port-forward-synchronized.svg"; feature = "port-forward");

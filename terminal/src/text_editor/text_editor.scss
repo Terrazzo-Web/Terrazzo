@@ -116,6 +116,32 @@ div.text_editor {
             margin-right: var(--padding);
         }
 
+        button.previous-file {
+            display: inline-flex;
+            align-items: center;
+            flex-shrink: 0;
+            border: 0;
+            padding: 3px;
+            margin: 0 var(--padding);
+            background: transparent;
+            cursor: pointer;
+
+            img {
+                @include trz-icon2;
+            }
+
+            &:disabled {
+                opacity: 0.3;
+                cursor: default;
+            }
+
+            &:enabled:hover {
+                background-color: var(--link-color);
+            }
+
+            @include trz-bg-transition;
+        }
+
         img.refresh-editor {
             @include trz-icon;
 

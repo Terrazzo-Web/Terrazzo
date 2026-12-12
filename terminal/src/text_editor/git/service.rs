@@ -26,9 +26,9 @@ remote_fn_service::unary::declare_remote_fn!(
     Arc<Path>,
     Option<Vec<FileMetadata>>,
     |server, base| {
-        let max_files_list = server.config().server.borrow().max_files_list;
+        let config = server.config().clone();
         async move {
-            match git_diff_ls::run(&base, max_files_list).await {
+            match git_diff_ls::run(&base, config).await {
                 Ok(files) => Ok(Some(files)),
                 Err(GitDiffLsError::NotGit) => Ok(None),
                 Err(error) => Err(GrpcError::from(error)),
@@ -73,6 +73,8 @@ mod git_diff_ls {
     use tokio::process::Command;
     use tracing::debug;
 
+    use crate::backend::config::DynConfig;
+
     use super::FileMetadata;
     use super::GitDiffLsError;
     use super::git_repo_root;
@@ -84,10 +86,11 @@ mod git_diff_ls {
     async fn files(
         base: &Path,
         paths: HashSet<PathBuf>,
-        max_files_list: usize,
+        config: Arc<DynConfig>,
     ) -> Vec<FileMetadata> {
         let mut gids = HashMap::new();
         let mut uids = HashMap::new();
+        let max_files_list = config.server.borrow().max_files_list;
         let mut files = Vec::with_capacity(paths.len().min(max_files_list));
         let mut paths = paths.into_iter().collect::<Vec<_>>();
         paths.sort();

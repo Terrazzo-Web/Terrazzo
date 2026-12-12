@@ -83,7 +83,7 @@ def terminal_rules(
     )
 
     server_assets_common = [
-        ASSETS  ,
+        ASSETS,
         {
             "targets": [":terminal_scss"],
             "prefix": "target/css",

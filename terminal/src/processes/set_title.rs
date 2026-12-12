@@ -20,6 +20,8 @@ pub fn set_title(
         });
     };
     entry.0.title = new_title;
+    drop(entry);
+    crate::processes::persistence::save();
     Ok(())
 }
 

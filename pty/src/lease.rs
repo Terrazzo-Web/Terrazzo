@@ -270,7 +270,7 @@ mod tests {
         Arc::new(ProcessIoEntry {
             process_id: 0,
             output_buffer,
-            input: Mutex::new(ProcessInput(input)),
+            input: Mutex::new(ProcessInput(crate::Input::Pty(input))),
             output: Mutex::new(Some(ProcessOutputExchange::new(ProcessOutput(output)))),
         })
     }

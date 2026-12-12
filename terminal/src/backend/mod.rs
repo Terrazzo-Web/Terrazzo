@@ -56,7 +56,7 @@ use self::tls_config::TlsConfigError;
 
 mod agent;
 pub mod auth;
-mod cli;
+pub(crate) mod cli;
 pub mod client_service;
 pub mod config;
 mod daemonize;
@@ -110,6 +110,26 @@ pub fn run_server() -> Result<(), RunServerError> {
         }
         cli
     };
+
+    #[cfg(feature = "terminal")]
+    if cli.action == Action::BackgroundTerminal {
+        use crate::api::shared::terminal_schema::STREAMING_WINDOW_SIZE;
+        return tokio::runtime::Runtime::new()
+            .unwrap()
+            .block_on(async {
+                terrazzo_pty::ProcessIO::serve(
+                    cli.terminal_socket
+                        .as_deref()
+                        .ok_or_else(|| std::io::Error::other("--terminal-socket required"))?,
+                    Duration::from_secs(cli.ttl),
+                    STREAMING_WINDOW_SIZE,
+                    cli.terminal_shell,
+                )
+                .await
+                .map_err(std::io::Error::other)
+            })
+            .map_err(RunServerError::SetCurrentDir);
+    }
 
     if cli.password_stdin && cli.action != Action::SetPassword {
         return Err(RunServerError::PasswordStdinRequiresSetPassword);
@@ -168,6 +188,10 @@ async fn run_server_async(cli: Cli, config: Config) -> Result<(), RunServerError
             println!("\t{m} {p}");
         }
         println!("server_fn paths END");
+    }
+    #[cfg(feature = "terminal")]
+    if cli.action != Action::SetPassword {
+        crate::processes::persistence::initialize(&cli, &config).await;
     }
     let config = config.into_dyn(cli.clone());
     let server_config = config.server.clone();

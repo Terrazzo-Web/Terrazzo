@@ -6,6 +6,15 @@ use clap::ValueEnum;
 #[derive(Parser, Debug, Default)]
 #[command(version, about, long_about = None)]
 pub struct Cli {
+    #[arg(long, default_value_t = 60)]
+    pub ttl: u64,
+
+    #[arg(long)]
+    pub terminal_socket: Option<PathBuf>,
+
+    #[arg(long)]
+    pub terminal_shell: Option<String>,
+
     /// Whether to start or stop the terrazzo-terminal daemon.
     #[arg(long, short, value_enum, default_value_t = Action::Run)]
     pub action: Action,
@@ -45,6 +54,8 @@ pub struct Cli {
 
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, ValueEnum)]
 pub enum Action {
+    /// Own a detached PTY, served over a Unix socket.
+    BackgroundTerminal,
     /// Run the server in the foreground
     #[default]
     Run,

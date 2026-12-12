@@ -38,7 +38,9 @@ where
             info!("Not found");
             let process = open_process(terminal_id).await?;
             let entry = ProcessIoEntry::new(process);
-            vacant_entry.insert((terminal_def, entry.clone()));
+            let vacant_entry = vacant_entry.insert((terminal_def, entry.clone()));
+            drop(vacant_entry);
+            super::persistence::save();
             return Ok(entry.lease_output(/* rewind = */ false).await?);
         }
     }

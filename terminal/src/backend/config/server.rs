@@ -42,6 +42,10 @@ pub struct ServerConfig<T: ConfigTypes = RuntimeTypes> {
     #[serde(rename = "terminal-shell", alias = "terminal_shell")]
     pub terminal_shell: Option<String>,
 
+    /// How long detached terminals survive without their parent (default 60s).
+    #[serde(default)]
+    pub terminal_ttl: T::Duration,
+
     /// Command template for a text editor terminal. `{path}` is POSIX-shell quoted.
     #[serde(
         default,

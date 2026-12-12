@@ -65,6 +65,7 @@ impl Config {
                 trash: Some(collapse_tilde(&server.trash)),
                 git_trash: server.git_trash.as_ref().map(collapse_tilde),
                 tantivy_cache: Some(server.tantivy_cache.clone()),
+                max_files_list: Some(server.max_files_list),
                 search_index_refresh: Some(
                     humantime::format_duration(server.search_index_refresh).to_string(),
                 ),
@@ -216,6 +217,7 @@ fn merge_server_config(
             .tantivy_cache
             .clone()
             .unwrap_or_else(|| Path::new(".tantivy-cache").into()),
+        max_files_list: server.max_files_list.unwrap_or(2000),
         search_index_refresh: parse_duration(server.search_index_refresh.as_deref())
             .unwrap_or(Duration::from_secs(60 * 60)),
         search_index_stale_after: parse_duration(server.search_index_stale_after.as_deref())
@@ -418,6 +420,7 @@ mod tests {
     fn merge_defaults_to_watcher_enabled_without_polling() {
         let config = ConfigFile::default().merge(&Default::default());
 
+        assert_eq!(config.server.max_files_list, 2000);
         assert!(config.server.config_file_watcher);
         assert_eq!(config.server.config_file_poll_strategy, None);
     }
@@ -467,6 +470,7 @@ certificate = "PUBLIC CERTIFICATE"
                 trash: terrazzo_home().join("trash").into(),
                 git_trash: Some(Path::new(".trash").into()),
                 tantivy_cache: Path::new(".search-cache").into(),
+                max_files_list: 123,
                 search_index_refresh: Duration::from_secs(7200),
                 search_index_stale_after: Duration::from_secs(600),
                 set_current_endpoint: None,
@@ -516,6 +520,7 @@ certificate = "PUBLIC CERTIFICATE"
             &*round_trip.server.tantivy_cache,
             Path::new(".search-cache")
         );
+        assert_eq!(round_trip.server.max_files_list, 123);
         assert_eq!(
             round_trip.server.search_index_refresh,
             Duration::from_secs(7200)

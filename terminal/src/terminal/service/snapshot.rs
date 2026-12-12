@@ -24,7 +24,7 @@ remote_fn_service::unary::declare_remote_fn!(
         let entry = crate::processes::get_processes()
             .get(&terminal.id)
             .ok_or_else(|| Status::not_found("ProcessGone"))?
-            .1
+            .entry
             .clone();
         if entry.process_id != snapshot.process {
             return Err(Status::failed_precondition("ProcessChanged"));

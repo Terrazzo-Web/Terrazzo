@@ -128,7 +128,7 @@ async fn canceled_reconnect_preserves_terminal_process() {
     assert!(identity.ends_with(":original-shell"), "{before:?}");
     // Observe identity without keeping the old process alive if the registry
     // replaces it. The regression should exercise its actual destruction too.
-    let original_entry = Arc::downgrade(&get_processes().get(terminal_id).unwrap().1);
+    let original_entry = Arc::downgrade(&get_processes().get(terminal_id).unwrap().entry);
 
     // Keep A alive but do not poll it. Polling B once enters lease_output's
     // handoff and waits for A to release the output. Dropping B now models a
@@ -158,7 +158,7 @@ async fn canceled_reconnect_preserves_terminal_process() {
     .unwrap();
     let after = read_line(&mut reconnected, "AFTER:").await;
     let same_entry = original_entry.ptr_eq(&Arc::downgrade(
-        &get_processes().get(terminal_id).unwrap().1,
+        &get_processes().get(terminal_id).unwrap().entry,
     ));
     let old_entry_alive = original_entry.strong_count() != 0;
     // Exit the currently registered shell before asserting, including on the

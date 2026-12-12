@@ -84,9 +84,12 @@ remote_fn_service::unary::declare_remote_fn!(
     super::LOAD_FILE,
     LoadFileRequest,
     Option<File>,
-    |_server, arg: LoadFileRequest| async {
-        let result = super::service::load_file(arg.path).await;
-        result.map_err(GrpcError::from)
+    |server, arg: LoadFileRequest| {
+        let config = server.config().clone();
+        async move {
+            let result = super::service::load_file(arg.path, config).await;
+            result.map_err(GrpcError::from)
+        }
     }
 );
 
@@ -106,9 +109,12 @@ remote_fn_service::unary::declare_remote_fn!(
     super::LIST_FOLDER,
     ListFolderRequest,
     Option<Arc<Vec<super::FileMetadata>>>,
-    |_server, arg: ListFolderRequest| async {
-        let result = super::service::list_folder(arg.path).await;
-        result.map_err(GrpcError::from)
+    |server, arg: ListFolderRequest| {
+        let config = server.config().clone();
+        async move {
+            let result = super::service::list_folder(arg.path, config).await;
+            result.map_err(GrpcError::from)
+        }
     }
 );
 

@@ -16,6 +16,7 @@ pub enum Metric {
     StreamingRemoteFn,
     MetricStreams,
     TantivySearches,
+    LiveProcess,
 
     MetricsCount,
 }
@@ -58,6 +59,12 @@ impl Metric {
 
 pub struct Gauge<const M: usize>(());
 
+impl<const M: usize> Default for Gauge<M> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl<const M: usize> Gauge<M> {
     pub fn new() -> Self {
         Metric::from_index(M).incr();
@@ -70,7 +77,7 @@ impl<const M: usize> Gauge<M> {
 
     pub fn meter_stream<T>(self, stream: impl Stream<Item = T>) -> impl Stream<Item = T> {
         stream.inspect(move |_| {
-            let gauge = &self;
+            let _gauge = &self;
         })
     }
 }
@@ -81,10 +88,17 @@ impl<const M: usize> Drop for Gauge<M> {
     }
 }
 
+macro_rules! gauge_t {
+    ($metric:ident) => {
+        crate::metrics::backend::Gauge::<{ crate::metrics::backend::Metric::$metric.index() }>
+    };
+}
+
+pub(crate) use gauge_t;
+
 macro_rules! gauge {
     ($metric:ident) => {
-        crate::metrics::backend::Gauge::<{ crate::metrics::backend::Metric::$metric.index() }>::new(
-        )
+        <crate::metrics::backend::gauge_t!($metric)>::new()
     };
 }
 

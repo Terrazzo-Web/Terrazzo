@@ -51,7 +51,7 @@
     border: 0;
     background: transparent;
     cursor: pointer;
-    img { @include trz-icon; }
+    img { @include trz-icon2; }
     &:hover { background-color: var(--link-color); }
     &:disabled { cursor: default; opacity: 0.5; }
 }

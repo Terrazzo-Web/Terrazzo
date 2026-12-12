@@ -270,6 +270,10 @@ pub fn show_tabbed_tiles(
     drag_handle: Option<MouseEventHandle>,
     dragging: XSignal<bool>,
     dblclick_handle: Option<MouseEventHandle>,
+    parent_resize_manager: MousemoveManager,
+    siblings: usize,
+    parent_direction: XSignal<Direction>,
+    previous_resize_managers: RcSlice<MousemoveManager>,
 ) -> XElement {
     let descriptor = TileTabs::new(
         nodes,
@@ -283,6 +287,12 @@ pub fn show_tabbed_tiles(
         class = style::TABBED_TILE,
         #[cfg(not(feature = "client-prod"))]
         class = "tabbed-tile",
+        style::flex %= super::ui::size(
+            parent_resize_manager.delta.clone(),
+            siblings,
+            parent_direction,
+            previous_resize_managers,
+        ),
         tabs(
             descriptor,
             state,

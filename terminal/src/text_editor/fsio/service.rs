@@ -469,7 +469,19 @@ mod tests {
     use std::path::Path;
     use std::sync::Arc;
 
+    use crate::backend::config::ConfigFile;
+    use crate::backend::config::DynConfig;
+
     use crate::text_editor::file_path::FilePath;
+
+    fn config(max_files_list: usize) -> Arc<DynConfig> {
+        let config: ConfigFile = toml::from_str(&format!(
+            "[server]\nports = []\nmax_files_list = {max_files_list}"
+        ))
+        .unwrap();
+        let cli = Arc::default();
+        config.merge(&cli).into_dyn(cli)
+    }
 
     #[tokio::test]
     async fn trash_dates_use_utc_across_unix_epoch() {
@@ -509,13 +521,15 @@ mod tests {
             file: Arc::from(Path::new("")),
         };
         for limit in [0, 1, 2, 10] {
-            let Some(super::File::Folder(files)) =
-                super::load_file(path.clone(), limit).await.unwrap()
+            let config = config(limit);
+            let Some(super::File::Folder(files)) = super::load_file(path.clone(), config.clone())
+                .await
+                .unwrap()
             else {
                 panic!("expected folder");
             };
             assert_eq!(files.len(), limit.min(3));
-            let files = super::list_folder(path.clone(), limit)
+            let files = super::list_folder(path.clone(), config)
                 .await
                 .unwrap()
                 .unwrap();
@@ -548,7 +562,7 @@ mod tests {
             tokio::fs::write(path.full_path(), bytes).await.unwrap();
             assert_eq!(super::super::image_mime_type(&path.file), Some(mime));
             assert!(matches!(
-                super::load_file(path.clone(), 2000).await.unwrap(),
+                super::load_file(path.clone(), config(2000)).await.unwrap(),
                 Some(File::ImageFile { .. })
             ));
             assert!(matches!(
@@ -582,7 +596,7 @@ mod tests {
                 Some("image/svg+xml")
             );
             assert!(matches!(
-                super::load_file(path.clone(), 2000).await.unwrap(),
+                super::load_file(path.clone(), config(2000)).await.unwrap(),
                 Some(File::TextFile { content: loaded, .. }) if loaded.as_ref() == content
             ));
             assert!(matches!(

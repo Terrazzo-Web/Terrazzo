@@ -79,7 +79,10 @@ mod tests {
             file: Arc::<Path>::from(Path::new("certificate.PFX")),
         };
         std::fs::write(path.full_path(), &data).unwrap();
-        let file = service::load_file(path.clone(), 2000)
+        let config = crate::backend::config::ConfigFile::default()
+            .merge(&Default::default())
+            .into_dyn(Default::default());
+        let file = service::load_file(path.clone(), config)
             .await
             .unwrap()
             .unwrap();

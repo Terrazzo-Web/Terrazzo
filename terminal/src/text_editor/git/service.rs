@@ -185,13 +185,25 @@ mod git_diff_ls {
 
 #[cfg(test)]
 mod tests {
+    use crate::backend::config::ConfigFile;
+    use crate::backend::config::DynConfig;
+
     use super::GitDiffLsError;
     use super::git_diff_ls;
+
+    fn config(max_files_list: usize) -> std::sync::Arc<DynConfig> {
+        let config: ConfigFile = toml::from_str(&format!(
+            "[server]\nports = []\nmax_files_list = {max_files_list}"
+        ))
+        .unwrap();
+        let cli = std::sync::Arc::default();
+        config.merge(&cli).into_dyn(cli)
+    }
 
     #[tokio::test]
     async fn empty_base_is_not_git() {
         assert!(matches!(
-            git_diff_ls::run(std::path::Path::new(""), 2000).await,
+            git_diff_ls::run(std::path::Path::new(""), config(2000)).await,
             Err(GitDiffLsError::NotGit)
         ));
     }
@@ -211,13 +223,13 @@ mod tests {
         std::fs::write(base.join("changed.txt"), "changed").unwrap();
         std::fs::write(folder.path().join("outside.txt"), "outside").unwrap();
 
-        let files = git_diff_ls::run(&base, 2000).await.unwrap();
+        let files = git_diff_ls::run(&base, config(2000)).await.unwrap();
         assert_eq!(files.len(), 1);
         assert_eq!(files[0].name.as_ref(), "changed.txt");
         std::fs::write(base.join("another.txt"), "new").unwrap();
-        let files = git_diff_ls::run(&base, 1).await.unwrap();
+        let files = git_diff_ls::run(&base, config(1)).await.unwrap();
         assert_eq!(files.len(), 1);
         assert_eq!(files[0].name.as_ref(), "another.txt");
-        assert!(git_diff_ls::run(&base, 0).await.unwrap().is_empty());
+        assert!(git_diff_ls::run(&base, config(0)).await.unwrap().is_empty());
     }
 }

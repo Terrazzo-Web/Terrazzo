@@ -25,11 +25,14 @@ remote_fn_service::unary::declare_remote_fn!(
     "texteditor.git_diff_ls",
     Arc<Path>,
     Option<Vec<FileMetadata>>,
-    |_server, base| async move {
-        match git_diff_ls::run(&base).await {
-            Ok(files) => Ok(Some(files)),
-            Err(GitDiffLsError::NotGit) => Ok(None),
-            Err(error) => Err(GrpcError::from(error)),
+    |server, base| {
+        let max_files_list = server.config().server.borrow().max_files_list;
+        async move {
+            match git_diff_ls::run(&base, max_files_list).await {
+                Ok(files) => Ok(Some(files)),
+                Err(GitDiffLsError::NotGit) => Ok(None),
+                Err(error) => Err(GrpcError::from(error)),
+            }
         }
     }
 );
@@ -78,11 +81,17 @@ mod git_diff_ls {
         Ok(files)
     }
 
-    async fn files(base: &Path, paths: HashSet<PathBuf>) -> Vec<FileMetadata> {
+    async fn files(
+        base: &Path,
+        paths: HashSet<PathBuf>,
+        max_files_list: usize,
+    ) -> Vec<FileMetadata> {
         let mut gids = HashMap::new();
         let mut uids = HashMap::new();
-        let mut files = Vec::with_capacity(paths.len());
-        for (index, path) in paths.into_iter().enumerate() {
+        let mut files = Vec::with_capacity(paths.len().min(max_files_list));
+        let mut paths = paths.into_iter().collect::<Vec<_>>();
+        paths.sort();
+        for (index, path) in paths.into_iter().take(max_files_list).enumerate() {
             let metadata = tokio::fs::symlink_metadata(base.join(&path)).await;
             files.push(
                 FileMetadata::make(
@@ -179,7 +188,7 @@ mod tests {
     #[tokio::test]
     async fn empty_base_is_not_git() {
         assert!(matches!(
-            git_diff_ls::run(std::path::Path::new("")).await,
+            git_diff_ls::run(std::path::Path::new(""), 2000).await,
             Err(GitDiffLsError::NotGit)
         ));
     }
@@ -199,8 +208,13 @@ mod tests {
         std::fs::write(base.join("changed.txt"), "changed").unwrap();
         std::fs::write(folder.path().join("outside.txt"), "outside").unwrap();
 
-        let files = git_diff_ls::run(&base).await.unwrap();
+        let files = git_diff_ls::run(&base, 2000).await.unwrap();
         assert_eq!(files.len(), 1);
         assert_eq!(files[0].name.as_ref(), "changed.txt");
+        std::fs::write(base.join("another.txt"), "new").unwrap();
+        let files = git_diff_ls::run(&base, 1).await.unwrap();
+        assert_eq!(files.len(), 1);
+        assert_eq!(files[0].name.as_ref(), "another.txt");
+        assert!(git_diff_ls::run(&base, 0).await.unwrap().is_empty());
     }
 }

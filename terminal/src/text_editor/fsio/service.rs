@@ -29,9 +29,11 @@ use crate::text_editor::side::SideViewNode;
 use crate::text_editor::side::SvnItem;
 
 const MAX_FILES_SORTED: usize = 5000;
-const MAX_FILES_RETURNED: usize = 1000;
 
-pub async fn load_file(path: FilePath<Arc<Path>>) -> Result<Option<File>, FsioError> {
+pub async fn load_file(
+    path: FilePath<Arc<Path>>,
+    max_files_list: usize,
+) -> Result<Option<File>, FsioError> {
     let path = path.full_path();
     if let Ok(metadata) = tokio::fs::metadata(&path).await {
         if metadata.is_file() {
@@ -95,7 +97,7 @@ pub async fn load_file(path: FilePath<Arc<Path>>) -> Result<Option<File>, FsioEr
             let mut uids = HashMap::default();
             let mut gids = HashMap::default();
             let mut directory = tokio::fs::read_dir(&path).await?;
-            while files.len() < MAX_FILES_SORTED {
+            while files.len() < MAX_FILES_SORTED.max(max_files_list) {
                 let Some(file) = directory.next_entry().await? else {
                     break;
                 };
@@ -105,10 +107,7 @@ pub async fn load_file(path: FilePath<Arc<Path>>) -> Result<Option<File>, FsioEr
                 }
             }
             files.sort_by_key(|f| Reverse(f.modified));
-            let mut files = files
-                .into_iter()
-                .take(MAX_FILES_RETURNED)
-                .collect::<Vec<_>>();
+            let mut files = files.into_iter().take(max_files_list).collect::<Vec<_>>();
             files.sort_by_key(|f| (!f.is_dir, f.name.to_lowercase()));
             return Ok(Some(File::Folder(Arc::from(files))));
         }
@@ -160,8 +159,9 @@ pub async fn load_file_metadata(path: FilePath<Arc<Path>>) -> Result<Option<File
 
 pub async fn list_folder(
     path: FilePath<Arc<Path>>,
+    max_files_list: usize,
 ) -> Result<Option<Arc<Vec<FileMetadata>>>, FsioError> {
-    match load_file(path).await? {
+    match load_file(path, max_files_list).await? {
         Some(File::Folder(list)) => Ok(Some(list)),
         _ => Ok(None),
     }
@@ -495,6 +495,33 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn folder_listings_respect_configured_limit() {
+        let folder = tempfile::tempdir().unwrap();
+        for name in ["a.txt", "b.txt", "c.txt"] {
+            tokio::fs::write(folder.path().join(name), name)
+                .await
+                .unwrap();
+        }
+        let path = FilePath {
+            base: Arc::from(folder.path()),
+            file: Arc::from(Path::new("")),
+        };
+        for limit in [0, 1, 2, 10] {
+            let Some(super::File::Folder(files)) =
+                super::load_file(path.clone(), limit).await.unwrap()
+            else {
+                panic!("expected folder");
+            };
+            assert_eq!(files.len(), limit.min(3));
+            let files = super::list_folder(path.clone(), limit)
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(files.len(), limit.min(3));
+        }
+    }
+
+    #[tokio::test]
     async fn images_load_as_metadata_and_transfer_as_base64() {
         use base64::Engine as _;
         use base64::prelude::BASE64_STANDARD;
@@ -519,7 +546,7 @@ mod tests {
             tokio::fs::write(path.full_path(), bytes).await.unwrap();
             assert_eq!(super::super::image_mime_type(&path.file), Some(mime));
             assert!(matches!(
-                super::load_file(path.clone()).await.unwrap(),
+                super::load_file(path.clone(), 2000).await.unwrap(),
                 Some(File::ImageFile { .. })
             ));
             assert!(matches!(
@@ -553,7 +580,7 @@ mod tests {
                 Some("image/svg+xml")
             );
             assert!(matches!(
-                super::load_file(path.clone()).await.unwrap(),
+                super::load_file(path.clone(), 2000).await.unwrap(),
                 Some(File::TextFile { content: loaded, .. }) if loaded.as_ref() == content
             ));
             assert!(matches!(

@@ -73,6 +73,10 @@ pub struct ServerConfig<T: ConfigTypes = RuntimeTypes> {
     /// The folder, relative to a Git repository root, where Tantivy indexes are stored.
     pub tantivy_cache: T::Path,
 
+    /// Maximum entries returned by folder and Git file listings; defaults to 2,000.
+    #[serde(default)]
+    pub max_files_list: T::Usize,
+
     /// How often to fully reconcile cached search indexes.
     pub search_index_refresh: T::Duration,
 

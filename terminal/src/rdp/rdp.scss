@@ -3,21 +3,65 @@
     flex-direction: column;
     height: 100%;
     min-height: 0;
+    min-width: 0;
 }
 
 .header {
     @include trz-header;
-    flex-wrap: wrap;
-    h2 { margin: 0; font: inherit; }
+    flex: 0 0 auto;
+    min-width: 0;
+    border: 1px solid var(--color);
+    box-sizing: border-box;
+    > * { flex-shrink: 0; }
 }
 
-.settings {
+.controls {
     @include trz-header;
-    flex-wrap: wrap;
+    @include no-scroll-bar;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    overflow-x: scroll;
+    overflow-y: hidden;
     gap: var(--padding);
+    white-space: nowrap;
+    > * { flex: 0 0 auto; }
+}
+
+.controls {
     label { display: flex; align-items: center; gap: 0.3em; }
-    input { min-width: 0; max-width: 12em; }
+    input { min-width: 0; width: 12em; }
     input[type="number"] { width: 5em; }
+}
+
+.actions {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    flex: 0 0 auto;
+    gap: var(--padding);
+}
+
+.icon-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    padding: 0 var(--padding);
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    img { @include trz-icon; }
+    &:hover { background-color: var(--link-color); }
+    &:disabled { cursor: default; opacity: 0.5; }
+}
+
+.status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
 }
 
 .body {

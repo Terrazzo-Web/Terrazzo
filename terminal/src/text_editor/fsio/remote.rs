@@ -85,9 +85,8 @@ remote_fn_service::unary::declare_remote_fn!(
     LoadFileRequest,
     Option<File>,
     |server, arg: LoadFileRequest| {
-        let max_files_list = server.config().server.borrow().max_files_list;
         async move {
-            let result = super::service::load_file(arg.path, max_files_list).await;
+            let result = super::service::load_file(arg.path, server.config()).await;
             result.map_err(GrpcError::from)
         }
     }

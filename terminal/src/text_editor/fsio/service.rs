@@ -21,6 +21,7 @@ use super::File;
 use super::FileMetadata;
 use super::git;
 use crate::backend::client_service::grpc_error::IsGrpcError;
+use crate::backend::config::DynConfig;
 use crate::text_editor::file_path::FilePath;
 use crate::text_editor::fsio::ROOT_FILE_PATH;
 use crate::text_editor::search::service::reconcile_touched_path;
@@ -32,7 +33,7 @@ const MAX_FILES_SORTED: usize = 5000;
 
 pub async fn load_file(
     path: FilePath<Arc<Path>>,
-    max_files_list: usize,
+    config: Arc<DynConfig>,
 ) -> Result<Option<File>, FsioError> {
     let path = path.full_path();
     if let Ok(metadata) = tokio::fs::metadata(&path).await {
@@ -91,6 +92,7 @@ pub async fn load_file(
                 content,
             }));
         }
+        let max_files_list = config.server.borrow().max_files_list;
         if metadata.is_dir() {
             debug!("Loading file {path:?}");
             let mut files = vec![];
@@ -159,9 +161,9 @@ pub async fn load_file_metadata(path: FilePath<Arc<Path>>) -> Result<Option<File
 
 pub async fn list_folder(
     path: FilePath<Arc<Path>>,
-    max_files_list: usize,
+    config: Arc<DynConfig>,
 ) -> Result<Option<Arc<Vec<FileMetadata>>>, FsioError> {
-    match load_file(path, max_files_list).await? {
+    match load_file(path, config).await? {
         Some(File::Folder(list)) => Ok(Some(list)),
         _ => Ok(None),
     }

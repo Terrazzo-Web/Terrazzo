@@ -471,7 +471,6 @@ mod tests {
 
     use crate::backend::config::ConfigFile;
     use crate::backend::config::DynConfig;
-
     use crate::text_editor::file_path::FilePath;
 
     fn config(max_files_list: usize) -> Arc<DynConfig> {

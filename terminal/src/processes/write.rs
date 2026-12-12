@@ -12,12 +12,12 @@ pub async fn write(terminal_id: &TerminalId, data: &[u8]) -> Result<(), WriteErr
     trace!("Writing {}", String::from_utf8_lossy(data).escape_default());
     let processes = get_processes();
     let entry = {
-        let Some(entry) = processes.get(terminal_id) else {
+        let Some(live_process) = processes.get(terminal_id) else {
             return Err(WriteError::TerminalNotFound {
                 terminal_id: terminal_id.to_owned(),
             });
         };
-        entry.value().entry.clone()
+        live_process.entry.clone()
     };
     let mut input = entry.input().await;
     return input.write_all(data).await.map_err(WriteError::Write);

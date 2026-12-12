@@ -73,28 +73,20 @@ mod git_diff_ls {
     use tokio::process::Command;
     use tracing::debug;
 
-    use crate::backend::config::DynConfig;
-
     use super::FileMetadata;
     use super::GitDiffLsError;
     use super::git_repo_root;
+    use crate::backend::config::DynConfig;
 
     pub fn run(files: Vec<FileMetadata>) -> Result<Vec<FileMetadata>, GitDiffLsError> {
         Ok(files)
     }
 
-    async fn files(
-        base: &Path,
-        paths: HashSet<PathBuf>,
-        config: Arc<DynConfig>,
-    ) -> Vec<FileMetadata> {
+    async fn files(base: &Path, paths: HashSet<PathBuf>) -> Vec<FileMetadata> {
         let mut gids = HashMap::new();
         let mut uids = HashMap::new();
-        let max_files_list = config.server.borrow().max_files_list;
-        let mut files = Vec::with_capacity(paths.len().min(max_files_list));
-        let mut paths = paths.into_iter().collect::<Vec<_>>();
-        paths.sort();
-        for (index, path) in paths.into_iter().take(max_files_list).enumerate() {
+        let mut files = Vec::with_capacity(paths.len());
+        for (index, path) in paths.into_iter().enumerate() {
             let metadata = tokio::fs::symlink_metadata(base.join(&path)).await;
             files.push(
                 FileMetadata::make(
@@ -113,7 +105,13 @@ mod git_diff_ls {
         files
     }
 
-    fn paths(output: Output, base_from_root: &(Arc<Path>, PathBuf)) -> HashSet<PathBuf> {
+    fn paths(
+        output: Output,
+        base_from_root: &(Arc<Path>, PathBuf),
+        config: Arc<DynConfig>,
+    ) -> HashSet<PathBuf> {
+        let max_files_list = config.server.borrow().max_files_list;
+
         let (_, base_from_root) = base_from_root;
         // Porcelain v1 with `-z` emits unquoted, NUL-terminated records:
         // - New: `?? PATH\0` when untracked, or `A  PATH\0` when staged.
@@ -123,7 +121,9 @@ mod git_diff_ls {
         // The first and second status columns (`X` and `Y`) describe the index and worktree.
         let mut records = output.stdout.split(|byte| *byte == 0);
         let mut paths = HashSet::new();
-        while let Some(record) = records.next() {
+        while let Some(record) = records.next()
+            && paths.len() < max_files_list
+        {
             // A valid record needs two status bytes, one separating space, and at least one path byte.
             // This also skips the empty field after the output's final NUL terminator.
             if record.len() < 4 {
@@ -185,11 +185,10 @@ mod git_diff_ls {
 
 #[cfg(test)]
 mod tests {
-    use crate::backend::config::ConfigFile;
-    use crate::backend::config::DynConfig;
-
     use super::GitDiffLsError;
     use super::git_diff_ls;
+    use crate::backend::config::ConfigFile;
+    use crate::backend::config::DynConfig;
 
     fn config(max_files_list: usize) -> std::sync::Arc<DynConfig> {
         let config: ConfigFile = toml::from_str(&format!(

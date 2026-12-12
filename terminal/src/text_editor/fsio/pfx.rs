@@ -40,6 +40,7 @@ mod tests {
     use openssl::x509::X509NameBuilder;
 
     use super::*;
+    use crate::backend::config::ConfigFile;
     use crate::text_editor::file_path::FilePath;
     use crate::text_editor::fsio::File;
     use crate::text_editor::fsio::service;
@@ -79,7 +80,7 @@ mod tests {
             file: Arc::<Path>::from(Path::new("certificate.PFX")),
         };
         std::fs::write(path.full_path(), &data).unwrap();
-        let config = crate::backend::config::ConfigFile::default()
+        let config = ConfigFile::default()
             .merge(&Default::default())
             .into_dyn(Default::default());
         let file = service::load_file(path.clone(), config)

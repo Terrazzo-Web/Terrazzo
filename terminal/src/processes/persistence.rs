@@ -7,6 +7,7 @@ use terrazzo_pty::OpenProcessError;
 use terrazzo_pty::ProcessIO;
 use terrazzo_pty::lease::ProcessIoEntry;
 
+use super::LiveProcess;
 use crate::api::shared::terminal_schema::STREAMING_WINDOW_SIZE;
 use crate::api::shared::terminal_schema::TerminalDef;
 use crate::backend::cli::Cli;
@@ -58,10 +59,8 @@ pub async fn initialize(cli: &Cli, config: &Config) {
         let id = terminal.address.id.clone();
         match ProcessIO::connect(&socket_path(&id), STREAMING_WINDOW_SIZE).await {
             Ok(process) => {
-                super::get_processes().insert(
-                    id,
-                    super::LiveProcess::new(terminal, ProcessIoEntry::new(process)),
-                );
+                super::get_processes()
+                    .insert(id, LiveProcess::new(terminal, ProcessIoEntry::new(process)));
             }
             Err(error) => tracing::warn!(%id, %error, "Discarding disconnected terminal"),
         }
@@ -137,7 +136,7 @@ pub fn save() {
     let _lock = STATE_FILE_WRITE_LOCK.lock().unwrap();
     let terminals: Vec<_> = super::get_processes()
         .iter()
-        .map(|entry| entry.value().def.clone())
+        .map(|live_process| live_process.def.clone())
         .collect();
     let result = (|| {
         let bytes = serde_json::to_vec(&terminals)?;

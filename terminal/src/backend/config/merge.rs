@@ -57,7 +57,11 @@ impl Config {
                 mtls_client_sha256: server.mtls_client_sha256.clone(),
                 terminal_shell: server.terminal_shell.clone(),
                 terminal_cd: server.terminal_cd.clone(),
+                terminal_disconnect_timeout: Some(
+                    humantime::format_duration(server.terminal_disconnect_timeout).to_string(),
+                ),
                 tiles_file: server.tiles_file.as_ref().map(collapse_tilde),
+                terminals_directory: server.terminals_directory.as_ref().map(collapse_tilde),
                 trash: Some(collapse_tilde(&server.trash)),
                 git_trash: server.git_trash.as_ref().map(collapse_tilde),
                 tantivy_cache: Some(server.tantivy_cache.clone()),
@@ -184,6 +188,13 @@ fn merge_server_config(
         mtls_client_sha256: server.mtls_client_sha256.clone(),
         terminal_shell: server.terminal_shell.clone(),
         terminal_cd: server.terminal_cd.clone(),
+        terminal_disconnect_timeout: parse_duration(server.terminal_disconnect_timeout.as_deref())
+            .unwrap_or(Duration::from_secs(60)),
+        terminals_directory: server
+            .terminals_directory
+            .as_deref()
+            .map(expand_tilde)
+            .map(Arc::from),
         tiles_file: server
             .tiles_file
             .as_deref()
@@ -443,6 +454,8 @@ certificate = "PUBLIC CERTIFICATE"
             server: Arc::from(ServerConfig::<RuntimeTypes> {
                 nanny_check_interval: Duration::from_secs(3600),
                 nanny_restart_delay: Duration::from_secs(5),
+                terminal_disconnect_timeout: Duration::from_secs(60),
+                terminals_directory: Some(Path::new("test-terminals").into()),
                 tiles_file: None,
                 host: "localhost".into(),
                 ports: vec![3000],
@@ -472,6 +485,10 @@ certificate = "PUBLIC CERTIFICATE"
         });
 
         let round_trip = config.to_config_file().merge(&Default::default());
+        assert_eq!(
+            round_trip.server.terminals_directory,
+            config.server.terminals_directory
+        );
         assert_eq!(round_trip.server.mtls_host, config.server.mtls_host);
         assert_eq!(
             round_trip.server.mtls_client_cn,

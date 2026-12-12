@@ -257,6 +257,7 @@ mod tests {
     use futures::stream;
 
     use super::*;
+    use crate::ProcessInputTransport;
     use crate::pty::Pty;
     use crate::tail::TailStream;
 
@@ -270,7 +271,7 @@ mod tests {
         Arc::new(ProcessIoEntry {
             process_id: 0,
             output_buffer,
-            input: Mutex::new(ProcessInput(input)),
+            input: Mutex::new(ProcessInput(ProcessInputTransport::LocalPty(input))),
             output: Mutex::new(Some(ProcessOutputExchange::new(ProcessOutput(output)))),
         })
     }

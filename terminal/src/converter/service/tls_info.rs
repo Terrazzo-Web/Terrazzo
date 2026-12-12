@@ -9,11 +9,11 @@ use tokio_rustls::rustls::client::Resumption;
 use tokio_rustls::rustls::pki_types::ServerName;
 use tokio_rustls::rustls::version::TLS12;
 use tracing::debug;
+use trz_gateway_common::crypto_provider::crypto_provider;
 use url::Url;
 
 use self::buffered_stream::BufferedStream;
 use super::AddConversionFn;
-use trz_gateway_common::crypto_provider::crypto_provider;
 
 pub async fn add_tls_info(input: &str, add: &mut impl AddConversionFn) -> bool {
     add_tls_info_impl(input, add).await.is_ok()

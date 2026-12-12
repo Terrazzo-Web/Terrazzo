@@ -12,6 +12,7 @@ use crate::api::shared::terminal_schema::TerminalDef;
 
 pub mod close;
 pub mod list;
+pub(crate) mod persistence;
 pub mod resize;
 pub mod set_title;
 pub mod stream;
@@ -27,5 +28,18 @@ pub fn next_terminal_id() -> i32 {
     use std::sync::atomic::AtomicI32;
     use std::sync::atomic::Ordering::SeqCst;
     static NEXT: AtomicI32 = AtomicI32::new(1);
-    NEXT.fetch_add(1, SeqCst)
+    loop {
+        let next = NEXT.fetch_add(1, SeqCst);
+        if !get_processes().iter().any(|entry| {
+            entry
+                .key()
+                .to_string()
+                .rsplit('-')
+                .next()
+                .and_then(|id| id.parse::<i32>().ok())
+                == Some(next)
+        }) {
+            return next;
+        }
+    }
 }

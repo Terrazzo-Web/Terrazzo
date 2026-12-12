@@ -61,6 +61,7 @@ pub mod root_ca_configuration;
 mod tunnel;
 
 pub use http_or_https::HttpConnectionInfo;
+pub use http_or_https::HttpOrHttpsHooks;
 
 #[cfg(test)]
 mod tests;
@@ -191,7 +192,7 @@ impl Server {
         for socket_addr in socket_addrs {
             let _span = info_span!("Listen", %socket_addr).entered();
             info!("Setup server");
-            let (handle, serving) = server.clone().run_endpoint(socket_addr);
+            let (handle, serving) = server.clone().run_endpoint::<C>(socket_addr);
             handles.push(handle);
             let (terminated_tx, terminated_rx) = oneshot::channel();
             terminated.push(terminated_rx);
@@ -248,7 +249,7 @@ impl Server {
     }
 
     #[autoclone]
-    fn run_endpoint(
+    fn run_endpoint<C: GatewayConfig>(
         self: Arc<Self>,
         socket_addr: SocketAddr,
     ) -> (
@@ -259,13 +260,13 @@ impl Server {
 
         let handle = Handle::new();
         let mut axum_server = axum_server::bind(socket_addr)
-            .acceptor(HttpOrHttps {
-                tls: mtls::HostnameTlsAcceptor {
+            .acceptor(HttpOrHttps::<C::ConnectionHooks, _, _>::new(
+                mtls::HostnameTlsAcceptor {
                     tls: self.tls_server.clone(),
                     mtls: self.mtls.clone(),
                 },
-                plaintext: DefaultAcceptor,
-            })
+                DefaultAcceptor,
+            ))
             .handle(handle.clone());
         axum_server
             .http_builder()

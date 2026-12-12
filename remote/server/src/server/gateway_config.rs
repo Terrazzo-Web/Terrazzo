@@ -8,6 +8,8 @@ use trz_gateway_common::security_configuration::HasDynamicSecurityConfig;
 use trz_gateway_common::security_configuration::HasSecurityConfig;
 use trz_gateway_common::security_configuration::certificate::CertificateConfig;
 
+use crate::server::http_or_https::HttpOrHttpsHooks;
+
 use self::app_config::AppConfig;
 use self::mtls::MtlsConfigPtr;
 use self::p2p::P2pRegistrationConfig;
@@ -81,4 +83,6 @@ pub trait GatewayConfig: IsGlobal + std::fmt::Debug {
     fn app_config(&self) -> impl AppConfig {
         |_server, router| router
     }
+
+    type ConnectionHooks: HttpOrHttpsHooks;
 }

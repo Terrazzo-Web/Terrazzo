@@ -63,12 +63,6 @@ impl Metric {
 
 pub struct Gauge<const M: usize>(());
 
-impl<const M: usize> Default for Gauge<M> {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl<const M: usize> Gauge<M> {
     pub fn new() -> Self {
         Metric::from_index(M).incr();

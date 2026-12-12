@@ -26,6 +26,7 @@ use trz_gateway_common::api::tunnel::GetCertificateRequest;
 use trz_gateway_common::certificate_info::CertificateInfo;
 use trz_gateway_common::consts::HEALTH_CHECK_PERIOD;
 use trz_gateway_common::consts::HEALTH_CHECK_TIMEOUT;
+use trz_gateway_common::crypto_provider::crypto_provider;
 use trz_gateway_common::p2p::peer_connection::LocalIceEvent;
 use trz_gateway_common::p2p::peer_connection::PeerConnectionBuilder;
 use trz_gateway_common::p2p::protocol::FailureCode;
@@ -465,7 +466,8 @@ async fn p2p_server_answers_and_serves_tls_http() -> Result<(), Box<dyn Error>> 
         .tls_config
         .trusted_store
         .to_root_cert_store()?;
-    let tls_client = rustls::ClientConfig::builder()
+    let tls_client = rustls::ClientConfig::builder_with_provider(crypto_provider().clone())
+        .with_safe_default_protocol_versions()?
         .with_root_certificates(roots)
         .with_no_client_auth();
     let connector = tokio_rustls::TlsConnector::from(Arc::new(tls_client));

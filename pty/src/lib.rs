@@ -12,7 +12,6 @@ use tokio_util::io::ReaderStream;
 
 use self::command::Command;
 use self::command::SpawnError;
-use self::pty::OwnedWritePty;
 use self::pty::Pty;
 use self::pty::PtyError;
 use self::tail::TailStream;
@@ -20,6 +19,8 @@ use self::tail::TailStream;
 mod command;
 pub mod lease;
 pub mod pty;
+pub mod socket;
+pub use socket::ProcessInputTransport;
 mod raw_pts;
 mod raw_pty;
 mod release_on_drop;
@@ -32,14 +33,14 @@ pub use self::tail::TerminalOutputBuffer;
 pub const TERRAZZO_CLIENT_NAME: &str = "TERRAZZO_CLIENT_NAME";
 
 pub struct ProcessIO {
-    input: OwnedWritePty,
+    input: ProcessInputTransport,
     output: TailStream,
     #[cfg_attr(not(test), expect(unused))]
-    child_process: tokio::process::Child,
+    child_process: Option<tokio::process::Child>,
 }
 
 #[pin_project]
-pub struct ProcessInput(#[pin] pub OwnedWritePty);
+pub struct ProcessInput(#[pin] pub ProcessInputTransport);
 
 #[pin_project]
 pub struct ProcessOutput(#[pin] pub TailStream);
@@ -52,6 +53,9 @@ pub enum OpenProcessError {
 
     #[error("[{n}] {0}", n = self.name())]
     SpawnError(#[from] SpawnError),
+
+    #[error("Socket: {0}")]
+    Socket(#[from] std::io::Error),
 
     #[error("[{n}] Not found", n = self.name())]
     NotFound,
@@ -90,9 +94,9 @@ impl ProcessIO {
         let output = ReaderStream::with_capacity(output, scrollback);
         let output = TailStream::new(output, scrollback);
         Self {
-            input,
+            input: ProcessInputTransport::LocalPty(input),
             output,
-            child_process,
+            child_process: Some(child_process),
         }
     }
 
@@ -160,6 +164,12 @@ mod tests {
         let mut process = super::ProcessIO::open(Option::<String>::None, 1000, None)
             .await
             .unwrap();
-        process.child_process.kill().await.unwrap();
+        process
+            .child_process
+            .as_mut()
+            .unwrap()
+            .kill()
+            .await
+            .unwrap();
     }
 }

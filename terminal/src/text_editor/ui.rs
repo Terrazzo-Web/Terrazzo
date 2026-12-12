@@ -1,5 +1,6 @@
 #![cfg(feature = "client")]
 
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -101,6 +102,8 @@ fn text_editor_impl(tile: TilePtr, #[signal] remote: Remote) -> XElement {
             base: XSignal::new("base-path", ROOT_BASE_PATH.clone()),
             file: XSignal::new("file-path", ROOT_FILE_PATH.clone()),
         },
+        file_history: XSignal::new("file-history", vec![]),
+        while_prev_nav: Default::default(),
         force_edit_path: XSignal::new("force-edit-path", false),
         editor_state: XSignal::new("editor-state", EditorState::default()),
         show_editor_diff: XSignal::new("show-editor-diff", false),
@@ -152,6 +155,7 @@ fn text_editor_impl(tile: TilePtr, #[signal] remote: Remote) -> XElement {
             menu(manager.tile.clone()),
             super::git::ui::git_button(&manager),
             manager.base_path_selector(),
+            previous_file_button(manager.clone(), manager.file_history.clone()),
             manager.file_path_selector(),
             manager.search_selector(search_input),
             fsio::ux::create_entry_controls(manager.clone(), manager.editor_state.clone()),
@@ -177,6 +181,31 @@ fn text_editor_impl(tile: TilePtr, #[signal] remote: Remote) -> XElement {
         after_render = move |_| {
             let _moved = &consumers;
         },
+    )
+}
+
+#[html]
+#[template(tag = button)]
+fn previous_file_button(
+    manager: Ptr<TextEditorManager>,
+    #[signal] history: Vec<Arc<Path>>,
+) -> XElement {
+    let title = "Previous file";
+    let title = if let Some(last) = history.last() {
+        format!("{title}: {}", last.display()).into()
+    } else {
+        XString::from(title)
+    };
+    tag(
+        r#type = "button",
+        class = style::PREVIOUS_FILE,
+        #[cfg(not(feature = "client-prod"))]
+        class = "previous-file",
+        title = title,
+        aria_label = title.clone(),
+        disabled = history.is_empty().then_some("disabled"),
+        click = move |_| manager.navigate_to_previous_file(),
+        img(src = icons::previous_file(), alt = ""),
     )
 }
 
@@ -468,6 +497,21 @@ fn editor_container(
 }
 
 impl TextEditorManager {
+    fn empty_side_view(self: &Ptr<Self>, base: Arc<Path>) -> Arc<SideViewNode> {
+        Arc::new(SideViewNode {
+            properties: SvnProperties {
+                status: SvnStatus::Active,
+            },
+            item: SvnItem::Folder {
+                folder: Default::default(),
+                notify: self.watch_side_view_folder(&FilePath {
+                    base,
+                    file: ROOT_FILE_PATH.clone(),
+                }),
+            },
+        })
+    }
+
     /// Restores the paths
     #[autoclone]
     #[nameth]
@@ -498,22 +542,13 @@ impl TextEditorManager {
                         this.files_side_view.force(None);
                         this.git_changes.force(None);
                         this.viewed_paths.borrow_mut().clear();
+                        this.file_history.set(vec![]);
                         this.path.file.force(ROOT_FILE_PATH.clone());
-                        this.side_view.force(Some(Arc::new(SideViewNode {
-                            properties: SvnProperties {
-                                status: SvnStatus::Active,
-                            },
-                            item: SvnItem::Folder {
-                                folder: Default::default(),
-                                notify: this.watch_side_view_folder(&FilePath {
-                                    base: base_path,
-                                    file: ROOT_FILE_PATH.clone(),
-                                }),
-                            },
-                        })));
+                        this.side_view.force(Some(this.empty_side_view(base_path)));
                         drop(batch);
                         super::git::ui::refresh(&this);
                     }))
+                    .append(this.track_file_history())
             });
             let tile_id = this.tile.id;
             let remote: Remote = this.remote.clone();
@@ -572,6 +607,12 @@ impl TextEditorManager {
                 this.side_view
                     .force(this.live_side_view(&base_path, side_view));
             }
+            // A new tile has no saved tree, but still needs a root folder to expand.
+            this.side_view.update(|side_view| {
+                side_view
+                    .is_none()
+                    .then(|| Some(this.empty_side_view(this.path.base.get_value_untracked())))
+            });
             this.force_edit_path.set(
                 this.path.base.get_value_untracked().iter().next().is_none()
                     || this.path.file.get_value_untracked().iter().next().is_none(),

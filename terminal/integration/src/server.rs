@@ -206,6 +206,8 @@ impl Server {
             log_file = %log_file.display(),
             "Starting server node"
         );
+        // Isolate relative terminal socket paths inside this node's test folder.
+        command.env("HOME", config_file.parent().expect("config directory"));
         command.arg("--config-file");
         command.arg(&config_file);
         command.arg("--set-current-endpoint");

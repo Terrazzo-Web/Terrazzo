@@ -1,4 +1,5 @@
 use std::ops::Deref;
+use std::path::Component;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -16,6 +17,25 @@ pub struct FilePath<BASE, FILE = BASE> {
 }
 
 impl<B: AsRef<Path>, F: AsRef<Path>> FilePath<B, F> {
+    /// Resolve a decoded relative link against this file, without leaving the base folder.
+    pub fn resolve_relative_link(&self, link: &Path) -> Option<PathBuf> {
+        if link.is_absolute() {
+            return None;
+        }
+        let file = self.file.as_ref().make_relative();
+        let target = file.parent()?.join(link);
+        let mut relative = PathBuf::new();
+        for component in target.components() {
+            match component {
+                Component::Normal(name) => relative.push(name),
+                Component::CurDir => (),
+                Component::ParentDir if relative.pop() => (),
+                _ => return None,
+            }
+        }
+        Some(relative)
+    }
+
     pub fn full_path(&self) -> PathBuf {
         let base = self.base.as_ref();
         let file = self.file.as_ref().make_relative();
@@ -79,6 +99,43 @@ mod tests {
 
     use super::FilePath;
     use crate::utils::more_path::MorePath;
+
+    #[test]
+    fn relative_links_stay_inside_base_folder() {
+        let path = FilePath {
+            base: "/project",
+            file: "docs/guide.md",
+        };
+        for (link, expected) in [
+            ("next.md", Some("docs/next.md")),
+            (
+                "../framework/terrazzo/README.md",
+                Some("framework/terrazzo/README.md"),
+            ),
+            ("./nested/../next.md", Some("docs/next.md")),
+            ("../../outside.md", None),
+            ("/project/docs/next.md", None),
+        ] {
+            assert_eq!(
+                path.resolve_relative_link(Path::new(link)).as_deref(),
+                expected.map(Path::new),
+                "{link}"
+            );
+        }
+        let path = FilePath {
+            base: "/project",
+            file: "/README.md",
+        };
+        assert_eq!(
+            path.resolve_relative_link(Path::new("framework/terrazzo/README.md"))
+                .as_deref(),
+            Some(Path::new("framework/terrazzo/README.md"))
+        );
+        assert!(
+            path.resolve_relative_link(Path::new("../outside.md"))
+                .is_none()
+        );
+    }
 
     #[test]
     fn full_path() {

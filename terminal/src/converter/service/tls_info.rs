@@ -9,6 +9,7 @@ use tokio_rustls::rustls::client::Resumption;
 use tokio_rustls::rustls::pki_types::ServerName;
 use tokio_rustls::rustls::version::TLS12;
 use tracing::debug;
+use trz_gateway_common::crypto_provider::crypto_provider;
 use url::Url;
 
 use self::buffered_stream::BufferedStream;
@@ -33,7 +34,9 @@ async fn add_tls_info_impl(input: &str, add: &mut impl AddConversionFn) -> Resul
         let mut root_store = RootCertStore::empty();
         root_store.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
 
-        let mut client_config = ClientConfig::builder_with_protocol_versions(&[&TLS12])
+        let mut client_config = ClientConfig::builder_with_provider(crypto_provider().clone())
+            .with_protocol_versions(&[&TLS12])
+            .ignore_err("TLS protocol versions")?
             .with_root_certificates(root_store)
             .with_no_client_auth();
         client_config.resumption = Resumption::disabled();

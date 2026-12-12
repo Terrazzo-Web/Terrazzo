@@ -5,7 +5,6 @@ use futures::TryStreamExt as _;
 use server_fn::ServerFnError;
 use server_fn::codec::TextStream;
 use terrazzo_pty::OpenProcessError;
-use terrazzo_pty::ProcessIO;
 use terrazzo_pty::lease::LeaseItem;
 use tonic::Status;
 use tracing::debug;
@@ -50,6 +49,7 @@ remote_fn_service::streaming::declare_remote_fn!(
         let terminal_id = terminal_def.address.id.clone();
         let create = mode == RegisterTerminalMode::Create;
         let base_path = terminal_def.base_path.clone();
+        let process_terminal_id = terminal_id.clone();
         let stream = processes::stream::open_stream(terminal_def, create, move |_| async move {
             if !create {
                 return Err(OpenProcessError::NotFound);
@@ -64,7 +64,7 @@ remote_fn_service::streaming::declare_remote_fn!(
                     base_path.as_deref(),
                 )
             };
-            ProcessIO::open(None::<String>, STREAMING_WINDOW_SIZE, shell).await
+            processes::persistence::open(&process_terminal_id, shell).await
         });
         let stream = {
             let terminal_id = terminal_id.clone();
@@ -108,6 +108,7 @@ remote_fn_service::streaming::declare_remote_fn!(
             let stream = stream.inspect(move |next| {
                 if let LeaseItem::EOS = next {
                     let _removed = get_processes().remove(&terminal_id);
+                    processes::persistence::save();
                 }
             });
             let stream = stream.map(LeaseMessage::from);

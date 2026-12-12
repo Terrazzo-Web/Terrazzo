@@ -151,7 +151,7 @@ fn path_selector_input(
                 PathSelector::BasePath => "base-path-selector-field",
                 PathSelector::FilePath => "file-path-selector-field",
             },
-            focus = start_autocomplete(
+            click = start_autocomplete(
                 manager.clone(),
                 kind,
                 prefix.clone(),
@@ -161,10 +161,6 @@ fn path_selector_input(
             ),
             blur = stop_autocomplete(kind, path.clone(), input.clone(), autocomplete.clone()),
             keydown = move |_| {
-                autoclone!(do_autocomplete);
-                do_autocomplete(())
-            },
-            click = move |_| {
                 autoclone!(do_autocomplete);
                 do_autocomplete(())
             },

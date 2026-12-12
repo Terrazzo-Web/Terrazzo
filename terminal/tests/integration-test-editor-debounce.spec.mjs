@@ -24,7 +24,7 @@ async function createEditor(page, kind, content = 'initial') {
         ];
         if (kind === 'markdown') {
             state.editor = new MilkdownJsImpl(pane(), pane(), null, content,
-                ...callbacks, null, '/', '/test.md', false);
+                ...callbacks, () => false, null, '/', '/test.md', false);
             await state.editor.createPromise;
             const original = state.editor.crepe.getMarkdown;
             state.editor.crepe.getMarkdown = () => {

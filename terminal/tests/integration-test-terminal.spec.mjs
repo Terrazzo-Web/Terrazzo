@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+import path from 'node:path';
 import vm from 'node:vm';
 
 const SECOND = 1000;
@@ -466,4 +468,73 @@ test.describe('Terminal pending resize', () => {
         f.notify();
         assert.equal(f.fits(), 0);
     });
+});
+
+async function startServer(configFile, endpointFile, request) {
+    await rm(endpointFile, { force: true });
+    const child = spawn(process.env.TERRAZZO_SERVER_BIN, [
+        '--config-file', configFile,
+        '--set-current-endpoint', endpointFile,
+    ], { env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let output = '';
+    let startupError;
+    child.stdout.on('data', (chunk) => { output = (output + chunk).slice(-30000); });
+    child.stderr.on('data', (chunk) => { output = (output + chunk).slice(-30000); });
+    child.on('error', (error) => { startupError = error; });
+    const closed = new Promise((resolve) => child.once('close', resolve));
+    const stop = async () => {
+        if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+        await closed;
+    };
+    let url;
+    try {
+        await expect.poll(async () => {
+            if (startupError) throw startupError;
+            if (child.exitCode !== null || child.signalCode !== null) {
+                throw new Error(`Server exited during startup:\n${output}`);
+            }
+            const endpoints = await readFile(endpointFile, 'utf8').catch(() => '');
+            const endpoint = endpoints.split(';')[0].trim();
+            if (!endpoint) return false;
+            url = `http://${endpoint}`;
+            return request.get(url, { timeout: SECOND }).then((response) => response.ok()).catch(() => false);
+        }, { timeout: 30 * SECOND, message: 'isolated server should become ready' }).toBe(true);
+    } catch (error) {
+        await stop();
+        throw new Error(`${error.message}\nServer output:\n${output}`);
+    }
+    return { url, stop };
+}
+
+test('restores a terminal after the server crashes and the browser reloads', async ({ browser, request }) => {
+    test.setTimeout(120 * SECOND);
+    expect(process.env.TERRAZZO_SERVER_BIN).toBeTruthy();
+    const dir = await mkdtemp('/tmp/trz-restart-');
+    const configFile = path.join(dir, 'config.toml');
+    const endpointFile = path.join(dir, 'endpoint');
+    let server;
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    page.setDefaultTimeout(30000);
+    try {
+        await writeFile(configFile, `[server]\nhost = "localhost"\nports = [0]\nprivate_root_ca = ${JSON.stringify(path.join(dir, 'root-ca'))}\npidfile = ${JSON.stringify(path.join(dir, 'pid'))}\n`);
+        server = await startServer(configFile, endpointFile, request);
+        await page.goto(server.url);
+        await getAddTabButton(page).click();
+        await runTerminalCommand(page, `restart_token=survived; echo "Restarting terminal"`, 'Restarting terminal');
+        await expect.poll(async () => JSON.parse(await readFile(path.join(dir, 'terminals/state.json'), 'utf8')).length).toBe(1);
+        await server.stop();
+        server = await startServer(configFile, endpointFile, request);
+        // The isolated server uses a dynamically allocated port after restart.
+        await page.goto(server.url);
+        await page.reload();
+        await expect(getTabs(page)).toHaveCount(1, { timeout: 30000 });
+        await expect(getActiveTerminal(page)).toContainText('Restarting terminal', { timeout: 30000 });
+        await runTerminalCommand(page, 'echo "RESTORED:$restart_token"', 'RESTORED:survived');
+        await closeAllTabs(page);
+    } finally {
+        await context.close();
+        await server?.stop();
+        await rm(dir, { recursive: true, force: true });
+    }
 });

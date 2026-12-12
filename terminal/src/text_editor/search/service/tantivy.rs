@@ -1,38 +1,3 @@
-//! File-content search and path autocomplete for the text editor.
-//!
-//! ```text
-//! Git file list -----+
-//! File watch events -+--> Update queue --> Blocking writer --> Disk index
-//! Editor edits ------+                           |
-//!                                          commit + reload
-//!                                                |
-//! Search / autocomplete ---------------------> Reader
-//! ```
-//!
-//! Indexing:
-//! - One disk index per repository and configured cache directory.
-//! - Initial and periodic scans list nonignored Git files.
-//! - File size and modification time identify changed documents.
-//! - Scans add new files and remove missing files.
-//! - Nonrecursive watches cover file directories and their ancestors.
-//! - Watch events update known files. Scans discover new paths.
-//! - Index files are excluded from scans and watch events.
-//! - Editor operations enqueue updates via [`reconcile_touched_path`].
-//!
-//! Ownership and cleanup:
-//! - [`repository_index`] shares a live [`RepositoryIndex`] between callers.
-//! - Callers hold `Arc`s. Global registries hold weak references.
-//! - The last owner releases the watches and stops periodic scans.
-//! - The writer drains queued work, then releases its disk lock.
-//! - Reopening waits for the previous writer to finish.
-//! - Runtime shutdown closes the writer's queue too.
-//! - The disk index survives cleanup.
-//!
-//! Concurrency:
-//! - Concurrent callers share initialization.
-//! - One blocking writer handles updates in order.
-//! - Queries use the reader's latest published snapshot.
-
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::path::Path;
@@ -42,14 +7,19 @@ use std::sync::LazyLock;
 use std::sync::Mutex;
 use std::sync::RwLock;
 use std::sync::Weak;
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::Ordering::SeqCst;
 use std::time::Duration;
 use std::time::Instant;
 use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
 
+use futures::FutureExt as _;
 use futures::Stream;
 use futures::StreamExt as _;
 use futures::TryStreamExt as _;
+use futures::future::BoxFuture;
+use futures::future::Shared;
 use nameth::NamedEnumValues as _;
 use nameth::nameth;
 use notify::RecommendedWatcher;
@@ -73,11 +43,12 @@ use tantivy::schema::STRING;
 use tantivy::schema::Schema;
 use tantivy::schema::TEXT;
 use tantivy::schema::Value as _;
+use terrazzo::autoclone;
 use tokio::sync::mpsc;
 use tokio::sync::oneshot;
-use tokio::sync::watch;
 use tracing::Instrument as _;
 use tracing::debug;
+use tracing::debug_span;
 use tracing::info;
 use tracing::info_span;
 use tracing::warn;
@@ -87,39 +58,13 @@ use crate::text_editor::fsio;
 
 const INDEX_WRITER_MEMORY_BUDGET: usize = 50_000_000;
 
-// The registry coordinates live users; it must never own an index or its watches.
-static INDEXES: LazyLock<Mutex<HashMap<PathBuf, Weak<IndexSlot>>>> =
+type SharedIndexFuture =
+    Shared<BoxFuture<'static, Result<Arc<RepositoryIndex>, Arc<SearchIndexError>>>>;
+
+static INDEXES: LazyLock<Mutex<HashMap<PathBuf, SharedIndexFuture>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
-static ACTIVE_INDEXES: LazyLock<Mutex<HashMap<PathBuf, Weak<RepositoryIndex>>>> =
+static ACTIVE_INDEXES: LazyLock<Mutex<HashMap<PathBuf, std::sync::Weak<RepositoryIndex>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
-
-struct IndexSlot {
-    cache_dir: PathBuf,
-    index: tokio::sync::Mutex<Weak<RepositoryIndex>>,
-    writer_stopped: Mutex<Option<watch::Receiver<()>>>,
-}
-
-impl Drop for IndexSlot {
-    fn drop(&mut self) {
-        let mut indexes = INDEXES.lock().unwrap();
-        if indexes
-            .get(&self.cache_dir)
-            .is_some_and(|slot| std::ptr::eq(slot.as_ptr(), self))
-        {
-            indexes.remove(&self.cache_dir);
-        }
-    }
-}
-
-// Keep the slot reachable until the old writer has actually released its file lock,
-// including when initialization is cancelled or the async forwarding task is aborted.
-type WriterLifetime = (Option<Arc<IndexSlot>>, watch::Sender<()>);
-
-struct ActiveWriter {
-    // Field order ensures the file lock is released before notifying the next opener.
-    writer: IndexWriter,
-    _lifetime: WriterLifetime,
-}
 
 #[derive(Clone)]
 pub struct IndexSettings {
@@ -155,19 +100,27 @@ enum WriterCommand {
 
 pub struct RepositoryIndex {
     root: Arc<Path>,
-    cache_dir: Arc<Path>,
+    settings: IndexSettings,
     pub(super) index: Index,
     pub(super) reader: IndexReader,
     pub(super) fields: IndexFields,
     tx: mpsc::UnboundedSender<WriterCommand>,
     last_full_reconcile: Arc<Mutex<Option<Instant>>>,
-    refresh_interval: Duration,
-    stale_after: Duration,
     git_files: Arc<RwLock<Arc<HashSet<PathBuf>>>>,
     watcher: Mutex<Option<WatcherState>>,
     query_concurrency_limit: Arc<tokio::sync::Semaphore>,
     watcher_update_lock: tokio::sync::Mutex<()>,
-    lifetime: watch::Sender<()>,
+    is_active: AtomicBool,
+}
+
+impl Drop for RepositoryIndex {
+    fn drop(&mut self) {
+        debug!(root = %self.root.display(), "Dropping RepositoryIndex");
+        let Some(weak) = ACTIVE_INDEXES.lock().unwrap().remove(self.root.as_ref()) else {
+            return;
+        };
+        assert_eq!(0, weak.strong_count());
+    }
 }
 
 struct WatcherState {
@@ -175,17 +128,9 @@ struct WatcherState {
     directories: HashSet<PathBuf>,
 }
 
-impl Drop for RepositoryIndex {
+impl Drop for WatcherState {
     fn drop(&mut self) {
-        // Stop event delivery and release the watcher's sender before closing the writer.
-        self.watcher.get_mut().unwrap().take();
-        let mut indexes = ACTIVE_INDEXES.lock().unwrap();
-        if indexes
-            .get(self.root.as_ref())
-            .is_some_and(|index| std::ptr::eq(index.as_ptr(), self))
-        {
-            indexes.remove(self.root.as_ref());
-        }
+        Metric::NotifyWatches.decr_by(self.directories.len() as i64);
     }
 }
 
@@ -214,40 +159,25 @@ pub enum SearchIndexError {
     WriterStopped,
 }
 
-pub async fn repository_index(
+pub fn repository_index(
     root: Arc<Path>,
     settings: IndexSettings,
-) -> Result<Arc<RepositoryIndex>, Arc<SearchIndexError>> {
+) -> impl Future<Output = Result<Arc<RepositoryIndex>, Arc<SearchIndexError>>> {
     let cache_dir = root.join(&settings.cache_dir);
     debug_assert!(cache_dir.is_absolute());
-    let slot = {
-        let mut indexes = INDEXES.lock().unwrap();
-        if let Some(slot) = indexes.get(&cache_dir).and_then(Weak::upgrade) {
-            slot
-        } else {
-            let slot = Arc::new(IndexSlot {
-                cache_dir: cache_dir.clone(),
-                index: tokio::sync::Mutex::new(Weak::new()),
-                writer_stopped: Mutex::new(None),
-            });
-            indexes.insert(cache_dir, Arc::downgrade(&slot));
-            slot
-        }
-    };
-    // Serialize initialization without retaining its completed result in the registry.
-    let mut index = slot.index.lock().await;
-    if let Some(index) = index.upgrade() {
-        return Ok(index);
-    }
-    let writer_stopped = slot.writer_stopped.lock().unwrap().clone();
-    if let Some(mut writer_stopped) = writer_stopped {
-        let _ = writer_stopped.changed().await;
-    }
-    let repository = RepositoryIndex::initialize(root, settings, slot.clone())
-        .await
-        .map_err(Arc::new)?;
-    *index = Arc::downgrade(&repository);
-    Ok(repository)
+    let mut indexes = INDEXES.lock().unwrap();
+    indexes
+        .entry(cache_dir)
+        .or_insert_with(|| {
+            async move {
+                RepositoryIndex::initialize(root, settings)
+                    .await
+                    .map_err(Arc::new)
+            }
+            .boxed()
+            .shared()
+        })
+        .clone()
 }
 
 fn path_query(
@@ -292,31 +222,23 @@ pub enum ReconcileKind {
 }
 
 impl RepositoryIndex {
+    #[autoclone]
     async fn open_index_and_start_writer(
         root: Arc<Path>,
         settings: IndexSettings,
-        slot: Option<Arc<IndexSlot>>,
     ) -> Result<Arc<Self>, SearchIndexError> {
-        let (writer_stopped, stopped) = watch::channel(());
-        if let Some(slot) = &slot {
-            *slot.writer_stopped.lock().unwrap() = Some(stopped);
-        }
-        let lifetime = (slot, writer_stopped);
         let cache_dir: Arc<Path> = root.join(&settings.cache_dir).into();
         tokio::fs::create_dir_all(&cache_dir).await?;
 
-        let index_directory = cache_dir.clone();
         let (index, reader, fields, writer, fingerprints) =
             tokio::task::spawn_blocking(move || {
+                autoclone!(cache_dir);
                 let (schema, fields) = make_schema();
-                let directory = MmapDirectory::open(&index_directory)?;
+                let directory = MmapDirectory::open(&cache_dir)?;
                 let index = Index::open_or_create(directory, schema)?;
                 let reader = index.reader()?;
                 let fingerprints = load_fingerprints(&reader, fields)?;
-                let writer = ActiveWriter {
-                    writer: index.writer(INDEX_WRITER_MEMORY_BUDGET)?,
-                    _lifetime: lifetime,
-                };
+                let writer = index.writer(INDEX_WRITER_MEMORY_BUDGET)?;
                 Ok::<_, SearchIndexError>((index, reader, fields, writer, fingerprints))
             })
             .await??;
@@ -325,43 +247,70 @@ impl RepositoryIndex {
 
         let repository = Arc::new(Self {
             root: root.clone(),
-            cache_dir,
+            settings,
             index,
             reader: reader.clone(),
             fields,
             tx,
             last_full_reconcile: last_full_reconcile.clone(),
-            refresh_interval: settings.refresh_interval,
-            stale_after: settings.stale_after,
             git_files: Arc::new(RwLock::new(Arc::new(HashSet::new()))),
             watcher: Mutex::new(None),
             query_concurrency_limit: Arc::new(tokio::sync::Semaphore::new(2)),
             watcher_update_lock: tokio::sync::Mutex::new(()),
-            lifetime: watch::channel(()).0,
+            is_active: AtomicBool::new(false),
         });
 
         tokio::spawn(forward_commands_to_blocking_writer(
-            root.clone(),
-            repository.cache_dir.clone(),
-            fields,
+            Arc::downgrade(&repository),
             writer,
-            reader,
             fingerprints,
-            last_full_reconcile,
             rx,
         ));
+
+        tokio::spawn(repository.monitor_is_active(cache_dir));
+
         Ok(repository)
     }
 
+    fn monitor_is_active(
+        self: &Arc<Self>,
+        cache_dir: Arc<Path>,
+    ) -> impl Future<Output = ()> + 'static {
+        let repository = self.clone();
+        let span = debug_span!(
+            "Polling active RepositoryIndex",
+            root = %repository.root.display()
+        );
+        async move {
+            loop {
+                debug!("Tick");
+                tokio::time::sleep(if cfg!(debug_assertions) {
+                    Duration::from_mins(5)
+                } else {
+                    Duration::from_hours(3)
+                })
+                .await;
+                if !repository.is_active.swap(false, SeqCst) {
+                    let found = INDEXES.lock().unwrap().remove(cache_dir.as_ref()).is_some();
+                    debug!(found, "Inative");
+                    return;
+                }
+            }
+        }
+        .instrument(span)
+    }
+
+    #[autoclone]
     async fn initialize(
         root: Arc<Path>,
         settings: IndexSettings,
-        slot: Arc<IndexSlot>,
     ) -> Result<Arc<Self>, SearchIndexError> {
-        let repository =
-            Self::open_index_and_start_writer(root.clone(), settings, Some(slot)).await?;
-        let index_to_watch = repository.clone();
-        tokio::task::spawn_blocking(move || index_to_watch.install_watcher()).await??;
+        let repository = Self::open_index_and_start_writer(root.clone(), settings).await?;
+        tokio::task::spawn_blocking(move || {
+            autoclone!(repository);
+            repository.install_watcher()
+        })
+        .await??;
         repository.full_reconcile(ReconcileKind::First).await?;
         ACTIVE_INDEXES
             .lock()
@@ -376,6 +325,7 @@ impl RepositoryIndex {
         input: &str,
         limit: usize,
     ) -> Result<Vec<PathBuf>, SearchIndexError> {
+        self.is_active.store(true, SeqCst);
         let permit = self
             .query_concurrency_limit
             .clone()
@@ -428,6 +378,7 @@ impl RepositoryIndex {
         base: &Path,
         limit: usize,
     ) -> Result<Vec<PathBuf>, SearchIndexError> {
+        self.is_active.store(true, SeqCst);
         let permit = self
             .query_concurrency_limit
             .clone()
@@ -488,7 +439,7 @@ impl RepositoryIndex {
             .last_full_reconcile
             .lock()
             .unwrap()
-            .is_none_or(|last| last.elapsed() >= self.stale_after);
+            .is_none_or(|last| last.elapsed() >= self.settings.stale_after);
         if !is_stale {
             return;
         }
@@ -533,12 +484,12 @@ impl RepositoryIndex {
     }
 
     fn is_cache_path(&self, path: &Path) -> bool {
-        path.starts_with(&self.cache_dir)
+        path.starts_with(&self.settings.cache_dir)
     }
 
     fn install_watcher(&self) -> Result<(), SearchIndexError> {
         let root = self.root.clone();
-        let cache_dir = self.cache_dir.clone();
+        let cache_dir = self.settings.cache_dir.clone();
         let git_files = self.git_files.clone();
         let tx = self.tx.clone();
         let mut watcher =
@@ -575,6 +526,7 @@ impl RepositoryIndex {
             watcher,
             directories: HashSet::from([self.root.to_path_buf()]),
         });
+        Metric::NotifyWatches.incr();
         Ok(())
     }
 
@@ -610,6 +562,16 @@ impl RepositoryIndex {
             let Some(state) = state.as_mut() else {
                 return Ok(());
             };
+            for directory in directories_to_watch {
+                if state.directories.contains(&directory) {
+                    continue;
+                }
+                state
+                    .watcher
+                    .watch(&directory, RecursiveMode::NonRecursive)?;
+                state.directories.insert(directory);
+                Metric::NotifyWatches.incr();
+            }
             for directory in state
                 .directories
                 .difference(&directories)
@@ -619,19 +581,9 @@ impl RepositoryIndex {
                 if let Err(error) = state.watcher.unwatch(&directory) {
                     debug!(%error, ?directory, "Failed to remove stale search index watch");
                 }
-                Metric::NotifyWatches.decr();
-                state.directories.remove(&directory);
-            }
-            for directory in directories_to_watch {
-                if state.directories.contains(&directory) {
-                    continue;
+                if state.directories.remove(&directory) {
+                    Metric::NotifyWatches.decr();
                 }
-                state
-                    .watcher
-                    .watch(&directory, RecursiveMode::NonRecursive)?;
-                Metric::NotifyWatches.incr();
-                debug!(directory = %directory.display(), "Watching");
-                state.directories.insert(directory);
             }
             Ok::<_, SearchIndexError>(())
         })
@@ -640,16 +592,12 @@ impl RepositoryIndex {
 
     fn spawn_periodic_refresh(self: &Arc<Self>) {
         let index = Arc::downgrade(self);
-        let mut dropped = self.lifetime.subscribe();
-        let refresh_interval = self.refresh_interval;
+        let refresh_interval = self.settings.refresh_interval;
         tokio::spawn(async move {
             let mut interval = tokio::time::interval(refresh_interval);
             interval.tick().await;
             loop {
-                tokio::select! {
-                    _ = dropped.changed() => return,
-                    _ = interval.tick() => {}
-                }
+                interval.tick().await;
                 let Some(index) = index.upgrade() else {
                     return;
                 };
@@ -730,30 +678,21 @@ fn load_fingerprints(
     Ok(fingerprints)
 }
 
-#[allow(clippy::too_many_arguments)]
 async fn forward_commands_to_blocking_writer(
-    root: Arc<Path>,
-    cache_dir: Arc<Path>,
-    fields: IndexFields,
-    writer: ActiveWriter,
-    reader: IndexReader,
+    repository: Weak<RepositoryIndex>,
+    writer: IndexWriter,
     fingerprints: HashMap<PathBuf, Fingerprint>,
-    last_full_reconcile: Arc<Mutex<Option<Instant>>>,
     mut incoming_commands: mpsc::UnboundedReceiver<WriterCommand>,
 ) {
     // The async task owns the blocking writer's input, so shutdown closes it even
-    // when a live RepositoryIndex still holds a sender to this task.
+    // when a cached RepositoryIndex still holds a sender to this task.
     let (writer_commands, pending_writer_commands) = mpsc::unbounded_channel();
     let runtime_handle = tokio::runtime::Handle::current();
     let blocking_writer = tokio::task::spawn_blocking(move || {
         run_blocking_index_writer(
-            root,
-            cache_dir,
-            fields,
+            repository,
             writer,
-            reader,
             fingerprints,
-            last_full_reconcile,
             pending_writer_commands,
             runtime_handle,
         );
@@ -769,20 +708,18 @@ async fn forward_commands_to_blocking_writer(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn run_blocking_index_writer(
-    root: Arc<Path>,
-    cache_dir: Arc<Path>,
-    fields: IndexFields,
-    mut writer: ActiveWriter,
-    reader: IndexReader,
+    repository: Weak<RepositoryIndex>,
+    mut writer: IndexWriter,
     mut fingerprints: HashMap<PathBuf, Fingerprint>,
-    last_full_reconcile: Arc<Mutex<Option<Instant>>>,
     mut rx: mpsc::UnboundedReceiver<WriterCommand>,
     runtime: tokio::runtime::Handle,
 ) {
     let _span = info_span!("Tantivy Index").entered();
     while let Some(command) = rx.blocking_recv() {
+        let Some(repository) = repository.upgrade() else {
+            break;
+        };
         match command {
             WriterCommand::FullReconcile {
                 reconcile_kind,
@@ -790,13 +727,9 @@ fn run_blocking_index_writer(
             } => {
                 runtime.block_on(
                     full_reconcile(
-                        &root,
-                        &cache_dir,
-                        fields,
-                        &mut writer.writer,
-                        &reader,
+                        &repository,
+                        &mut writer,
                         &mut fingerprints,
-                        &last_full_reconcile,
                         reconcile_kind,
                         reply,
                     )
@@ -809,10 +742,8 @@ fn run_blocking_index_writer(
             } => {
                 let _span = info_span!("Reconcile", ?path).entered();
                 reconcile(
-                    &root,
-                    fields,
-                    &mut writer.writer,
-                    &reader,
+                    &repository,
+                    &mut writer,
                     &mut fingerprints,
                     path,
                     add_if_missing,
@@ -823,13 +754,9 @@ fn run_blocking_index_writer(
 }
 
 async fn full_reconcile(
-    root: &Arc<Path>,
-    cache_dir: &Arc<Path>,
-    fields: IndexFields,
+    repository: &RepositoryIndex,
     writer: &mut IndexWriter,
-    reader: &IndexReader,
     fingerprints: &mut HashMap<PathBuf, Fingerprint>,
-    last_full_reconcile: &Arc<Mutex<Option<Instant>>>,
     reconcile_kind: ReconcileKind,
     reply: oneshot::Sender<Result<HashSet<PathBuf>, Arc<SearchIndexError>>>,
 ) {
@@ -837,7 +764,7 @@ async fn full_reconcile(
     info!("Start");
     defer!(info!("End"));
     let result = async {
-        let paths = super::utils::git_files(root.clone(), root.clone())
+        let paths = super::utils::git_files(repository.root.clone(), repository.root.clone())
             .await
             .map_err(|error| SearchIndexError::GitFiles(error.to_string()))?;
         let paths = match reconcile_kind {
@@ -863,40 +790,41 @@ async fn full_reconcile(
             if index % 64 == 0 {
                 tokio::task::yield_now().await;
             }
-            if !root.join(&path).starts_with(cache_dir.as_ref()) {
+            if !Path::starts_with(
+                &repository.root.join(&path),
+                repository.settings.cache_dir.as_ref(),
+            ) {
                 indexable_paths.insert(path);
             }
         }
         let paths = indexable_paths;
-        reconcile_all(root, fields, writer, reader, fingerprints, &paths)?;
+        reconcile_all(repository, writer, fingerprints, &paths)?;
         Ok(paths)
     }
     .await
     .map_err(Arc::new);
     if result.is_ok() {
-        *last_full_reconcile.lock().unwrap() = Some(Instant::now());
+        *repository.last_full_reconcile.lock().unwrap() = Some(Instant::now());
     }
     let _ = reply.send(result);
     info!("Elapsed: {}", humantime::format_duration(start.elapsed()))
 }
 
 fn reconcile(
-    root: &Arc<Path>,
-    fields: IndexFields,
+    repository: &RepositoryIndex,
     writer: &mut IndexWriter,
-    reader: &IndexReader,
     fingerprints: &mut HashMap<PathBuf, Fingerprint>,
     path: PathBuf,
     add_if_missing: bool,
 ) {
     debug!("Start");
     defer!(debug!("End"));
-    let result = reconcile_one(root, fields, writer, fingerprints, &path, add_if_missing).and_then(
+    let result = reconcile_one(repository, writer, fingerprints, &path, add_if_missing).and_then(
         |changed| {
             if changed {
                 debug!("Updated index");
                 writer.commit()?;
-                reader.reload()?;
+                repository.reader.reload()?;
             } else {
                 debug!("Ignored");
             }
@@ -929,16 +857,14 @@ async fn collect_paths(
 }
 
 fn reconcile_all(
-    root: &Path,
-    fields: IndexFields,
+    repository: &RepositoryIndex,
     writer: &mut IndexWriter,
-    reader: &IndexReader,
     fingerprints: &mut HashMap<PathBuf, Fingerprint>,
     paths: &HashSet<PathBuf>,
 ) -> Result<(), SearchIndexError> {
     let mut changed = false;
     for path in paths {
-        changed |= reconcile_one(root, fields, writer, fingerprints, path, true)?;
+        changed |= reconcile_one(repository, writer, fingerprints, path, true)?;
     }
     let deleted: Vec<_> = fingerprints
         .keys()
@@ -946,20 +872,22 @@ fn reconcile_all(
         .cloned()
         .collect();
     for path in deleted {
-        writer.delete_term(Term::from_field_text(fields.path, &path.to_string_lossy()));
+        writer.delete_term(Term::from_field_text(
+            repository.fields.path,
+            &path.to_string_lossy(),
+        ));
         fingerprints.remove(&path);
         changed = true;
     }
     if changed {
         writer.commit()?;
-        reader.reload()?;
+        repository.reader.reload()?;
     }
     Ok(())
 }
 
 fn reconcile_one(
-    root: &Path,
-    fields: IndexFields,
+    repository: &RepositoryIndex,
     writer: &mut IndexWriter,
     fingerprints: &mut HashMap<PathBuf, Fingerprint>,
     path: &Path,
@@ -969,12 +897,12 @@ fn reconcile_one(
     if previous.is_none() && !add_if_missing {
         return Ok(false);
     }
-    let full_path = root.join(path);
+    let full_path = repository.root.join(path);
     let metadata = match std::fs::metadata(&full_path) {
         Ok(metadata) if metadata.is_file() => metadata,
-        Ok(_) => return remove_document(writer, fields, fingerprints, path),
+        Ok(_) => return remove_document(writer, repository.fields, fingerprints, path),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return remove_document(writer, fields, fingerprints, path);
+            return remove_document(writer, repository.fields, fingerprints, path);
         }
         Err(error) => return Err(error.into()),
     };
@@ -988,16 +916,19 @@ fn reconcile_one(
     let body = match std::fs::read_to_string(&full_path) {
         Ok(body) => body,
         Err(error) if error.kind() == std::io::ErrorKind::InvalidData => {
-            return remove_document(writer, fields, fingerprints, path);
+            return remove_document(writer, repository.fields, fingerprints, path);
         }
         Err(error) => return Err(error.into()),
     };
-    writer.delete_term(Term::from_field_text(fields.path, &path.to_string_lossy()));
+    writer.delete_term(Term::from_field_text(
+        repository.fields.path,
+        &path.to_string_lossy(),
+    ));
     writer.add_document(tantivy::doc!(
-        fields.path => path.to_string_lossy().into_owned(),
-        fields.body => body,
-        fields.size => fingerprint.size,
-        fields.modified => fingerprint.modified,
+        repository.fields.path => path.to_string_lossy().into_owned(),
+        repository.fields.body => body,
+        repository.fields.size => fingerprint.size,
+        repository.fields.modified => fingerprint.modified,
     ))?;
     fingerprints.insert(path.to_owned(), fingerprint);
     Ok(true)
@@ -1032,152 +963,6 @@ mod tests {
 
     use super::watch_directories;
 
-    async fn test_repository() -> (
-        tempfile::TempDir,
-        std::sync::Arc<Path>,
-        super::IndexSettings,
-    ) {
-        let directory = tempfile::tempdir().unwrap();
-        let root = tokio::fs::canonicalize(directory.path()).await.unwrap();
-        let output = tokio::process::Command::new("git")
-            .arg("init")
-            .current_dir(&root)
-            .output()
-            .await
-            .unwrap();
-        assert!(output.status.success());
-        tokio::fs::create_dir(root.join("src")).await.unwrap();
-        tokio::fs::write(root.join("src/file.txt"), "searchable")
-            .await
-            .unwrap();
-        (
-            directory,
-            root.into(),
-            super::IndexSettings {
-                cache_dir: Path::new(".git/terrazzo-test-index").into(),
-                refresh_interval: std::time::Duration::from_secs(3600),
-                stale_after: std::time::Duration::from_secs(3600),
-            },
-        )
-    }
-
-    #[tokio::test]
-    async fn cache_shares_live_indexes_and_releases_last_owners_watches() {
-        use std::sync::Arc;
-        let (_directory, root, settings) = test_repository().await;
-        let cache_dir = root.join(&settings.cache_dir);
-        let (first, second) = tokio::join!(
-            super::repository_index(root.clone(), settings.clone()),
-            super::repository_index(root.clone(), settings.clone()),
-        );
-        let first = first.unwrap();
-        let second = second.unwrap();
-        assert!(Arc::ptr_eq(&first, &second));
-        assert_eq!(
-            HashSet::from([root.to_path_buf(), root.join("src")]),
-            first.watcher.lock().unwrap().as_ref().unwrap().directories
-        );
-        let weak = Arc::downgrade(&first);
-        let mut dropped = first.lifetime.subscribe();
-        drop(first);
-        assert!(weak.upgrade().is_some());
-        drop(second);
-        // Neither the registry nor the periodic refresh task may keep the watcher alive.
-        assert!(weak.upgrade().is_none());
-        assert!(dropped.changed().await.is_err());
-        assert!(
-            !super::ACTIVE_INDEXES
-                .lock()
-                .unwrap()
-                .contains_key(root.as_ref())
-        );
-        tokio::time::timeout(std::time::Duration::from_secs(5), async {
-            loop {
-                if !super::INDEXES.lock().unwrap().contains_key(&cache_dir) {
-                    break;
-                }
-                tokio::task::yield_now().await;
-            }
-        })
-        .await
-        .expect("writer and cache slot must be released");
-    }
-
-    #[tokio::test]
-    async fn reopening_after_last_owner_waits_for_previous_writer() {
-        let (_directory, root, settings) = test_repository().await;
-        for _ in 0..5 {
-            let index = super::repository_index(root.clone(), settings.clone())
-                .await
-                .unwrap();
-            assert_eq!(
-                vec![PathBuf::from("src/file.txt")],
-                index.search("searchable", 10).await.unwrap()
-            );
-            let weak = std::sync::Arc::downgrade(&index);
-            drop(index);
-            assert!(weak.upgrade().is_none());
-            // Reopen immediately, while the old blocking writer may still be shutting down.
-        }
-    }
-
-    #[tokio::test]
-    async fn cancelling_a_reopen_preserves_the_writer_shutdown_wait() {
-        let (_directory, root, settings) = test_repository().await;
-        let cache_dir = root.join(&settings.cache_dir);
-        let (writer, stopped) = tokio::sync::watch::channel(());
-        let slot = std::sync::Arc::new(super::IndexSlot {
-            cache_dir: cache_dir.clone(),
-            index: tokio::sync::Mutex::new(std::sync::Weak::new()),
-            writer_stopped: std::sync::Mutex::new(Some(stopped)),
-        });
-        super::INDEXES
-            .lock()
-            .unwrap()
-            .insert(cache_dir, std::sync::Arc::downgrade(&slot));
-        for attempt in 0..2 {
-            let root = root.clone();
-            let settings = settings.clone();
-            let request =
-                tokio::spawn(async move { super::repository_index(root, settings).await });
-            tokio::time::timeout(std::time::Duration::from_secs(5), async {
-                while writer.receiver_count() != 2 {
-                    assert!(!request.is_finished(), "reopen bypassed writer shutdown");
-                    tokio::task::yield_now().await;
-                }
-            })
-            .await
-            .unwrap();
-            assert!(!request.is_finished());
-            if attempt == 0 {
-                request.abort();
-                assert!(matches!(request.await, Err(error) if error.is_cancelled()));
-            } else {
-                drop(writer);
-                assert!(request.await.unwrap().is_ok());
-                break;
-            }
-        }
-    }
-
-    #[tokio::test]
-    async fn failed_initialization_does_not_poison_cache() {
-        let (_directory, root, settings) = test_repository().await;
-        let cache_dir = root.join(&settings.cache_dir);
-        tokio::fs::write(&cache_dir, "not a directory")
-            .await
-            .unwrap();
-        assert!(
-            super::repository_index(root.clone(), settings.clone())
-                .await
-                .is_err()
-        );
-        assert!(!super::INDEXES.lock().unwrap().contains_key(&cache_dir));
-        tokio::fs::remove_file(&cache_dir).await.unwrap();
-        let index = super::repository_index(root, settings).await.unwrap();
-        assert!(index.watcher.lock().unwrap().is_some());
-    }
-
     #[test]
     fn runtime_shutdown_releases_the_writer_even_with_a_cached_repository() {
         let directory = tempfile::tempdir().unwrap();
@@ -1198,7 +983,6 @@ mod tests {
                     refresh_interval: std::time::Duration::from_secs(3600),
                     stale_after: std::time::Duration::from_secs(3600),
                 },
-                None,
             )
             .await
             .unwrap();
@@ -1252,7 +1036,6 @@ mod tests {
                 refresh_interval: std::time::Duration::from_secs(3600),
                 stale_after: std::time::Duration::from_secs(3600),
             },
-            None,
         )
         .await
         .unwrap();

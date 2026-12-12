@@ -8,8 +8,8 @@ use std::time::SystemTime;
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
-use chrono::DateTime;
-use chrono::Utc;
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
 use nameth::NamedEnumValues as _;
 use nameth::nameth;
 use tokio::io::AsyncWriteExt as _;
@@ -386,7 +386,10 @@ async fn available_trash_path(
         .ok_or_else(|| FsioError::NonUnicodeFileName {
             file_name: file_name.into(),
         })?;
-    let date = DateTime::<Utc>::from(time).date_naive();
+    let date = Timestamp::try_from(time)
+        .map_err(std::io::Error::other)?
+        .to_zoned_datetime(TimeZone::UTC)
+        .date();
     let (name, extension) = split_archive_extension(file_name);
     for suffix in std::iter::once(String::new()).chain((1..).map(|index| format!("-{index}"))) {
         let candidate = if extension.is_empty() {
@@ -465,6 +468,31 @@ mod tests {
     use std::sync::Arc;
 
     use crate::text_editor::file_path::FilePath;
+
+    #[tokio::test]
+    async fn trash_dates_use_utc_across_unix_epoch() {
+        use std::ffi::OsStr;
+        use std::time::Duration;
+        use std::time::SystemTime;
+
+        let tempdir = tempfile::tempdir().unwrap();
+        for (time, expected) in [
+            (SystemTime::UNIX_EPOCH, "file_1970-01-01.txt"),
+            (
+                SystemTime::UNIX_EPOCH - Duration::from_secs(1),
+                "file_1969-12-31.txt",
+            ),
+            (
+                SystemTime::UNIX_EPOCH + Duration::from_secs(86_400),
+                "file_1970-01-02.txt",
+            ),
+        ] {
+            let path = super::available_trash_path(tempdir.path(), OsStr::new("file.txt"), time)
+                .await
+                .unwrap();
+            assert_eq!(path, tempdir.path().join(expected));
+        }
+    }
 
     #[tokio::test]
     async fn images_load_as_metadata_and_transfer_as_base64() {
@@ -698,7 +726,9 @@ mod tests {
             .await
             .unwrap();
 
-        let today = chrono::Utc::now().date_naive();
+        let today = super::Timestamp::now()
+            .to_zoned_datetime(super::TimeZone::UTC)
+            .date();
         tokio::fs::write(trash.join(format!("file_{today}.tar.gz")), "first")
             .await
             .unwrap();

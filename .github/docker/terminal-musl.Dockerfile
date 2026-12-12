@@ -13,7 +13,8 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
 WORKDIR /src
 COPY rust-toolchain.toml ./
 RUN rustup show active-toolchain
-RUN cargo install --locked wasm-pack --version 0.15.0
+COPY .github/scripts/install-wasm-pack.sh /tmp/install-wasm-pack.sh
+RUN bash /tmp/install-wasm-pack.sh
 COPY . .
 RUN cargo install --path utils/css/cli --locked
 

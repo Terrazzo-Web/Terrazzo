@@ -80,7 +80,7 @@ runs:
 
     - name: Install wasm-pack
       shell: bash
-      run: cargo --locked install wasm-pack --version 0.15.0
+      run: bash "$GITHUB_WORKSPACE/.github/scripts/install-wasm-pack.sh"
 
     - name: Install terrazzo-css
       shell: bash

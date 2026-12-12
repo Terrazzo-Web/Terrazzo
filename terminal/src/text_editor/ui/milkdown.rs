@@ -1,9 +1,16 @@
+use std::path::Path;
+use std::sync::Arc;
+
 use terrazzo::prelude::Closure;
+use terrazzo::prelude::Ptr;
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
+use wasm_bindgen_futures::spawn_local;
 use web_sys::Element;
 
 use super::editor::EditorBody;
+use crate::text_editor::file_path::FilePath;
+use crate::text_editor::manager::TextEditorManager;
 
 terrazzo_css::import_style!(pub(super) style, "milkdown.scss");
 
@@ -13,6 +20,7 @@ pub struct MilkdownJs {
     _onflush: Closure<dyn FnMut()>,
     _ondirty: Closure<dyn FnMut(bool)>,
     _oncursor: Closure<dyn FnMut(JsValue)>,
+    _onopenfile: Closure<dyn FnMut(String) -> bool>,
 }
 
 impl Drop for MilkdownJs {
@@ -40,6 +48,7 @@ impl MilkdownJs {
         oncursor: Closure<dyn FnMut(JsValue)>,
         onflush: Closure<dyn FnMut()>,
         ondirty: Closure<dyn FnMut(bool)>,
+        onopenfile: Closure<dyn FnMut(String) -> bool>,
         cursor_position: JsValue,
         base_path: String,
         full_path: String,
@@ -56,6 +65,7 @@ impl MilkdownJs {
                 &oncursor,
                 &onflush,
                 &ondirty,
+                &onopenfile,
                 cursor_position,
                 base_path,
                 full_path,
@@ -66,6 +76,7 @@ impl MilkdownJs {
             _oncursor: oncursor,
             _onflush: onflush,
             _ondirty: ondirty,
+            _onopenfile: onopenfile,
         }
     }
 
@@ -84,6 +95,27 @@ impl MilkdownJs {
     pub fn cargo_check(&self, diagnostics: JsValue) {
         self.inner.cargo_check(diagnostics);
     }
+}
+
+pub(super) fn make_on_open_file(
+    manager: &Ptr<TextEditorManager>,
+    path: &FilePath<Arc<Path>>,
+) -> Closure<dyn FnMut(String) -> bool> {
+    let manager = manager.clone();
+    let path = path.clone();
+    Closure::new(move |link: String| {
+        let Some(relative) = path.resolve_relative_link(Path::new(&link)) else {
+            return false;
+        };
+        let manager = manager.clone();
+        // Defer navigation until the click handler returns, since replacing the
+        // editor drops this callback along with its Milkdown instance.
+        spawn_local(async move {
+            manager.flush_editor();
+            manager.path.file.set(relative);
+        });
+        true
+    })
 }
 
 impl EditorBody for MilkdownJs {
@@ -132,6 +164,7 @@ extern "C" {
         oncursor: &Closure<dyn FnMut(JsValue)>,
         onflush: &Closure<dyn FnMut()>,
         ondirty: &Closure<dyn FnMut(bool)>,
+        onopenfile: &Closure<dyn FnMut(String) -> bool>,
         cursor_position: JsValue,
         base_path: String,
         full_path: String,

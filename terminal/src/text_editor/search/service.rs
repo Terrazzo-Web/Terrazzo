@@ -195,24 +195,23 @@ async fn tantivy_search(
     settings: IndexSettings,
     repo_root: Arc<Path>,
 ) -> Result<impl Stream<Item = Result<FileMetadata, SearchError>> + Send, SearchError> {
-    let index = tantivy::repository_index(repo_root.clone(), settings)
+    let repository_index = tantivy::repository_index(repo_root.clone(), settings)
         .await
         .map_err(SearchError::SearchIndex)?;
-    let content_paths = match index
+    let content_paths = match repository_index
         .search(&escape(&input), MAX_RESULTS)
         .await
         .map_err(|error| SearchError::SearchIndex(Arc::new(error)))
     {
         Ok(content_paths) if !content_paths.is_empty() => content_paths,
-        _ => index
+        _ => repository_index
             .search(&input, MAX_RESULTS)
             .await
             .map_err(|error| SearchError::SearchIndex(Arc::new(error)))?,
     };
-    index.refresh_if_stale();
+    repository_index.refresh_if_stale();
     let content_matches =
         futures::stream::iter(content_paths.into_iter().map(Ok)).filter_map(move |path| {
-            let _keep_index_alive = &index;
             process_index_path(repo_root.clone(), base.clone(), path).map(|maybe| maybe.transpose())
         });
     Ok(content_matches)
@@ -266,13 +265,13 @@ pub async fn autocomplete_paths(
     let Some(root) = git_repo_root(base).await else {
         return Ok(vec![]);
     };
-    let index = tantivy::repository_index(root.clone(), settings).await?;
+    let repository_index = tantivy::repository_index(root.clone(), settings).await?;
     let relative_base = base.strip_prefix(&root).unwrap_or(base);
-    let paths = index
+    let paths = repository_index
         .search_paths(input, relative_base, limit)
         .await
         .map_err(Arc::new)?;
-    index.refresh_if_stale();
+    repository_index.refresh_if_stale();
     Ok(paths
         .into_iter()
         .map(|path| root.join(path))

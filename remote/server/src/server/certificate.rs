@@ -66,10 +66,12 @@ impl Server {
         validity.to = SystemTime::min(validity.to, now + CERTIFICATE_VALIDITY);
 
         {
-            use chrono::DateTime;
-            use chrono::Local;
+            use jiff::Timestamp;
+            use jiff::tz::TimeZone;
 
-            let validity_to: DateTime<Local> = validity.to.into();
+            let validity_to = Timestamp::try_from(validity.to)
+                .map_err(GetCertificateError::InvalidTimestamp)?
+                .to_zoned_datetime(TimeZone::system());
             let name = &request.name;
             debug!("Issuing client certificate for {name} valid until {validity_to}");
         }
@@ -121,6 +123,9 @@ pub enum GetCertificateError {
     #[error("[{n}] {t} is invalid", n = self.name(), t = AuthCode::type_name())]
     InvalidAuthCode,
 
+    #[error("[{n}] Invalid certificate timestamp: {0}", n = self.name())]
+    InvalidTimestamp(jiff::Error),
+
     #[error("[{n}] {0}", n = self.name())]
     Validity(#[from] ValidityError<Asn1ToSystemTimeError>),
 
@@ -156,6 +161,7 @@ impl IsHttpError for GetCertificateError {
             Self::InvalidPublicKeyPem { .. } => StatusCode::BAD_REQUEST,
             Self::MakeSignedExtension { .. } => StatusCode::INTERNAL_SERVER_ERROR,
             Self::IssuerConfig { .. } => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::InvalidTimestamp { .. } => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
 }

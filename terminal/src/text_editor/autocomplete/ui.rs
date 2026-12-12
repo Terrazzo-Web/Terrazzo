@@ -79,7 +79,7 @@ pub fn start_autocomplete(
     path: XSignal<Arc<Path>>,
     input: ElementCapture<HtmlInputElement>,
     autocomplete: XSignal<Option<Vec<AutocompleteItem>>>,
-) -> impl Fn(FocusEvent) {
+) -> impl Fn(MouseEvent) {
     move |_| {
         info!("Start autocomplete {kind:?}");
         let input_element_blur = scopeguard::guard(input.clone(), move |input| {

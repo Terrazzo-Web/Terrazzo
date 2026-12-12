@@ -143,6 +143,7 @@ impl EditorBodyContext<'_> {
             make_on_cursor_position_change(self.manager, self.path),
             make_on_flush(self.manager, self.path),
             make_on_dirty(self.manager),
+            super::milkdown::make_on_open_file(self.manager, self.path),
             document.cursor_position,
             document.base_path,
             document.full_path,

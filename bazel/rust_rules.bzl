@@ -91,7 +91,7 @@ def rust_rules(
         assets,
         generate_tests,
         all_crate_deps,
-        **kwargs
+        **kwargs,
     )
 
 def _rust_rules_impl(
@@ -226,7 +226,7 @@ def _rust_rules_impl(
         data = data,
         rustc_env_files = rustc_env_files + [":" + name + "-manifest-dir-env"],
         crate_features = crate_features + ["bazel"],
-        **kwargs
+        **kwargs,
     )
 
     if generate_tests:

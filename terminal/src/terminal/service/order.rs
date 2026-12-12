@@ -33,6 +33,7 @@ remote_fn_service::unary::declare_remote_fn!(
                 process.0.order = order;
             }
         }
+        crate::processes::persistence::save();
         Ok::<_, Status>(())
     }
 );

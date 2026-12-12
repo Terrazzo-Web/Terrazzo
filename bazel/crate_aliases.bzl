@@ -28,7 +28,7 @@ def cfg_alias(name, actual, tags = None, **kwargs):
             name = name,
             actual = actual,
             tags = tags,
-            **kwargs
+            **kwargs,
         )
         return
 
@@ -52,7 +52,7 @@ def cfg_alias(name, actual, tags = None, **kwargs):
             "//conditions:default": _mapped_label(actual, source_prefix, "@crates_client_plain__"),
         }),
         tags = tags,
-        **kwargs
+        **kwargs,
     )
     native.alias(
         name = name + "__server",
@@ -61,7 +61,7 @@ def cfg_alias(name, actual, tags = None, **kwargs):
             "//conditions:default": _mapped_label(actual, source_prefix, "@crates_server_plain__"),
         }),
         tags = tags,
-        **kwargs
+        **kwargs,
     )
 
     native.alias(
@@ -71,5 +71,5 @@ def cfg_alias(name, actual, tags = None, **kwargs):
             "//conditions:default": ":" + name + "__server",
         }),
         tags = tags,
-        **kwargs
+        **kwargs,
     )

@@ -23,12 +23,18 @@ static TERMINAL_PERSISTENCE_SETTINGS: OnceLock<TerminalPersistenceSettings> = On
 static STATE_FILE_WRITE_LOCK: Mutex<()> = Mutex::new(());
 
 pub async fn initialize(cli: &Cli, config: &Config) {
-    let terminals_directory = cli
-        .config_file
+    let terminals_directory = config
+        .server
+        .terminals_directory
         .as_deref()
-        .map(|path| path.with_file_name("terminals"))
+        .map(PathBuf::from)
         .unwrap_or_else(|| {
-            std::env::temp_dir().join(format!("terrazzo-terminals-{}", std::process::id()))
+            cli.config_file
+                .as_deref()
+                .map(|path| path.with_file_name("terminals"))
+                .unwrap_or_else(|| {
+                    std::env::temp_dir().join(format!("terrazzo-terminals-{}", std::process::id()))
+                })
         });
     if let Err(error) = std::fs::create_dir_all(&terminals_directory) {
         tracing::warn!(%error, "Cannot create terminal directory");

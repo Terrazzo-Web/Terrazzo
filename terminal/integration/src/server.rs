@@ -206,12 +206,10 @@ impl Server {
             log_file = %log_file.display(),
             "Starting server node"
         );
-        // Keep terminal socket paths relative to this node's test directory:
-        // absolute Bazel sandbox paths exceed Unix socket path limits.
-        command.current_dir(config_file.parent().expect("config directory"));
+        // Isolate relative terminal socket paths inside this node's test folder.
         command.env("HOME", config_file.parent().expect("config directory"));
         command.arg("--config-file");
-        command.arg(config_file.file_name().expect("config filename"));
+        command.arg(&config_file);
         command.arg("--set-current-endpoint");
         command.arg(&endpoint_file);
         command.args(server_args);

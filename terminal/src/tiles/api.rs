@@ -183,6 +183,40 @@ pub async fn set_editor_path(
     Ok(())
 }
 
+#[cfg(feature = "rdp")]
+#[server(protocol = Http<Json, Json>)]
+pub async fn set_rdp_config(
+    id: TileId,
+    remote: ClientAddress,
+    config: crate::rdp::Config,
+) -> Result<Arc<Tiles>, ServerFnError> {
+    if config.host.trim().is_empty() || config.port == 0 {
+        return Err(ServerFnError::new(
+            "Enter a host and a port between 1 and 65535",
+        ));
+    }
+    let mut stale = false;
+    let tree = mutate::mutate_node(id, |tile| {
+        let mut app_config = tile.app_config.clone();
+        if tile.remote != remote {
+            stale = true;
+        } else {
+            app_config.rdp = Some(config);
+        }
+        Tile {
+            id: tile.id,
+            app: tile.app,
+            app_config,
+            remote: tile.remote.clone(),
+            title: tile.title.clone(),
+        }
+    })?;
+    if stale {
+        return Err(ServerFnError::new("Remote changed; reload RDP settings"));
+    }
+    Ok(tree)
+}
+
 // Basic
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 // Serde

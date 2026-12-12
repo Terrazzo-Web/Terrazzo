@@ -124,6 +124,7 @@ server-all = [
   "logs-panel-server",
   "metrics-server",
   "port-forward-server",
+  "rdp-server",
   "terminal-server",
   "text-editor-server",
 ]
@@ -132,6 +133,7 @@ client-all = [
   "logs-panel-client",
   "metrics-client",
   "port-forward-client",
+  "rdp-client",
   "terminal-client",
   "text-editor-client",
 ]
@@ -257,6 +259,16 @@ text-editor-server = [
   "text-editor",
   "tiles-state-server",
 ]
+
+rdp = []
+rdp-client = [
+  "client",
+  "dep:web-sys",
+  "rdp",
+  "remotes-ui",
+  "web-sys/HtmlInputElement",
+]
+rdp-server = ["rdp", "server"]
 
 metrics = []
 metrics-client = [

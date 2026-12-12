@@ -234,6 +234,8 @@ impl App {
             App::PortForward => icons::hub(),
             #[cfg(feature = "metrics")]
             App::Metrics => icons::bar_chart(),
+            #[cfg(feature = "rdp")]
+            App::Rdp => icons::rdp(),
         }
     }
 }

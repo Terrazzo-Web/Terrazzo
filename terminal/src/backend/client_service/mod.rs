@@ -12,6 +12,7 @@ pub mod notify_service;
 pub mod port_forward_service;
 #[cfg(feature = "remote-fn")]
 pub mod remote_fn_service;
+#[cfg(feature = "remote-fn")]
 mod routing;
 pub mod shared_service;
 #[cfg(feature = "text-editor")]

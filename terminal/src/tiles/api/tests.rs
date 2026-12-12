@@ -61,6 +61,8 @@ fn split_preserves_app() {
         App::PortForward,
         #[cfg(feature = "metrics")]
         App::Metrics,
+        #[cfg(feature = "rdp")]
+        App::Rdp,
     ];
     for app in apps {
         for direction in [

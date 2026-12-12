@@ -9,7 +9,12 @@ use crate::terminal_id::TerminalId;
 pub fn close(terminal_id: &TerminalId) -> Result<(), CloseProcessError> {
     get_processes()
         .remove(terminal_id)
-        .map(|_deleted_entry| ())
+        .map(|(_, (_, entry))| {
+            tokio::spawn(async move {
+                entry.input().await.0.close();
+            });
+            super::persistence::save();
+        })
         .ok_or_else(move || CloseProcessError::TerminalNotFound {
             terminal_id: terminal_id.to_owned(),
         })

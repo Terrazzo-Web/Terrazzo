@@ -24,6 +24,33 @@ use crate::tiles::id::TileId;
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 
+#[tokio::test]
+async fn pending_process_startup_does_not_lock_registry() {
+    let terminal_def = TerminalDef {
+        address: TerminalAddress {
+            id: format!("pending-startup-test-{}", next_terminal_id()).into(),
+            via: Default::default(),
+        },
+        title: TabTitle {
+            shell_title: "Pending startup regression".into(),
+            override_title: None,
+        },
+        order: 0,
+        tile: TileId::first_tile_id(),
+        base_path: None,
+    };
+    let mut startup = Box::pin(open_stream(terminal_def.clone(), false, |_| {
+        std::future::pending::<Result<ProcessIO, OpenProcessError>>()
+    }));
+    assert!(futures::poll!(&mut startup).is_pending());
+    // ID allocation, listing, and other requests must remain able to read
+    // the registry while background process startup yields to the runtime.
+    assert!(matches!(
+        get_processes().try_get(&terminal_def.address.id),
+        dashmap::try_result::TryResult::Absent
+    ));
+}
+
 async fn open_shell(opens: &AtomicUsize) -> Result<ProcessIO, OpenProcessError> {
     opens.fetch_add(1, SeqCst);
     // Disable startup scripts and terminal echo so assertions only see executed

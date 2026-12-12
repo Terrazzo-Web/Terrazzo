@@ -6,6 +6,7 @@ pub fn server_toml(pid_file: &Path, _port: u16, root_ca: &Path, trash: &Path) ->
     format!(
         r#"
 [server]
+terminals_directory = "terminals"
 host = "localhost"
 ports = [0, 0]
 terminal-shell = "echo \"Welcome to Test Environment\"; exec /bin/bash -i"
@@ -37,6 +38,7 @@ pub fn client_toml(
     format!(
         r#"
 [server]
+terminals_directory = "terminals"
 host = "localhost"
 ports = [0, 0]
 trash = "{trash}"
@@ -109,6 +111,7 @@ pub fn client_p2p_toml(
     format!(
         r#"
 [server]
+terminals_directory = "terminals"
 host = "localhost"
 ports = [0, 0]
 trash = "{trash}"

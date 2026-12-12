@@ -26,7 +26,7 @@ where
     let processes = get_processes();
     terminal_def.address.via = ClientAddress::default();
     let terminal_id = &terminal_def.address.id;
-    let existing = processes.get(terminal_id).map(|entry| entry.1.clone());
+    let existing = processes.get(terminal_id).map(|entry| entry.entry.clone());
     if let Some(entry) = existing {
         info!("Found");
         return Ok(entry.lease_output(rewind).await?);
@@ -36,14 +36,17 @@ where
     // can otherwise block the runtime workers needed to finish process startup.
     static CREATE_PROCESS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     let creation = CREATE_PROCESS.lock().await;
-    let existing = processes.get(terminal_id).map(|entry| entry.1.clone());
+    let existing = processes.get(terminal_id).map(|entry| entry.entry.clone());
     let (entry, rewind) = if let Some(entry) = existing {
         (entry, rewind)
     } else {
         info!("Not found");
         let process = open_process(terminal_id).await?;
         let entry = ProcessIoEntry::new(process);
-        processes.insert(terminal_id.clone(), (terminal_def, entry.clone()));
+        processes.insert(
+            terminal_id.clone(),
+            super::LiveProcess::new(terminal_def, entry.clone()),
+        );
         super::persistence::save();
         (entry, false)
     };

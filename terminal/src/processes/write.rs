@@ -17,7 +17,7 @@ pub async fn write(terminal_id: &TerminalId, data: &[u8]) -> Result<(), WriteErr
                 terminal_id: terminal_id.to_owned(),
             });
         };
-        entry.value().1.clone()
+        entry.value().entry.clone()
     };
     let mut input = entry.input().await;
     return input.write_all(data).await.map_err(WriteError::Write);

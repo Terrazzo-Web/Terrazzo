@@ -12,7 +12,7 @@ pub async fn set_tile_id(terminal_id: TerminalId, tile_id: TileId) -> Result<(),
             "Terminal '{terminal_id}' not found"
         )));
     };
-    entry.0.tile = tile_id;
+    entry.def.tile = tile_id;
     drop(entry);
     crate::processes::persistence::save();
     Ok(())

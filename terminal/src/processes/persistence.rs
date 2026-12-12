@@ -58,7 +58,10 @@ pub async fn initialize(cli: &Cli, config: &Config) {
         let id = terminal.address.id.clone();
         match ProcessIO::connect(&socket_path(&id), STREAMING_WINDOW_SIZE).await {
             Ok(process) => {
-                super::get_processes().insert(id, (terminal, ProcessIoEntry::new(process)));
+                super::get_processes().insert(
+                    id,
+                    super::LiveProcess::new(terminal, ProcessIoEntry::new(process)),
+                );
             }
             Err(error) => tracing::warn!(%id, %error, "Discarding disconnected terminal"),
         }
@@ -86,9 +89,9 @@ pub async fn open(
     if socket_path.parent() != Some(settings.terminals_directory.as_path()) {
         return Err(std::io::Error::other("Invalid terminal identifier").into());
     }
-    let mut command = tokio::process::Command::new(std::env::current_exe()?);
-    command.process_group(0);
-    command
+    let mut background_terminal = tokio::process::Command::new(std::env::current_exe()?);
+    background_terminal.process_group(0);
+    background_terminal
         .args([
             "--action",
             "background-terminal",
@@ -101,9 +104,11 @@ pub async fn open(
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
     if let Some(terminal_shell) = terminal_shell {
-        command.arg("--terminal-shell").arg(terminal_shell);
+        background_terminal
+            .arg("--terminal-shell")
+            .arg(terminal_shell);
     }
-    let mut child = command.spawn()?;
+    let mut background_terminal = background_terminal.spawn()?;
     // Spawning returns before the child initializes its runtime and binds the
     // socket. Allow roughly two seconds for startup, polling every 20 ms, while
     // stopping early if the child exits. This bounds a failed terminal creation.
@@ -112,16 +117,16 @@ pub async fn open(
     for _ in 0..SOCKET_CONNECT_ATTEMPTS {
         if let Ok(process) = ProcessIO::connect(&socket_path, STREAMING_WINDOW_SIZE).await {
             tokio::spawn(async move {
-                let _ = child.wait().await;
+                let _ = background_terminal.wait().await;
             });
             return Ok(process);
         }
-        if child.try_wait()?.is_some() {
+        if background_terminal.try_wait()?.is_some() {
             break;
         }
         tokio::time::sleep(SOCKET_CONNECT_RETRY_INTERVAL).await;
     }
-    let _ = child.kill().await;
+    let _ = background_terminal.kill().await;
     Err(std::io::Error::other("Background terminal did not start").into())
 }
 
@@ -132,7 +137,7 @@ pub fn save() {
     let _lock = STATE_FILE_WRITE_LOCK.lock().unwrap();
     let terminals: Vec<_> = super::get_processes()
         .iter()
-        .map(|entry| entry.value().0.clone())
+        .map(|entry| entry.value().def.clone())
         .collect();
     let result = (|| {
         let bytes = serde_json::to_vec(&terminals)?;

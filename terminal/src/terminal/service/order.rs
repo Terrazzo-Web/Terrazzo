@@ -30,7 +30,7 @@ remote_fn_service::unary::declare_remote_fn!(
     |_server, entries: Vec<(TerminalId, i32)>| async move {
         for (terminal_id, order) in entries {
             if let Some(mut process) = get_processes().get_mut(&terminal_id) {
-                process.0.order = order;
+                process.def.order = order;
             }
         }
         crate::processes::persistence::save();

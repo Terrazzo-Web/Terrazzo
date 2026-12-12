@@ -41,6 +41,10 @@ enum Feature {
     PortForwardClient,
     PortForwardServer,
 
+    Rdp,
+    RdpClient,
+    RdpServer,
+
     Metrics,
     MetricsClient,
     MetricsServer,

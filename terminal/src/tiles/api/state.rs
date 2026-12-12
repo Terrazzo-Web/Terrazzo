@@ -212,6 +212,37 @@ async fn write_tree(path: &std::path::Path, tree: &Tiles) -> Result<(), TilesSta
 mod tests {
     use super::*;
 
+    #[cfg(feature = "rdp")]
+    #[tokio::test]
+    async fn rdp_config_survives_disk_round_trip() {
+        use crate::rdp::Config;
+        use crate::tiles::app::{App, AppConfig};
+
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("tiles.json");
+        let config = Config {
+            host: "rdp.example".into(),
+            port: 13389,
+            username: "richard".into(),
+            password: "test-password".into(),
+        };
+        let tree = Tiles::Tile(super::super::Tile {
+            id: TileId::new(),
+            app: App::Rdp,
+            remote: Default::default(),
+            title: "RDP".into(),
+            app_config: AppConfig {
+                rdp: Some(config),
+                #[cfg(feature = "text-editor")]
+                editor_path: None,
+            },
+        });
+        write_tree(&path, &tree).await.unwrap();
+        let restored: Tiles =
+            serde_json::from_slice(&tokio::fs::read(&path).await.unwrap()).unwrap();
+        assert_eq!(tree, restored);
+    }
+
     #[cfg(feature = "text-editor")]
     #[tokio::test]
     async fn editor_path_survives_disk_round_trip() {
@@ -229,6 +260,8 @@ mod tests {
             title: "Editor".into(),
             app_config: crate::tiles::app::AppConfig {
                 editor_path: Some(editor_path.clone()),
+                #[cfg(feature = "rdp")]
+                rdp: None,
             },
         });
         write_tree(&path, &tree).await.unwrap();

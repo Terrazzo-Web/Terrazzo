@@ -14,6 +14,10 @@ load(
     "CONVERTER_SERVER_FEATURES",
     "PROD_DEPS",
     "PROD_FEATURES",
+    "RDP_CLIENT_DEPS",
+    "RDP_CLIENT_FEATURES",
+    "RDP_SERVER_DEPS",
+    "RDP_SERVER_FEATURES",
     "TERMINAL_CLIENT_DEPS",
     "TERMINAL_CLIENT_FEATURES",
     "TERMINAL_SERVER_DEPS",
@@ -88,6 +92,18 @@ terminal_rules(
         "//utils/nameth/nameth",
     ] + TEXT_EDITOR_SERVER_DEPS,
     server_features = TEXT_EDITOR_SERVER_FEATURES,
+)
+
+terminal_rules(
+    client_deps = ["//utils/nameth/nameth"] + RDP_CLIENT_DEPS,
+    client_features = RDP_CLIENT_FEATURES,
+    prefix = "rdp",
+    server_deps = [
+        ":protos",
+        "//remote/server:acme",
+        "//utils/nameth/nameth",
+    ] + RDP_SERVER_DEPS,
+    server_features = RDP_SERVER_FEATURES,
 )
 
 cargo_build_script(

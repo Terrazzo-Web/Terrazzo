@@ -1,6 +1,9 @@
 // The allocator is installed by the server binary.
 #[cfg(feature = "server")]
 use mimalloc as _;
+// The server enables this dependency even when no streaming app is selected.
+#[cfg(feature = "server")]
+use pin_project as _;
 
 mod api;
 mod assets;
@@ -11,6 +14,8 @@ mod logs;
 mod metrics;
 mod portforward;
 mod processes;
+#[cfg(feature = "rdp")]
+mod rdp;
 mod terminal;
 mod terminal_id;
 mod text_editor;

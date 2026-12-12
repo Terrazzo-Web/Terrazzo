@@ -38,6 +38,20 @@ pub enum App {
     )]
     #[cfg_attr(not(feature = "diagnostics"), serde(rename = "M"))]
     Metrics,
+
+    #[cfg(feature = "rdp")]
+    #[cfg_attr(
+        not(any(
+            feature = "terminal",
+            feature = "text-editor",
+            feature = "converter",
+            feature = "port-forward",
+            feature = "metrics"
+        )),
+        default
+    )]
+    #[cfg_attr(not(feature = "diagnostics"), serde(rename = "R"))]
+    Rdp,
 }
 
 impl App {
@@ -53,6 +67,8 @@ impl App {
         Self::PortForward,
         #[cfg(feature = "metrics")]
         Self::Metrics,
+        #[cfg(feature = "rdp")]
+        Self::Rdp,
     ];
 }
 
@@ -70,6 +86,8 @@ impl std::fmt::Display for App {
             App::PortForward => "Port forward",
             #[cfg(feature = "metrics")]
             App::Metrics => "Metrics",
+            #[cfg(feature = "rdp")]
+            App::Rdp => "RDP",
         }
         .fmt(f)
     }
@@ -79,6 +97,9 @@ impl std::fmt::Display for App {
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct AppConfig {
+    #[cfg(feature = "rdp")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rdp: Option<crate::rdp::Config>,
     #[cfg(feature = "text-editor")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub editor_path:

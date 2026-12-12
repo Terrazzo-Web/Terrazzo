@@ -307,6 +307,9 @@ fn show_app(tile: TilePtr, #[signal] app: App) -> XElement {
 
             #[cfg(feature = "metrics")]
             App::Metrics => crate::metrics::ui::metrics(tile),
+
+            #[cfg(feature = "rdp")]
+            App::Rdp => crate::rdp::ui::rdp(tile),
         },
     )
 }

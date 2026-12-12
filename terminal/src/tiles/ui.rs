@@ -208,6 +208,10 @@ pub(crate) fn show_tiles_rec(
             drag_handle,
             tile_tab_dragging,
             dblclick_handle,
+            parent_resize_manager,
+            siblings,
+            parent_direction,
+            previous_resize_managers,
         ),
         Tiles::Array {
             id: _,
@@ -308,7 +312,7 @@ fn show_app(tile: TilePtr, #[signal] app: App) -> XElement {
 }
 
 #[template(wrap = true)]
-fn size(
+pub(crate) fn size(
     #[signal] mut position: Option<Position>,
     siblings: usize,
     #[signal] direction: Direction,

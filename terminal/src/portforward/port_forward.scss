@@ -4,6 +4,10 @@
     padding: 0;
     margin: 0;
     height: 100%;
+    min-width: 0;
+    color: var(--color);
+    background-color: var(--background-color);
+    color-scheme: dark;
 }
 
 .inner {
@@ -20,17 +24,25 @@
 
 .port-forwards {
     --padding: 10px;
+    --port-forward-border: color-mix(in srgb, var(--color) 30%, var(--background-color));
+    --port-forward-surface: color-mix(in srgb, var(--color) 5%, var(--background-color));
+    --port-forward-field: color-mix(in srgb, black 20%, var(--background-color));
 
     display: flex;
     flex-direction: column;
-    overflow-y: scroll;
+    flex: 1;
+    min-height: 0;
+    gap: var(--padding);
+    padding: var(--padding);
+    overflow: auto;
 
     .port-forward,
     .add {
-        border: 1px solid var(--color);
+        border: 1px solid var(--port-forward-border);
         border-radius: var(--padding);
-        margin-top: var(--padding);
-        padding: var(--half-padding);
+        padding: var(--padding);
+        background-color: var(--port-forward-surface);
+        flex-shrink: 0;
     }
 
     .port-forward {
@@ -38,6 +50,8 @@
             margin: var(--half-padding);
             display: flex;
             align-items: center;
+            flex-wrap: wrap;
+            gap: var(--half-padding);
 
             img.status {
                 --size: 24px;
@@ -56,7 +70,7 @@
                 cursor: pointer;
 
                 &:hover {
-                    background-color: var(--color);
+                    background-color: var(--link-color);
                 }
 
                 @include trz-bg-transition;
@@ -69,9 +83,9 @@
             }
 
             span.tag {
-                background-color: rgba(255, 255, 255, 0.2);
+                background-color: var(--background-color);
                 padding: 3px;
-                border: 1px solid var(--color);
+                border: 1px solid var(--port-forward-border);
                 border-radius: 7px;
                 text-transform: uppercase;
             }
@@ -80,15 +94,13 @@
         .port-forward-body {
             display: flex;
             flex-direction: row;
+            flex-wrap: wrap;
+            gap: var(--padding);
 
-            .from {
-                flex: 1 1 0;
-                margin-right: var(--half-padding);
-            }
-
+            .from,
             .to {
-                flex: 1 1 0;
-                margin-left: var(--half-padding);
+                flex: 1 1 260px;
+                min-width: 0;
             }
         }
 
@@ -99,6 +111,10 @@
 
         .active-checkbox {
             margin: var(--half-padding);
+
+            input {
+                accent-color: var(--link-color);
+            }
         }
     }
 
@@ -107,17 +123,49 @@
         margin-bottom: 0;
 
         .endpoint {
-            background-color: var(--color);
-            padding: var(--half-padding);
-            margin-bottom: var(--half-padding);
+            color: var(--color);
+            background-color: color-mix(in srgb, var(--color) 10%, var(--background-color));
+            padding: var(--half-padding) var(--padding);
+            margin-bottom: var(--padding);
+            border-radius: 4px;
+            font-weight: bold;
         }
 
         .remote,
         .host,
-        .port {
+        .port,
+        .listening-ports {
             display: flex;
             flex-direction: row;
             align-items: center;
+
+            label {
+                flex: 0 0 5em;
+            }
+        }
+
+        select,
+        input {
+            box-sizing: border-box;
+            min-width: 0;
+            width: 100%;
+            border: 1px solid var(--port-forward-border);
+            border-radius: 4px;
+            padding: var(--half-padding);
+            margin: 3px 0;
+            color: var(--color);
+            background-color: var(--port-forward-field);
+            font: inherit;
+
+            &:focus-visible {
+                outline: 2px solid var(--link-color);
+                outline-offset: 1px;
+            }
+        }
+
+        select option {
+            color: var(--color);
+            background-color: var(--port-forward-field);
         }
 
         .remote {
@@ -127,42 +175,15 @@
                 content: '▼';
                 position: absolute;
                 top: 50%;
-                right: calc(var(--padding) + 5px);
+                right: var(--padding);
                 color: var(--color);
                 transform: translateY(-50%);
                 pointer-events: none;
             }
 
             select {
-                width: 100%;
-                border: 1px dotted white;
-                border-radius: 0;
-                padding: var(--half-padding);
-                margin: var(--half-padding);
-                margin-left: var(--padding);
-                margin-right: 0;
-                color: inherit;
-                background: none;
-                @include trz-no-outline;
-                font: inherit;
-            }
-        }
-
-        .host,
-        .port {
-            input {
-                width: 100%;
-                border: 0;
-                border-bottom: 1px dotted white;
-                border-radius: 0;
-                padding: var(--half-padding);
-                margin: var(--half-padding);
-                margin-left: var(--padding);
-                margin-right: 0;
-                color: inherit;
-                background: none;
-                @include trz-no-outline;
-                font: inherit;
+                appearance: none;
+                padding-right: 2em;
             }
         }
     }
@@ -182,17 +203,9 @@
         }
 
         &:hover {
-            div {
-                background-color: var(--color);
-
-                img {
-                    filter: invert(1);
-                }
-            }
+            background-color: color-mix(in srgb, var(--link-color) 20%, var(--background-color));
         }
 
-        div {
-            @include trz-bg-transition;
-        }
+        @include trz-bg-transition;
     }
 }

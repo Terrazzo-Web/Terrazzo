@@ -31,7 +31,7 @@ members = [
 resolver = "2"
 
 [workspace.package]
-version = "0.2.29"
+version = "0.2.30"
 authors = ["Lamparo <LamparoS@Pavy.one>"]
 edition = "2024"
 repository = "https://github.com/Terrazzo-Web/Terrazzo"
@@ -55,23 +55,23 @@ incremental = true       # Incremental compilation.
 opt-level = "s"
 
 [workspace.dependencies]
-autoclone = { version = "0.2.29", path = "utils/autoclone/autoclone" }
-nameth = { version = "0.2.29", path = "utils/nameth/nameth" }
-nameth-macro = { version = "0.2.29", path = "utils/nameth/nameth-macro" }
-terrazzo = { version = "0.2.29", path = "framework/terrazzo", default-features = false }
-terrazzo-build = { version = "0.2.29", path = "framework/build" }
-terrazzo-client = { version = "0.2.29", path = "framework/client" }
-terrazzo-css = { version = "0.2.29", path = "utils/css/css" }
-terrazzo-css-macro = { version = "0.2.29", path = "utils/css/macro" }
-terrazzo-css-shared = { version = "0.2.29", path = "utils/css/shared" }
-terrazzo-fixture = { version = "0.2.29", path = "utils/fixture" }
-terrazzo-macro = { version = "0.2.29", path = "framework/macro" }
-terrazzo-pty = { version = "0.2.29", path = "pty" }
-terrazzo-synctex = { version = "0.2.29", path = "utils/synctex/synctex" }
-terrazzo-synctex-sys = { version = "0.2.29", path = "utils/synctex/sys" }
-trz-gateway-client = { version = "0.2.29", path = "remote/client" }
-trz-gateway-common = { version = "0.2.29", path = "remote/common" }
-trz-gateway-server = { version = "0.2.29", path = "remote/server" }
+autoclone = { version = "0.2.30", path = "utils/autoclone/autoclone" }
+nameth = { version = "0.2.30", path = "utils/nameth/nameth" }
+nameth-macro = { version = "0.2.30", path = "utils/nameth/nameth-macro" }
+terrazzo = { version = "0.2.30", path = "framework/terrazzo", default-features = false }
+terrazzo-build = { version = "0.2.30", path = "framework/build" }
+terrazzo-client = { version = "0.2.30", path = "framework/client" }
+terrazzo-css = { version = "0.2.30", path = "utils/css/css" }
+terrazzo-css-macro = { version = "0.2.30", path = "utils/css/macro" }
+terrazzo-css-shared = { version = "0.2.30", path = "utils/css/shared" }
+terrazzo-fixture = { version = "0.2.30", path = "utils/fixture" }
+terrazzo-macro = { version = "0.2.30", path = "framework/macro" }
+terrazzo-pty = { version = "0.2.30", path = "pty" }
+terrazzo-synctex = { version = "0.2.30", path = "utils/synctex/synctex" }
+terrazzo-synctex-sys = { version = "0.2.30", path = "utils/synctex/sys" }
+trz-gateway-client = { version = "0.2.30", path = "remote/client" }
+trz-gateway-common = { version = "0.2.30", path = "remote/common" }
+trz-gateway-server = { version = "0.2.30", path = "remote/server" }
 
 async-trait = { version = "0.1.92" }
 axum = { version = "0.8.9" }

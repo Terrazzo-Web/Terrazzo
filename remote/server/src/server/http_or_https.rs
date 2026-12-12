@@ -304,7 +304,7 @@ where
                         },
                     };
                     return Poll::Ready(Ok((
-                        TlsOrPlaintextStream::Tls(Default::default(), stream),
+                        TlsOrPlaintextStream::Tls(H::OnHttps::default(), stream),
                         service,
                     )));
                 }
@@ -321,7 +321,7 @@ where
                         },
                     };
                     return Poll::Ready(Ok((
-                        TlsOrPlaintextStream::Plaintext(Default::default(), stream),
+                        TlsOrPlaintextStream::Plaintext(H::OnHttp::default(), stream),
                         service,
                     )));
                 }

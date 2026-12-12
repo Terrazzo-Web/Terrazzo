@@ -7,7 +7,7 @@ use clap::ValueEnum;
 #[command(version, about, long_about = None)]
 pub struct Cli {
     #[arg(long, default_value_t = 60)]
-    pub ttl: u64,
+    pub disconnect_timeout: u64,
 
     #[arg(long)]
     pub terminal_socket: Option<PathBuf>,

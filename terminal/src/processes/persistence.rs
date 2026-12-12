@@ -13,45 +13,44 @@ use crate::backend::cli::Cli;
 use crate::backend::config::Config;
 use crate::terminal_id::TerminalId;
 
-struct Settings {
-    // TODO: use intention-revealing names
-    directory: PathBuf,
-    state: PathBuf,
-    ttl: Duration,
+struct TerminalPersistenceSettings {
+    terminals_directory: PathBuf,
+    state_file: PathBuf,
+    disconnect_timeout: Duration,
 }
 
-static SETTINGS: OnceLock<Settings> = OnceLock::new();
-static SAVE: Mutex<()> = Mutex::new(());
+static TERMINAL_PERSISTENCE_SETTINGS: OnceLock<TerminalPersistenceSettings> = OnceLock::new();
+static STATE_FILE_WRITE_LOCK: Mutex<()> = Mutex::new(());
 
 pub async fn initialize(cli: &Cli, config: &Config) {
-    let directory = cli
+    let terminals_directory = cli
         .config_file
         .as_deref()
         .map(|path| path.with_file_name("terminals"))
         .unwrap_or_else(|| {
             std::env::temp_dir().join(format!("terrazzo-terminals-{}", std::process::id()))
         });
-    if let Err(error) = std::fs::create_dir_all(&directory) {
+    if let Err(error) = std::fs::create_dir_all(&terminals_directory) {
         tracing::warn!(%error, "Cannot create terminal directory");
         return;
     }
     let name = config.mesh.as_ref().map(|mesh| mesh.client_name.as_str());
-    let state = directory.join(name.map_or_else(
+    let state_file = terminals_directory.join(name.map_or_else(
         || "state.json".into(),
         |name| format!("state-{}.json", name.replace(['/', '\\'], "_")),
     ));
-    let settings = SETTINGS.get_or_init(|| Settings {
-        directory,
-        state,
-        ttl: config.server.terminal_ttl,
+    let settings = TERMINAL_PERSISTENCE_SETTINGS.get_or_init(|| TerminalPersistenceSettings {
+        terminals_directory,
+        state_file,
+        disconnect_timeout: config.server.terminal_disconnect_timeout,
     });
-    let terminals: Vec<TerminalDef> = std::fs::read(&settings.state)
+    let terminals: Vec<TerminalDef> = std::fs::read(&settings.state_file)
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default();
     for terminal in terminals {
         let id = terminal.address.id.clone();
-        match ProcessIO::connect(&socket(&id), STREAMING_WINDOW_SIZE).await {
+        match ProcessIO::connect(&socket_path(&id), STREAMING_WINDOW_SIZE).await {
             Ok(process) => {
                 super::get_processes().insert(id, (terminal, ProcessIoEntry::new(process)));
             }
@@ -61,21 +60,24 @@ pub async fn initialize(cli: &Cli, config: &Config) {
     save();
 }
 
-fn socket(id: &TerminalId) -> PathBuf {
-    SETTINGS
+fn socket_path(terminal_id: &TerminalId) -> PathBuf {
+    TERMINAL_PERSISTENCE_SETTINGS
         .get()
         .expect("terminal settings")
-        .directory
-        .join(format!("{id}.sock"))
+        .terminals_directory
+        .join(format!("{terminal_id}.sock"))
 }
 
-pub async fn open(id: &TerminalId, shell: Option<String>) -> Result<ProcessIO, OpenProcessError> {
-    let Some(settings) = SETTINGS.get() else {
+pub async fn open(
+    terminal_id: &TerminalId,
+    terminal_shell: Option<String>,
+) -> Result<ProcessIO, OpenProcessError> {
+    let Some(settings) = TERMINAL_PERSISTENCE_SETTINGS.get() else {
         return Err(std::io::Error::other("Terminal persistence was not initialized").into());
     };
-    let path = socket(id);
-    // Terminal identifiers come from the browser; never allow them to escape the directory.
-    if path.parent() != Some(settings.directory.as_path()) {
+    let socket_path = socket_path(terminal_id);
+    // Terminal identifiers come from the browser; never allow them to escape the terminals directory.
+    if socket_path.parent() != Some(settings.terminals_directory.as_path()) {
         return Err(std::io::Error::other("Invalid terminal identifier").into());
     }
     let mut command = tokio::process::Command::new(std::env::current_exe()?);
@@ -84,21 +86,25 @@ pub async fn open(id: &TerminalId, shell: Option<String>) -> Result<ProcessIO, O
         .args([
             "--action",
             "background-terminal",
-            "--ttl",
-            &settings.ttl.as_secs().to_string(),
+            "--disconnect-timeout",
+            &settings.disconnect_timeout.as_secs().to_string(),
             "--terminal-socket",
         ])
-        .arg(&path)
+        .arg(&socket_path)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
-    if let Some(shell) = shell {
-        command.arg("--terminal-shell").arg(shell);
+    if let Some(terminal_shell) = terminal_shell {
+        command.arg("--terminal-shell").arg(terminal_shell);
     }
     let mut child = command.spawn()?;
-    for _ in 0..100 {
-        // Why retry 100 times, explain
-        if let Ok(process) = ProcessIO::connect(&path, STREAMING_WINDOW_SIZE).await {
+    // Spawning returns before the child initializes its runtime and binds the
+    // socket. Allow roughly two seconds for startup, polling every 20 ms, while
+    // stopping early if the child exits. This bounds a failed terminal creation.
+    const SOCKET_CONNECT_ATTEMPTS: usize = 100;
+    const SOCKET_CONNECT_RETRY_INTERVAL: Duration = Duration::from_millis(20);
+    for _ in 0..SOCKET_CONNECT_ATTEMPTS {
+        if let Ok(process) = ProcessIO::connect(&socket_path, STREAMING_WINDOW_SIZE).await {
             tokio::spawn(async move {
                 let _ = child.wait().await;
             });
@@ -107,26 +113,26 @@ pub async fn open(id: &TerminalId, shell: Option<String>) -> Result<ProcessIO, O
         if child.try_wait()?.is_some() {
             break;
         }
-        tokio::time::sleep(Duration::from_millis(20)).await;
+        tokio::time::sleep(SOCKET_CONNECT_RETRY_INTERVAL).await;
     }
     let _ = child.kill().await;
     Err(std::io::Error::other("Background terminal did not start").into())
 }
 
 pub fn save() {
-    let Some(settings) = SETTINGS.get() else {
+    let Some(settings) = TERMINAL_PERSISTENCE_SETTINGS.get() else {
         return;
     };
-    let _lock = SAVE.lock().unwrap();
+    let _lock = STATE_FILE_WRITE_LOCK.lock().unwrap();
     let terminals: Vec<_> = super::get_processes()
         .iter()
         .map(|entry| entry.value().0.clone())
         .collect();
     let result = (|| {
         let bytes = serde_json::to_vec(&terminals)?;
-        let temporary = settings.state.with_extension("json.tmp");
+        let temporary = settings.state_file.with_extension("json.tmp");
         std::fs::write(&temporary, bytes)?;
-        std::fs::rename(temporary, &settings.state)
+        std::fs::rename(temporary, &settings.state_file)
     })();
     if let Err(error) = result {
         tracing::warn!(%error, "Failed to persist terminals");

@@ -44,7 +44,7 @@ pub struct ServerConfig<T: ConfigTypes = RuntimeTypes> {
 
     /// How long detached terminals survive without their parent (default 60s).
     #[serde(default)]
-    pub terminal_ttl: T::Duration,
+    pub terminal_disconnect_timeout: T::Duration,
 
     /// Command template for a text editor terminal. `{path}` is POSIX-shell quoted.
     #[serde(

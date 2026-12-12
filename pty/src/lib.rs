@@ -20,7 +20,7 @@ mod command;
 pub mod lease;
 pub mod pty;
 pub mod socket;
-pub use socket::Input;
+pub use socket::ProcessInputTransport;
 mod raw_pts;
 mod raw_pty;
 mod release_on_drop;
@@ -33,14 +33,14 @@ pub use self::tail::TerminalOutputBuffer;
 pub const TERRAZZO_CLIENT_NAME: &str = "TERRAZZO_CLIENT_NAME";
 
 pub struct ProcessIO {
-    input: Input,
+    input: ProcessInputTransport,
     output: TailStream,
     #[cfg_attr(not(test), expect(unused))]
     child_process: Option<tokio::process::Child>,
 }
 
 #[pin_project]
-pub struct ProcessInput(#[pin] pub Input);
+pub struct ProcessInput(#[pin] pub ProcessInputTransport);
 
 #[pin_project]
 pub struct ProcessOutput(#[pin] pub TailStream);
@@ -94,7 +94,7 @@ impl ProcessIO {
         let output = ReaderStream::with_capacity(output, scrollback);
         let output = TailStream::new(output, scrollback);
         Self {
-            input: Input::Pty(input),
+            input: ProcessInputTransport::LocalPty(input),
             output,
             child_process: Some(child_process),
         }

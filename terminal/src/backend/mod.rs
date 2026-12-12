@@ -121,7 +121,7 @@ pub fn run_server() -> Result<(), RunServerError> {
                     cli.terminal_socket
                         .as_deref()
                         .ok_or_else(|| std::io::Error::other("--terminal-socket required"))?,
-                    Duration::from_secs(cli.ttl),
+                    Duration::from_secs(cli.disconnect_timeout),
                     STREAMING_WINDOW_SIZE,
                     cli.terminal_shell,
                 )

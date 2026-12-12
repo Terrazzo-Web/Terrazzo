@@ -57,7 +57,9 @@ impl Config {
                 mtls_client_sha256: server.mtls_client_sha256.clone(),
                 terminal_shell: server.terminal_shell.clone(),
                 terminal_cd: server.terminal_cd.clone(),
-                terminal_ttl: Some(humantime::format_duration(server.terminal_ttl).to_string()),
+                terminal_disconnect_timeout: Some(
+                    humantime::format_duration(server.terminal_disconnect_timeout).to_string(),
+                ),
                 tiles_file: server.tiles_file.as_ref().map(collapse_tilde),
                 trash: Some(collapse_tilde(&server.trash)),
                 git_trash: server.git_trash.as_ref().map(collapse_tilde),
@@ -185,7 +187,7 @@ fn merge_server_config(
         mtls_client_sha256: server.mtls_client_sha256.clone(),
         terminal_shell: server.terminal_shell.clone(),
         terminal_cd: server.terminal_cd.clone(),
-        terminal_ttl: parse_duration(server.terminal_ttl.as_deref())
+        terminal_disconnect_timeout: parse_duration(server.terminal_disconnect_timeout.as_deref())
             .unwrap_or(Duration::from_secs(60)),
         tiles_file: server
             .tiles_file
@@ -446,7 +448,7 @@ certificate = "PUBLIC CERTIFICATE"
             server: Arc::from(ServerConfig::<RuntimeTypes> {
                 nanny_check_interval: Duration::from_secs(3600),
                 nanny_restart_delay: Duration::from_secs(5),
-                terminal_ttl: Duration::from_secs(60),
+                terminal_disconnect_timeout: Duration::from_secs(60),
                 tiles_file: None,
                 host: "localhost".into(),
                 ports: vec![3000],

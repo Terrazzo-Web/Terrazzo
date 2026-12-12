@@ -51,6 +51,7 @@ mod backend {
     use netstat2::TcpState;
     use netstat2::get_sockets_info;
     use sysinfo::Pid;
+    use sysinfo::ProcessesToUpdate;
     use sysinfo::System;
 
     use crate::backend::client_service::remote_fn_service;
@@ -90,8 +91,8 @@ mod backend {
             ProtocolFlags::TCP,
         )
         .map_err(std::io::Error::other)?;
-        let mut processes = System::new();
-        processes.refresh_processes();
+        let mut processes = System::new().map_err(std::io::Error::other)?;
+        processes.refresh_processes(ProcessesToUpdate::All, true);
 
         let mut listeners = BTreeMap::<u16, BTreeSet<String>>::new();
         for socket in sockets {
@@ -114,7 +115,7 @@ mod backend {
                 if let Some(process) = processes.process(Pid::from_u32(pid)) {
                     let name = process.name();
                     if !name.is_empty() {
-                        names.insert(name.to_owned());
+                        names.insert(name.to_string_lossy().into_owned());
                     }
                 }
             }

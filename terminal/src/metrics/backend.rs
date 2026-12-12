@@ -101,7 +101,7 @@ pub(crate) use gauge_t;
 
 macro_rules! gauge {
     ($metric:ident) => {
-        crate::metrics::backend::gauge_t!($metric)::new()
+        <crate::metrics::backend::gauge_t!($metric)>::new()
     };
 }
 

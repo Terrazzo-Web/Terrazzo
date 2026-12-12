@@ -9,9 +9,9 @@ use crate::terminal_id::TerminalId;
 pub fn close(terminal_id: &TerminalId) -> Result<(), CloseProcessError> {
     get_processes()
         .remove(terminal_id)
-        .map(|(_, (_, entry))| {
+        .map(|(_, live_process)| {
             tokio::spawn(async move {
-                entry.input().await.0.close();
+                live_process.entry.input().await.0.close();
             });
             super::persistence::save();
         })

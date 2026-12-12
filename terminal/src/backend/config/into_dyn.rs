@@ -325,6 +325,10 @@ fn apply_server_config(config: &Arc<DynConfig>, new: &ServerConfig) {
             info!("Changed: tantivy_cache");
             modified.get().tantivy_cache = new.tantivy_cache.clone();
         }
+        if new.max_files_list != value.max_files_list {
+            info!("Changed: max_files_list");
+            modified.get().max_files_list = new.max_files_list;
+        }
         if new.search_index_refresh != value.search_index_refresh {
             info!("Changed: search_index_refresh");
             modified.get().search_index_refresh = new.search_index_refresh;

@@ -26,7 +26,7 @@ pub async fn resize(
                 terminal_id: terminal_id.clone(),
             });
         };
-        entry.value().1.clone()
+        entry.value().entry.clone()
     };
     let input = entry.input().await;
     let ProcessInput(input) = &*input;

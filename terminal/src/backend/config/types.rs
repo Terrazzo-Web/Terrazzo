@@ -14,6 +14,7 @@ pub trait ConfigTypes: Clone {
     type Path: Serialize + for<'t> Deserialize<'t> + Debug + Clone;
     type MaybePath: Serialize + for<'t> Deserialize<'t> + Debug + Default + Clone;
     type MaybeBool: Serialize + for<'t> Deserialize<'t> + Debug + Default + Clone;
+    type Usize: Serialize + for<'t> Deserialize<'t> + Debug + Default + Clone;
     type Port: Serialize + for<'t> Deserialize<'t> + Debug + Default + Clone;
     type Ports: Serialize + for<'t> Deserialize<'t> + Debug + Default + Clone;
     type Duration: Serialize + for<'t> Deserialize<'t> + Debug + Default + Clone;
@@ -30,6 +31,7 @@ impl<T: ConfigTypes> ConfigTypes for ConfigFileTypes<T> {
     type Path = Option<T::Path>;
     type MaybePath = T::MaybePath;
     type MaybeBool = Option<bool>;
+    type Usize = Option<T::Usize>;
     type Port = Option<T::Port>;
     type Ports = T::Ports;
     type Duration = Option<String>;
@@ -46,6 +48,7 @@ impl ConfigTypes for RuntimeTypes {
     type Path = Arc<Path>;
     type MaybePath = Option<Arc<Path>>;
     type MaybeBool = bool;
+    type Usize = usize;
     type Port = u16;
     type Ports = Vec<u16>;
     type Duration = Duration;

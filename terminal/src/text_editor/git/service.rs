@@ -25,11 +25,14 @@ remote_fn_service::unary::declare_remote_fn!(
     "texteditor.git_diff_ls",
     Arc<Path>,
     Option<Vec<FileMetadata>>,
-    |_server, base| async move {
-        match git_diff_ls::run(&base).await {
-            Ok(files) => Ok(Some(files)),
-            Err(GitDiffLsError::NotGit) => Ok(None),
-            Err(error) => Err(GrpcError::from(error)),
+    |server, base| {
+        let config = server.config().clone();
+        async move {
+            match git_diff_ls::run(&base, config).await {
+                Ok(files) => Ok(Some(files)),
+                Err(GitDiffLsError::NotGit) => Ok(None),
+                Err(error) => Err(GrpcError::from(error)),
+            }
         }
     }
 );
@@ -73,6 +76,7 @@ mod git_diff_ls {
     use super::FileMetadata;
     use super::GitDiffLsError;
     use super::git_repo_root;
+    use crate::backend::config::DynConfig;
 
     pub fn run(files: Vec<FileMetadata>) -> Result<Vec<FileMetadata>, GitDiffLsError> {
         Ok(files)
@@ -101,7 +105,13 @@ mod git_diff_ls {
         files
     }
 
-    fn paths(output: Output, base_from_root: &(Arc<Path>, PathBuf)) -> HashSet<PathBuf> {
+    fn paths(
+        output: Output,
+        base_from_root: &(Arc<Path>, PathBuf),
+        config: Arc<DynConfig>,
+    ) -> HashSet<PathBuf> {
+        let max_files_list = config.server.borrow().max_files_list;
+
         let (_, base_from_root) = base_from_root;
         // Porcelain v1 with `-z` emits unquoted, NUL-terminated records:
         // - New: `?? PATH\0` when untracked, or `A  PATH\0` when staged.
@@ -111,7 +121,9 @@ mod git_diff_ls {
         // The first and second status columns (`X` and `Y`) describe the index and worktree.
         let mut records = output.stdout.split(|byte| *byte == 0);
         let mut paths = HashSet::new();
-        while let Some(record) = records.next() {
+        while let Some(record) = records.next()
+            && paths.len() < max_files_list
+        {
             // A valid record needs two status bytes, one separating space, and at least one path byte.
             // This also skips the empty field after the output's final NUL terminator.
             if record.len() < 4 {
@@ -175,11 +187,22 @@ mod git_diff_ls {
 mod tests {
     use super::GitDiffLsError;
     use super::git_diff_ls;
+    use crate::backend::config::ConfigFile;
+    use crate::backend::config::DynConfig;
+
+    fn config(max_files_list: usize) -> std::sync::Arc<DynConfig> {
+        let config: ConfigFile = toml::from_str(&format!(
+            "[server]\nports = []\nmax_files_list = {max_files_list}"
+        ))
+        .unwrap();
+        let cli = std::sync::Arc::default();
+        config.merge(&cli).into_dyn(cli)
+    }
 
     #[tokio::test]
     async fn empty_base_is_not_git() {
         assert!(matches!(
-            git_diff_ls::run(std::path::Path::new("")).await,
+            git_diff_ls::run(std::path::Path::new(""), config(2000)).await,
             Err(GitDiffLsError::NotGit)
         ));
     }
@@ -199,8 +222,13 @@ mod tests {
         std::fs::write(base.join("changed.txt"), "changed").unwrap();
         std::fs::write(folder.path().join("outside.txt"), "outside").unwrap();
 
-        let files = git_diff_ls::run(&base).await.unwrap();
+        let files = git_diff_ls::run(&base, config(2000)).await.unwrap();
         assert_eq!(files.len(), 1);
         assert_eq!(files[0].name.as_ref(), "changed.txt");
+        std::fs::write(base.join("another.txt"), "new").unwrap();
+        let files = git_diff_ls::run(&base, config(1)).await.unwrap();
+        assert_eq!(files.len(), 1);
+        assert_eq!(files[0].name.as_ref(), "another.txt");
+        assert!(git_diff_ls::run(&base, config(0)).await.unwrap().is_empty());
     }
 }

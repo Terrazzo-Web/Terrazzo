@@ -9,6 +9,7 @@ use terrazzo_pty::lease::ProcessIoEntry;
 
 use super::terminal_id::TerminalId;
 use crate::api::shared::terminal_schema::TerminalDef;
+use crate::metrics::backend::gauge_t;
 
 pub mod close;
 pub mod list;
@@ -18,10 +19,25 @@ pub mod set_title;
 pub mod stream;
 pub mod write;
 
-pub fn get_processes() -> &'static DashMap<TerminalId, (TerminalDef, Arc<ProcessIoEntry>)> {
-    static PROCESSES: OnceLock<DashMap<TerminalId, (TerminalDef, Arc<ProcessIoEntry>)>> =
-        OnceLock::new();
+pub fn get_processes() -> &'static DashMap<TerminalId, LiveProcess> {
+    static PROCESSES: OnceLock<DashMap<TerminalId, LiveProcess>> = OnceLock::new();
     PROCESSES.get_or_init(DashMap::new)
+}
+
+pub struct LiveProcess {
+    pub def: TerminalDef,
+    pub entry: Arc<ProcessIoEntry>,
+    _metric: gauge_t!(LiveProcess),
+}
+
+impl LiveProcess {
+    pub fn new(def: TerminalDef, entry: Arc<ProcessIoEntry>) -> Self {
+        Self {
+            def,
+            entry,
+            _metric: Default::default(),
+        }
+    }
 }
 
 pub fn next_terminal_id() -> i32 {

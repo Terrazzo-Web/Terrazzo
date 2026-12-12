@@ -16,6 +16,7 @@ pub enum Metric {
     StreamingRemoteFn,
     MetricStreams,
     TantivySearches,
+    LiveProcess,
 
     PendingConnections,
     HttpConnections,
@@ -62,6 +63,12 @@ impl Metric {
 
 pub struct Gauge<const M: usize>(());
 
+impl<const M: usize> Default for Gauge<M> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl<const M: usize> Gauge<M> {
     pub fn new() -> Self {
         Metric::from_index(M).incr();
@@ -74,7 +81,7 @@ impl<const M: usize> Gauge<M> {
 
     pub fn meter_stream<T>(self, stream: impl Stream<Item = T>) -> impl Stream<Item = T> {
         stream.inspect(move |_| {
-            let gauge = &self;
+            let _gauge = &self;
         })
     }
 }

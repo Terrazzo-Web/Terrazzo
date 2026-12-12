@@ -74,7 +74,7 @@ remote_fn_service::streaming::declare_remote_fn!(
                         let process = get_processes()
                             .get(&terminal_id)
                             .ok_or_else(|| Status::not_found("ProcessGone"))?
-                            .1
+                            .entry
                             .process_id;
                         let snapshot = if create {
                             stream.restore_snapshot()

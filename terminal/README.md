@@ -46,6 +46,15 @@ editor terminal. A custom command must be compatible with the startup Bash shell
 Config changes affect new terminals. Changing the editor base folder leaves
 existing shells in their current directory.
 
+Folder listings and Git change lists return at most `max_files_list` entries per
+request, defaulting to 2,000. Set it in the serving remote's `[server]` section;
+config reloads apply to subsequent requests. A value of zero returns empty lists.
+
+```toml
+[server]
+max_files_list = 2000
+```
+
 ## Client certificate authentication
 
 To require mTLS on one hostname, add these fields to the existing `[server]` section:

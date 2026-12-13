@@ -270,7 +270,6 @@ rdp-client = [
   "dep:getrandom",
   "dep:ironrdp",
   "dep:scopeguard",
-  "dep:tracing",
   "dep:web-sys",
   "rdp",
   "remotes-ui",

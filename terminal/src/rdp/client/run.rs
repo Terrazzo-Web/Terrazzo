@@ -29,7 +29,6 @@ use wasm_bindgen::closure::Closure;
 use web_sys::Element;
 use web_sys::HtmlCanvasElement;
 use web_sys::ResizeObserver;
-use web_sys::js_sys::Date;
 
 use super::Input;
 use super::RdpClientPtr;
@@ -51,16 +50,13 @@ pub(super) async fn run(
     mut input: mpsc::UnboundedReceiver<Input>,
     client: &RdpClientPtr,
 ) -> Result<(), String> {
-    tracing::info!(host = %config.host, port = config.port, "RDP: connection starting");
     let mut transport = Transport::open(remote, &config, client.certificate.clone()).await?;
-    tracing::info!("RDP: relay open and stream subscribed");
     let viewport = DesktopViewport::watch(&canvas, client)?;
     let mut connector_config = create_connector_config(&config);
     if let Some((width, height)) = viewport.size() {
         connector_config.desktop_size = DesktopSize { width, height };
     }
     let connection_result = activate_connection(&mut transport, connector_config).await?;
-    tracing::info!(width = connection_result.desktop_size.width, height = connection_result.desktop_size.height, compression = ?connection_result.compression_type, "RDP: activation complete");
     let mut desktop_session = DesktopSession::new(transport, connection_result, canvas)?;
     client.connected.set(true);
     client.busy.set(false);
@@ -79,12 +75,9 @@ async fn activate_connection(
     );
     while !connector.state.is_terminal() {
         if connector.should_perform_security_upgrade() {
-            tracing::info!("RDP: TLS upgrade starting");
             transport.upgrade_tls().await?;
-            tracing::info!("RDP: TLS upgrade complete");
             connector.mark_security_upgrade_as_done();
         } else {
-            tracing::info!(state = connector.state.name(), "RDP: advancing connector");
             transport.advance_sequence(&mut connector).await?;
         }
     }
@@ -105,8 +98,6 @@ struct DesktopSession {
     requested_size: (u16, u16),
     pending_mouse: Option<Input>,
     animation_frame: Option<AnimationFrame>,
-    last_frame_at: f64,
-    frame_count: usize,
 }
 
 impl DesktopSession {
@@ -148,8 +139,6 @@ impl DesktopSession {
             requested_size: (result.desktop_size.width, result.desktop_size.height),
             pending_mouse: None,
             animation_frame: None,
-            last_frame_at: Date::now(),
-            frame_count: 0,
         })
     }
 
@@ -195,29 +184,9 @@ impl DesktopSession {
         let info = find_size(frame)
             .map_err(|e| e.to_string())?
             .ok_or("Incomplete RDP frame")?;
-        let started = Date::now();
-        let gap_ms = started - self.last_frame_at;
-        self.last_frame_at = started;
-        self.frame_count += 1;
-        let outputs = self
-            .stage
+        self.stage
             .process(&mut self.image, info.action, frame, None)
-            .map_err(|e| e.to_string())?;
-        let decode_ms = Date::now() - started;
-        if self.frame_count <= 20 || gap_ms >= 1000.0 || decode_ms >= 50.0 {
-            tracing::info!(
-                frame = self.frame_count,
-                bytes = frame.len(),
-                gap_ms,
-                decode_ms,
-                graphics_updates = outputs
-                    .iter()
-                    .filter(|output| matches!(output, ActiveStageOutput::GraphicsUpdate(_)))
-                    .count(),
-                "RDP: received and decoded PDU"
-            );
-        }
-        Ok(outputs)
+            .map_err(|e| e.to_string())
     }
 
     /// Coalesces only movement; all other events flush it first to preserve ordering.
@@ -250,10 +219,7 @@ impl DesktopSession {
         match output {
             ActiveStageOutput::ResponseFrame(frame) => self.transport.write(&frame).await?,
             ActiveStageOutput::GraphicsUpdate(region) => self.renderer.invalidate(region),
-            ActiveStageOutput::DeactivateAll => {
-                tracing::info!("RDP: server deactivated desktop");
-                self.reactivate_desktop().await?;
-            }
+            ActiveStageOutput::DeactivateAll => self.reactivate_desktop().await?,
             ActiveStageOutput::Terminate(_) => return Ok(false),
             _ => {}
         }
@@ -261,7 +227,6 @@ impl DesktopSession {
     }
 
     async fn reactivate_desktop(&mut self) -> Result<(), String> {
-        tracing::info!("RDP: desktop reactivation starting");
         let mut sequence = self.activation.create();
         while !sequence.state().is_terminal() {
             self.transport.advance_sequence(&mut sequence).await?;
@@ -291,11 +256,6 @@ impl DesktopSession {
         self.stage.set_drawing_orders(
             drawing_orders_color_depth.map(|color_depth| DrawingOrdersConfig { color_depth }),
         );
-        tracing::info!(
-            width = desktop_size.width,
-            height = desktop_size.height,
-            "RDP: desktop reactivation complete"
-        );
         self.image =
             DecodedImage::new(PixelFormat::RgbA32, desktop_size.width, desktop_size.height);
         self.renderer.reset();
@@ -313,7 +273,6 @@ impl DesktopSession {
             self.transport
                 .write(&frame.map_err(|e| e.to_string())?)
                 .await?;
-            tracing::info!(width = size.0, height = size.1, "RDP: resize request sent");
             self.requested_size = size;
         }
         Ok(())

@@ -19,11 +19,11 @@ def _crate_client_server_module_impl(ctx):
     # without adding unused direct dependencies to the application.
     browser_entropy = """
 {name}.spec(
+    features = ["js"],
     package = "getrandom",
     package_alias = "getrandom02_wasm",
-    version = "0.2",
-    features = ["js"],
     repositories = ["{name}"],
+    version = "0.2",
 )
 """.format(name = ctx.attr.name) if ctx.attr.wasm_client else ""
 

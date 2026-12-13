@@ -1,0 +1,20 @@
+.moving-tag {
+    padding: 0.6em;
+    border-left: 4px solid #fb923c;
+    background: #3b1b16;
+
+    &::after {
+        content: " · original attribute missing";
+        color: #fdba74;
+    }
+
+    &[data-original-node="true"] {
+        border-left-color: #4ade80;
+        background: #123425;
+
+        &::after {
+            content: " · original=" attr(data-original-node);
+            color: #86efac;
+        }
+    }
+}

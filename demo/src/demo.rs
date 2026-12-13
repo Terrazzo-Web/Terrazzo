@@ -7,6 +7,7 @@ use terrazzo::template;
 mod api;
 mod attributes;
 mod counter;
+mod moving_node_demo;
 mod timer;
 
 #[template]
@@ -19,6 +20,7 @@ pub fn run() -> XElement {
         timer::timer_demo(demo.enable_timer, demo.timer),
         api::api_demo(),
         attributes::attributes_demo(),
+        moving_node_demo::moving_node_demo(),
     );
 }
 

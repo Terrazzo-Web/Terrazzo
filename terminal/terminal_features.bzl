@@ -52,6 +52,7 @@ RDP_CLIENT_DEPS = CLIENT_DEPS + RDP_DEPS + REMOTES_UI_DEPS + [
     "@crates//:getrandom",
     "@crates//:ironrdp",
     "@crates//:scopeguard",
+    "@crates//:tracing",
     "@crates//:web-sys",
 ]
 RDP_CLIENT_FEATURES = CLIENT_FEATURES + RDP_FEATURES + REMOTES_UI_FEATURES + ["rdp-client"]

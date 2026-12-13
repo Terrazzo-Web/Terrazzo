@@ -1,3 +1,5 @@
+use std::cell::Cell;
+
 use ironrdp::pdu::geometry::InclusiveRectangle;
 use ironrdp::session::image::DecodedImage;
 use wasm_bindgen::Clamped;
@@ -5,6 +7,7 @@ use wasm_bindgen::JsCast as _;
 use web_sys::CanvasRenderingContext2d;
 use web_sys::HtmlCanvasElement;
 use web_sys::ImageData;
+use web_sys::js_sys::Date;
 
 /// The tile canvas and accumulated damage awaiting the next browser frame.
 pub(super) struct CanvasRenderer {
@@ -12,6 +15,7 @@ pub(super) struct CanvasRenderer {
     context: CanvasRenderingContext2d,
     damage: Vec<InclusiveRectangle>,
     reset: bool,
+    paints: Cell<usize>,
 }
 
 impl CanvasRenderer {
@@ -28,6 +32,7 @@ impl CanvasRenderer {
             context,
             damage: Vec::new(),
             reset: true,
+            paints: Cell::new(0),
         })
     }
 
@@ -61,6 +66,7 @@ impl CanvasRenderer {
 
     /// Copies and uploads only damaged pixels, using the latest decoded image.
     pub(super) fn draw(&mut self, image: &DecodedImage) -> Result<(), String> {
+        let started = Date::now();
         let width = u32::from(image.width());
         let height = u32::from(image.height());
         if self.canvas.width() != width || self.canvas.height() != height {
@@ -87,6 +93,12 @@ impl CanvasRenderer {
             self.context
                 .put_image_data(&data, f64::from(left), f64::from(top))
                 .map_err(canvas_error)?;
+        }
+        let paint = self.paints.get() + 1;
+        self.paints.set(paint);
+        let paint_ms = Date::now() - started;
+        if paint <= 20 || paint_ms >= 50.0 {
+            tracing::info!(paint, width, height, paint_ms, "RDP: canvas painted");
         }
         Ok(())
     }

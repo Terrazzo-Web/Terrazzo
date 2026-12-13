@@ -1,0 +1,575 @@
+use super::{Config, api};
+use crate::frontend::remotes::Remote;
+use crate::utils::ndjson::NdjsonBuffer;
+use base64::Engine as _;
+use base64::prelude::BASE64_STANDARD;
+use futures::channel::mpsc;
+use futures::future::{AbortHandle, Abortable};
+use futures::{FutureExt as _, Stream, StreamExt as _};
+use ironrdp::connector::{ClientConnector, ClientConnectorState, Sequence as _, State as _};
+use ironrdp::core::WriteBuf;
+use ironrdp::pdu::input::MousePdu;
+use ironrdp::pdu::input::fast_path::{FastPathInputEvent, KeyboardFlags};
+use ironrdp::pdu::input::mouse::PointerFlags;
+use ironrdp::session::image::DecodedImage;
+use ironrdp::session::{ActiveStageBuilder, ActiveStageOutput};
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeSet, VecDeque};
+use std::pin::Pin;
+use std::rc::Rc;
+use terrazzo::prelude::*;
+use wasm_bindgen::{Clamped, JsCast as _};
+use wasm_bindgen_futures::spawn_local;
+use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement, ImageData};
+
+// Enable the JavaScript random providers used by IronRDP's authentication crates.
+use getrandom02 as _;
+use getrandom03 as _;
+use getrandom04 as _;
+
+pub enum Input {
+    Key {
+        code: String,
+        key: String,
+        pressed: bool,
+    },
+    Mouse {
+        x: u16,
+        y: u16,
+        button: Option<(i16, bool)>,
+    },
+    Wheel {
+        x: u16,
+        y: u16,
+        delta: i16,
+    },
+    Release,
+}
+struct Inner {
+    abort: RefCell<Option<AbortHandle>>,
+    input: RefCell<Option<mpsc::UnboundedSender<Input>>>,
+    generation: Cell<usize>,
+    pending: RefCell<Option<(Remote, Config, HtmlCanvasElement)>>,
+}
+#[derive(Clone)]
+pub struct Client {
+    inner: Rc<Inner>,
+    pub connected: XSignal<bool>,
+    pub busy: XSignal<bool>,
+    pub status: XSignal<XString>,
+    pub certificate: XSignal<Option<String>>,
+}
+impl Client {
+    pub fn new() -> Self {
+        Self {
+            inner: Rc::new(Inner {
+                abort: RefCell::new(None),
+                input: RefCell::new(None),
+                generation: Cell::new(0),
+                pending: RefCell::new(None),
+            }),
+            connected: XSignal::new("rdp-connected", false),
+            busy: XSignal::new("rdp-connecting", false),
+            status: XSignal::new("rdp-status", XString::from("Disconnected")),
+            certificate: XSignal::new("rdp-certificate", None),
+        }
+    }
+    pub fn stop(&self) {
+        self.inner.generation.set(self.inner.generation.get() + 1);
+        if let Some(abort) = self.inner.abort.borrow_mut().take() {
+            abort.abort();
+        }
+        self.inner.input.borrow_mut().take();
+        self.connected.set(false);
+        self.busy.set(false);
+        self.status.set("Disconnected");
+    }
+    pub fn input(&self, input: Input) {
+        if let Some(sender) = self.inner.input.borrow().as_ref() {
+            let _ = sender.unbounded_send(input);
+        }
+    }
+    pub fn start(&self, remote: Remote, config: Config, canvas: HtmlCanvasElement) {
+        self.stop();
+        self.certificate.set(None);
+        self.busy.set(true);
+        self.status.set("Connecting…");
+        *self.inner.pending.borrow_mut() = Some((remote.clone(), config.clone(), canvas.clone()));
+        let generation = self.inner.generation.get();
+        let (abort, registration) = AbortHandle::new_pair();
+        *self.inner.abort.borrow_mut() = Some(abort);
+        let (tx, rx) = mpsc::unbounded();
+        *self.inner.input.borrow_mut() = Some(tx);
+        let client = self.clone();
+        spawn_local(async move {
+            let result =
+                Abortable::new(run(remote, config, canvas, rx, &client), registration).await;
+            if client.inner.generation.get() != generation {
+                return;
+            }
+            client.connected.set(false);
+            client.busy.set(false);
+            client.inner.input.borrow_mut().take();
+            if let Ok(result) = result {
+                match result {
+                    Ok(()) => client.status.set("Disconnected"),
+                    Err(error) => client.status.set(error),
+                }
+            }
+        });
+    }
+    pub fn certificate_target(&self) -> String {
+        self.inner
+            .pending
+            .borrow()
+            .as_ref()
+            .map(|(_, config, _)| format!("{}:{}", config.host, config.port))
+            .unwrap_or_default()
+    }
+    pub fn trust(&self, tile: crate::tiles::id::TileId) {
+        let Some(pin) = self.certificate.get_value_untracked() else {
+            return;
+        };
+        let Some((remote, mut config, canvas)) = self.inner.pending.borrow().clone() else {
+            return;
+        };
+        config.certificate_sha256 = Some(pin);
+        let client = self.clone();
+        spawn_local(async move {
+            match crate::tiles::api::set_rdp_config(tile, remote.clone(), config.clone()).await {
+                Ok(tree) => {
+                    crate::tiles::ui::RootTree::update(Ok::<_, server_fn::ServerFnError>(tree));
+                    client.start(remote, config, canvas);
+                }
+                Err(error) => client
+                    .status
+                    .set(format!("Cannot save certificate trust: {error}")),
+            }
+        });
+    }
+}
+
+struct Transport {
+    remote: Remote,
+    id: String,
+    stream: Pin<Box<dyn Stream<Item = Result<String, server_fn::ServerFnError>>>>,
+    parser: NdjsonBuffer<api::Event>,
+    events: VecDeque<api::Event>,
+    bytes: Vec<u8>,
+    certificate: XSignal<Option<String>>,
+}
+impl Transport {
+    async fn event(&mut self) -> Result<api::Event, String> {
+        loop {
+            if let Some(event) = self.events.pop_front() {
+                return Ok(event);
+            }
+            let chunk = self
+                .stream
+                .next()
+                .await
+                .ok_or("RDP transport closed")?
+                .map_err(|e| e.to_string())?;
+            for event in self.parser.push_chunk(&chunk) {
+                self.events.push_back(event.map_err(|e| e.to_string())?);
+            }
+        }
+    }
+    async fn more(&mut self) -> Result<(), String> {
+        match self.event().await? {
+            api::Event::Data(data) => {
+                self.bytes
+                    .extend(BASE64_STANDARD.decode(data).map_err(|e| e.to_string())?);
+                if self.bytes.len() > 16 * 1024 * 1024 {
+                    return Err("RDP receive buffer limit exceeded".into());
+                }
+                Ok(())
+            }
+            api::Event::Certificate { sha256 } => {
+                self.certificate.set(Some(sha256));
+                Err("Verify the RDP server certificate before connecting.".into())
+            }
+            api::Event::Error(error) => Err(error),
+            _ => Err("RDP transport closed".into()),
+        }
+    }
+    async fn pdu(&mut self, hint: &dyn ironrdp::pdu::PduHint) -> Result<Vec<u8>, String> {
+        loop {
+            if let Some((matching, length)) =
+                hint.find_size(&self.bytes).map_err(|e| e.to_string())?
+            {
+                if length > 16 * 1024 * 1024 {
+                    return Err("RDP PDU limit exceeded".into());
+                }
+                if self.bytes.len() >= length {
+                    let frame = self.bytes.drain(..length).collect();
+                    if matching {
+                        return Ok(frame);
+                    }
+                    continue;
+                }
+            }
+            self.more().await?;
+        }
+    }
+    async fn write(&self, bytes: &[u8]) -> Result<(), String> {
+        if bytes.is_empty() {
+            return Ok(());
+        }
+        api::command(
+            self.remote.clone(),
+            self.id.clone(),
+            api::TransportCommand::Write(BASE64_STANDARD.encode(bytes)),
+        )
+        .await
+        .map_err(|e| e.to_string())
+    }
+    async fn step(
+        &mut self,
+        sequence: &mut dyn ironrdp::connector::Sequence,
+    ) -> Result<(), String> {
+        let frame = if let Some(hint) = sequence.next_pdu_hint() {
+            self.pdu(hint).await?
+        } else {
+            Vec::new()
+        };
+        let mut output = WriteBuf::new();
+        sequence
+            .step(&frame, None, &mut output)
+            .map_err(|e| e.to_string())?;
+        self.write(output.filled()).await
+    }
+    async fn upgrade(&mut self) -> Result<(), String> {
+        if !self.bytes.is_empty() {
+            return Err("Unexpected bytes before TLS upgrade".into());
+        }
+        api::command(
+            self.remote.clone(),
+            self.id.clone(),
+            api::TransportCommand::UpgradeTls,
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+        match self.event().await? {
+            api::Event::TlsReady => Ok(()),
+            api::Event::Certificate { sha256 } => {
+                self.certificate.set(Some(sha256));
+                Err("Verify the RDP server certificate before connecting.".into())
+            }
+            api::Event::Error(error) => Err(error),
+            _ => Err("RDP TLS upgrade failed".into()),
+        }
+    }
+}
+async fn run(
+    remote: Remote,
+    config: Config,
+    canvas: HtmlCanvasElement,
+    mut input: mpsc::UnboundedReceiver<Input>,
+    client: &Client,
+) -> Result<(), String> {
+    let id = api::open(
+        remote.clone(),
+        api::OpenRequest {
+            host: config.host.clone(),
+            port: config.port,
+            certificate_sha256: config.certificate_sha256.clone(),
+        },
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+    let cleanup = scopeguard::guard((remote.clone(), id.clone()), |(remote, id)| {
+        spawn_local(async move {
+            let _ = api::command(remote, id, api::TransportCommand::Close).await;
+        });
+    });
+    let stream = api::stream(remote.clone(), id.clone())
+        .await
+        .map_err(|e| e.to_string())?
+        .into_inner();
+    let mut transport = Transport {
+        remote,
+        id,
+        stream: Box::pin(stream),
+        parser: Default::default(),
+        events: Default::default(),
+        bytes: Vec::new(),
+        certificate: client.certificate.clone(),
+    };
+    let mut connector = ClientConnector::new(
+        super::connector_config::build(&config),
+        "0.0.0.0:0".parse().unwrap(),
+    );
+    while !connector.state.is_terminal() {
+        if connector.should_perform_security_upgrade() {
+            transport.upgrade().await?;
+            connector.mark_security_upgrade_as_done();
+        } else {
+            transport.step(&mut connector).await?;
+        }
+    }
+    let ClientConnectorState::Connected { result } = connector.state else {
+        return Err(
+            "RDP server redirected the connection; redirection is not supported yet".into(),
+        );
+    };
+    let activation = result.activation_factory;
+    let mut stage = ActiveStageBuilder {
+        static_channels: result.static_channels,
+        user_channel_id: result.user_channel_id,
+        io_channel_id: result.io_channel_id,
+        message_channel_id: result.message_channel_id,
+        share_id: result.share_id,
+        compression_type: result.compression_type,
+        enable_server_pointer: result.enable_server_pointer,
+        pointer_software_rendering: result.pointer_software_rendering,
+    }
+    .build();
+    let mut depth = result.drawing_orders_color_depth;
+    stage.set_drawing_orders(
+        depth.map(|color_depth| ironrdp::session::DrawingOrdersConfig { color_depth }),
+    );
+    let mut image = DecodedImage::new(
+        ironrdp::graphics::image_processing::PixelFormat::RgbA32,
+        result.desktop_size.width,
+        result.desktop_size.height,
+    );
+    let context = canvas
+        .get_context("2d")
+        .map_err(js_error)?
+        .ok_or("Canvas 2D context unavailable")?
+        .dyn_into::<CanvasRenderingContext2d>()
+        .map_err(js_error)?;
+    draw(&canvas, &context, &image)?;
+    client.connected.set(true);
+    client.busy.set(false);
+    client.status.set("Connected");
+    let mut held = BTreeSet::new();
+    loop {
+        let outputs = futures::select! {
+            frame = transport.pdu(&ironrdp::pdu::RDP_HINT).fuse() => {
+                let frame = frame?;
+                let info = ironrdp::pdu::find_size(&frame).map_err(|e| e.to_string())?.ok_or("Incomplete RDP frame")?;
+                stage.process(&mut image, info.action, &frame, None).map_err(|e| e.to_string())?
+            },
+            event = input.next().fuse() => {
+                let Some(event) = event else { return Ok(()); };
+                let events = input_events(event, &mut held);
+                stage.process_fastpath_input(&mut image, &events).map_err(|e| e.to_string())?
+            }
+        };
+        for output in outputs {
+            match output {
+                ActiveStageOutput::ResponseFrame(frame) => transport.write(&frame).await?,
+                ActiveStageOutput::GraphicsUpdate(_) => draw(&canvas, &context, &image)?,
+                ActiveStageOutput::Terminate(_) => return Ok(()),
+                ActiveStageOutput::DeactivateAll => {
+                    let mut sequence = activation.create();
+                    while !sequence.state().is_terminal() {
+                        transport.step(&mut sequence).await?;
+                    }
+                    if let ironrdp::connector::connection_activation::ConnectionActivationState::Finalized { desktop_size, share_id, enable_server_pointer, pointer_software_rendering, static_channel_chunk_size, drawing_orders_color_depth, .. } = sequence.connection_activation_state() {
+                        if !stage.reactivate(sequence.io_channel_id(), sequence.user_channel_id(), share_id, enable_server_pointer, pointer_software_rendering, static_channel_chunk_size) { return Err("Invalid RDP channel size".into()); }
+                        depth = drawing_orders_color_depth;
+                        stage.set_drawing_orders(depth.map(|color_depth| ironrdp::session::DrawingOrdersConfig { color_depth }));
+                        image = DecodedImage::new(ironrdp::graphics::image_processing::PixelFormat::RgbA32, desktop_size.width, desktop_size.height);
+                        draw(&canvas, &context, &image)?;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let _keep = &cleanup;
+    }
+}
+fn js_error(error: impl std::fmt::Debug) -> String {
+    format!("Canvas error: {error:?}")
+}
+fn draw(
+    canvas: &HtmlCanvasElement,
+    context: &CanvasRenderingContext2d,
+    image: &DecodedImage,
+) -> Result<(), String> {
+    let width = u32::from(image.width());
+    let height = u32::from(image.height());
+    if canvas.width() != width {
+        canvas.set_width(width);
+    }
+    if canvas.height() != height {
+        canvas.set_height(height);
+    }
+    let image = ImageData::new_with_u8_clamped_array_and_sh(Clamped(image.data()), width, height)
+        .map_err(js_error)?;
+    context.put_image_data(&image, 0.0, 0.0).map_err(js_error)
+}
+
+fn input_events(input: Input, held: &mut BTreeSet<(u8, bool)>) -> Vec<FastPathInputEvent> {
+    match input {
+        Input::Key { code, key, pressed } => {
+            if let Some((code, extended)) = scancode(&code) {
+                if pressed {
+                    held.insert((code, extended));
+                } else {
+                    held.remove(&(code, extended));
+                }
+                let mut flags = if pressed {
+                    KeyboardFlags::empty()
+                } else {
+                    KeyboardFlags::RELEASE
+                };
+                if extended {
+                    flags |= KeyboardFlags::EXTENDED;
+                }
+                vec![FastPathInputEvent::KeyboardEvent(flags, code)]
+            } else if key.chars().count() == 1 {
+                key.encode_utf16()
+                    .map(|unit| {
+                        FastPathInputEvent::UnicodeKeyboardEvent(
+                            if pressed {
+                                KeyboardFlags::empty()
+                            } else {
+                                KeyboardFlags::RELEASE
+                            },
+                            unit,
+                        )
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            }
+        }
+        Input::Mouse { x, y, button } => {
+            let flags = match button {
+                None => PointerFlags::MOVE,
+                Some((button, pressed)) => {
+                    let flag = match button {
+                        0 => PointerFlags::LEFT_BUTTON,
+                        1 => PointerFlags::MIDDLE_BUTTON_OR_WHEEL,
+                        2 => PointerFlags::RIGHT_BUTTON,
+                        _ => return Vec::new(),
+                    };
+                    flag | if pressed {
+                        PointerFlags::DOWN
+                    } else {
+                        PointerFlags::empty()
+                    }
+                }
+            };
+            vec![FastPathInputEvent::MouseEvent(MousePdu {
+                flags,
+                x_position: x,
+                y_position: y,
+                number_of_wheel_rotation_units: 0,
+            })]
+        }
+        Input::Wheel { x, y, delta } => vec![FastPathInputEvent::MouseEvent(MousePdu {
+            flags: PointerFlags::VERTICAL_WHEEL,
+            x_position: x,
+            y_position: y,
+            number_of_wheel_rotation_units: delta,
+        })],
+        Input::Release => std::mem::take(held)
+            .into_iter()
+            .map(|(code, extended)| {
+                FastPathInputEvent::KeyboardEvent(
+                    KeyboardFlags::RELEASE
+                        | if extended {
+                            KeyboardFlags::EXTENDED
+                        } else {
+                            KeyboardFlags::empty()
+                        },
+                    code,
+                )
+            })
+            .collect(),
+    }
+}
+fn scancode(code: &str) -> Option<(u8, bool)> {
+    let (scan, extended) = match code {
+        "Escape" => (1, false),
+        "Digit1" => (2, false),
+        "Digit2" => (3, false),
+        "Digit3" => (4, false),
+        "Digit4" => (5, false),
+        "Digit5" => (6, false),
+        "Digit6" => (7, false),
+        "Digit7" => (8, false),
+        "Digit8" => (9, false),
+        "Digit9" => (10, false),
+        "Digit0" => (11, false),
+        "Minus" => (12, false),
+        "Equal" => (13, false),
+        "Backspace" => (14, false),
+        "Tab" => (15, false),
+        "KeyQ" => (16, false),
+        "KeyW" => (17, false),
+        "KeyE" => (18, false),
+        "KeyR" => (19, false),
+        "KeyT" => (20, false),
+        "KeyY" => (21, false),
+        "KeyU" => (22, false),
+        "KeyI" => (23, false),
+        "KeyO" => (24, false),
+        "KeyP" => (25, false),
+        "BracketLeft" => (26, false),
+        "BracketRight" => (27, false),
+        "Enter" => (28, false),
+        "ControlLeft" => (29, false),
+        "KeyA" => (30, false),
+        "KeyS" => (31, false),
+        "KeyD" => (32, false),
+        "KeyF" => (33, false),
+        "KeyG" => (34, false),
+        "KeyH" => (35, false),
+        "KeyJ" => (36, false),
+        "KeyK" => (37, false),
+        "KeyL" => (38, false),
+        "Semicolon" => (39, false),
+        "Quote" => (40, false),
+        "Backquote" => (41, false),
+        "ShiftLeft" => (42, false),
+        "Backslash" => (43, false),
+        "KeyZ" => (44, false),
+        "KeyX" => (45, false),
+        "KeyC" => (46, false),
+        "KeyV" => (47, false),
+        "KeyB" => (48, false),
+        "KeyN" => (49, false),
+        "KeyM" => (50, false),
+        "Comma" => (51, false),
+        "Period" => (52, false),
+        "Slash" => (53, false),
+        "ShiftRight" => (54, false),
+        "AltLeft" => (56, false),
+        "Space" => (57, false),
+        "CapsLock" => (58, false),
+        "ControlRight" => (29, true),
+        "AltRight" => (56, true),
+        "ArrowUp" => (72, true),
+        "ArrowLeft" => (75, true),
+        "ArrowRight" => (77, true),
+        "ArrowDown" => (80, true),
+        "Home" => (71, true),
+        "End" => (79, true),
+        "PageUp" => (73, true),
+        "PageDown" => (81, true),
+        "Insert" => (82, true),
+        "Delete" => (83, true),
+        "MetaLeft" => (91, true),
+        "MetaRight" => (92, true),
+        "F1" => (59, false),
+        "F2" => (60, false),
+        "F3" => (61, false),
+        "F4" => (62, false),
+        "F5" => (63, false),
+        "F6" => (64, false),
+        "F7" => (65, false),
+        "F8" => (66, false),
+        "F9" => (67, false),
+        "F10" => (68, false),
+        "F11" => (87, false),
+        "F12" => (88, false),
+        _ => return None,
+    };
+    Some((scan, extended))
+}

@@ -225,6 +225,7 @@ mod tests {
             port: 13389,
             username: "richard".into(),
             password: "test-password".into(),
+            certificate_sha256: None,
         };
         let tree = Tiles::Tile(super::super::Tile {
             id: TileId::new(),

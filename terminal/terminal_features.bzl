@@ -46,7 +46,16 @@ PORT_FORWARD_CLIENT_DEPS = CLIENT_DEPS + PORT_FORWARD_DEPS + REMOTES_UI_DEPS + [
 PORT_FORWARD_CLIENT_FEATURES = CLIENT_FEATURES + PORT_FORWARD_FEATURES + REMOTES_UI_FEATURES + ["port-forward-client"]
 RDP_DEPS = []
 RDP_FEATURES = ["rdp"]
-RDP_CLIENT_DEPS = CLIENT_DEPS + RDP_DEPS + REMOTES_UI_DEPS + ["@crates//:web-sys"]
+RDP_CLIENT_DEPS = CLIENT_DEPS + RDP_DEPS + REMOTES_UI_DEPS + [
+    "@crates//:base64",
+    "@crates//:futures",
+    "@crates//:getrandom02",
+    "@crates//:getrandom03",
+    "@crates//:getrandom04",
+    "@crates//:ironrdp",
+    "@crates//:scopeguard",
+    "@crates//:web-sys",
+]
 RDP_CLIENT_FEATURES = CLIENT_FEATURES + RDP_FEATURES + REMOTES_UI_FEATURES + ["rdp-client"]
 TERMINAL_DEPS = []
 TERMINAL_FEATURES = ["terminal"]
@@ -154,8 +163,11 @@ PORT_FORWARD_SERVER_DEPS = PORT_FORWARD_DEPS + REMOTE_FN_UNARY_DEPS + SERVER_DEP
     "@crates//:sysinfo",
 ]
 PORT_FORWARD_SERVER_FEATURES = PORT_FORWARD_FEATURES + REMOTE_FN_UNARY_FEATURES + SERVER_FEATURES + ["port-forward-server"]
-RDP_SERVER_DEPS = RDP_DEPS + SERVER_DEPS
-RDP_SERVER_FEATURES = RDP_FEATURES + SERVER_FEATURES + ["rdp-server"]
+RDP_SERVER_DEPS = RDP_DEPS + REMOTE_FN_STREAMING_DEPS + REMOTE_FN_UNARY_DEPS + SERVER_DEPS + [
+    "@crates//:rustls-native-certs",
+    "@crates//:tokio-rustls",
+]
+RDP_SERVER_FEATURES = RDP_FEATURES + REMOTE_FN_STREAMING_FEATURES + REMOTE_FN_UNARY_FEATURES + SERVER_FEATURES + ["rdp-server"]
 TERMINAL_SERVER_DEPS = REMOTE_FN_STREAMING_DEPS + REMOTE_FN_UNARY_DEPS + SERVER_DEPS + TERMINAL_DEPS + TILES_STATE_SERVER_DEPS + [
     "//pty",
     "@crates//:dashmap",
@@ -212,17 +224,17 @@ _EXCLUSION_MAP = [
     {"feature": "tiles-state-client", "delta": []},
     {"feature": "tiles-state-server", "delta": []},
     {"feature": "metrics", "delta": [261]},
-    {"feature": "rdp", "delta": [-259, 306, 2]},
-    {"feature": "remote-fn-streaming", "delta": [-308, 2, 90, 9]},
-    {"feature": "remote-fn", "delta": [89, 108, 7, 573]},
-    {"feature": "remote-fn-unary", "delta": [-571, -119, -106, 10]},
+    {"feature": "rdp", "delta": [-259, 306, 6]},
+    {"feature": "remote-fn-streaming", "delta": [-316, 6, 90, 9]},
+    {"feature": "remote-fn", "delta": [89, 108, 7, 581]},
+    {"feature": "remote-fn-unary", "delta": [-579, -119, -106, 10]},
     {"feature": "converter", "delta": [-118, 6, 176, 2, 182, 15]},
     {"feature": "logs-panel", "delta": [-210, 15, -178, 2, 240, 4, 250, 5]},
     {"feature": "port-forward", "delta": [-258, 5, -246, 4, 74, 7, 270, 4, 280, 4]},
-    {"feature": "terminal", "delta": [-286, 4, -276, 4, -86, 7, 288, 2, 294, 6, 312, 4, 322, 22, 515, 575]},
-    {"feature": "text-editor", "delta": [-573, -364, 22, -318, 4, -304, 6, -290, 2, 52, 11, 128, 3, 232, 3, 368, 21, 412, 16, 448, 33]},
-    {"feature": "server", "delta": [-514, 26, -452, 3, -442, 16, -408, 2, -402, 2, -393, -385, -382, 3, -374, 4, -236, 3, 16, 3, 34, 9, 74, 27, 134, 12, 160, 8, 184, 13, 263, 273, 288, 2, 294, 6, 322, 12, 355, 571]},
-    {"feature": "client", "delta": [-569, -462, 5, -403, -398, 2, -392, 3, -383, -375, -353, -344, 12, -304, 6, -290, 2, -271, -261, -208, 13, -174, 8, -156, 62, -20, 3, 3, 6, 2, 212, 3, 220, 9, 241, 245, 309, 314, 3, 346, 3, 356, 5, 387, 401, 407, 451, 464, 2, 472, 5, 490, 13, 545, 549, 557, 569, 575]},
+    {"feature": "terminal", "delta": [-286, 4, -276, 4, -86, 7, 288, 2, 294, 6, 320, 4, 330, 22, 523, 583]},
+    {"feature": "text-editor", "delta": [-581, -372, 22, -326, 4, -304, 6, -290, 2, 52, 11, 128, 3, 232, 3, 376, 21, 420, 16, 456, 33]},
+    {"feature": "server", "delta": [-522, 26, -460, 3, -450, 16, -416, 2, -410, 2, -401, -393, -390, 3, -382, 4, -236, 3, 16, 3, 34, 9, 74, 27, 134, 12, 160, 8, 184, 13, 263, 273, 288, 2, 294, 6, 315, 330, 12, 363, 579]},
+    {"feature": "client", "delta": [-577, -470, 5, -411, -406, 2, -400, 3, -391, -383, -361, -352, 12, -313, -304, 6, -290, 2, -271, -261, -208, 13, -174, 8, -156, 62, -20, 3, 3, 6, 2, 212, 3, 220, 9, 241, 245, 308, 2, 317, 322, 3, 354, 3, 364, 5, 395, 409, 415, 459, 472, 2, 480, 5, 498, 13, 553, 557, 565, 577, 583]},
 ]
 
 def compute_srcs(features):

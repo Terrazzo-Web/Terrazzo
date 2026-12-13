@@ -73,6 +73,17 @@ trz-gateway-client = { version = "0.2.31", path = "remote/client" }
 trz-gateway-common = { version = "0.2.31", path = "remote/common" }
 trz-gateway-server = { version = "0.2.31", path = "remote/server" }
 
+getrandom02 = { package = "getrandom", version = "0.2", features = ["js"] }
+getrandom03 = { package = "getrandom", version = "0.3", features = ["wasm_js"] }
+getrandom04 = { package = "getrandom", version = "0.4", features = ["wasm_js"] }
+ironrdp = { git = "https://github.com/Devolutions/IronRDP", rev = "0db28d5d2925fc6c4b2fbdb81d6d067d5f5a164f", default-features = false, features = [
+  "connector",
+  "core",
+  "graphics",
+  "pdu",
+  "session",
+] }
+
 async-trait = { version = "0.1.92" }
 axum = { version = "0.8.9" }
 axum-extra = { version = "0.12.6" }

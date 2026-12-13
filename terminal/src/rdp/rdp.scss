@@ -67,7 +67,11 @@
 .body {
     flex: 1;
     min-height: 0;
-    padding: var(--padding);
-    display: grid;
-    place-items: center;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
 }
+.connection-status { margin: 0; padding: 0 var(--padding); font-size: 0.85em; }
+.viewport { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
+.canvas { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; outline: none; touch-action: none; }
+.certificate { padding: var(--padding); code { display: block; overflow-wrap: anywhere; } }

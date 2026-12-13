@@ -1,12 +1,16 @@
+use std::rc::Rc;
 use terrazzo::autoclone;
 use terrazzo::html;
 use terrazzo::prelude::*;
 use terrazzo::template;
 use terrazzo::widgets::element_capture::ElementCapture;
 use wasm_bindgen_futures::spawn_local;
-use web_sys::HtmlInputElement;
+use web_sys::{HtmlCanvasElement, HtmlInputElement, KeyboardEvent, PointerEvent, WheelEvent};
 
-use super::Config;
+use super::{
+    Config,
+    client::{Client, Input},
+};
 use crate::assets::icons;
 use crate::frontend::menu::menu;
 use crate::frontend::remotes::Remote;
@@ -23,7 +27,9 @@ terrazzo_css::import_style!(style, "rdp.scss");
 pub fn rdp(tile: TilePtr) -> XElement {
     let status = XSignal::new("rdp-save-status", XString::from(""));
     let saving = XSignal::new("rdp-saving", false);
-    let connected = XSignal::new("rdp-connected", false);
+    let client = Client::new();
+    let canvas = ElementCapture::<HtmlCanvasElement>::default();
+    let lifetime = scopeguard::guard(client.clone(), |client| client.stop());
     tag(
         class = style::OUTER,
         settings(
@@ -32,14 +38,53 @@ pub fn rdp(tile: TilePtr) -> XElement {
             tile.app_config.clone(),
             status,
             saving,
-            connected,
+            client.clone(),
+            canvas.clone(),
         ),
         div(
             class = style::BODY,
             class = APP_COLLAPSIBLE_CONTENT,
-            "Remote desktop connection is not implemented yet.",
+            connection_status(client.status.clone()),
+            certificate_prompt(tile, client.clone(), client.certificate.clone()),
+            div(class = style::VIEWPORT, desktop(canvas, client)),
         ),
+        after_render = move |_| {
+            let _keep = &lifetime;
+        },
     )
+}
+
+#[derive(Clone)]
+struct Fields {
+    host: ElementCapture<HtmlInputElement>,
+    port: ElementCapture<HtmlInputElement>,
+    username: ElementCapture<HtmlInputElement>,
+    password: ElementCapture<HtmlInputElement>,
+    original: Rc<Config>,
+}
+impl Fields {
+    fn read(&self) -> Result<Config, &'static str> {
+        let host = self.host.with(|e| e.value().trim().to_owned());
+        let port = self
+            .port
+            .with(|e| e.value().parse::<u16>())
+            .map_err(|_| "Enter a port between 1 and 65535")?;
+        if host.is_empty() || port == 0 {
+            return Err("Enter a host and a port between 1 and 65535");
+        }
+        let certificate_sha256 = if host == self.original.host && port == self.original.port {
+            self.original.certificate_sha256.clone()
+        } else {
+            None
+        };
+        Ok(Config {
+            host,
+            port,
+            username: self.username.with(|e| e.value()),
+            password: self.password.with(|e| e.value()),
+            certificate_sha256,
+        })
+    }
 }
 
 #[autoclone]
@@ -51,14 +96,17 @@ fn settings(
     #[signal] config: AppConfig,
     status: XSignal<XString>,
     saving: XSignal<bool>,
-    connected: XSignal<bool>,
+    client: Client,
+    canvas: ElementCapture<HtmlCanvasElement>,
 ) -> XElement {
-    let config = config.rdp.unwrap_or_default();
-    let host = ElementCapture::<HtmlInputElement>::default();
-    let port = ElementCapture::<HtmlInputElement>::default();
-    let username = ElementCapture::<HtmlInputElement>::default();
-    let password = ElementCapture::<HtmlInputElement>::default();
-
+    let config = Rc::new(config.rdp.unwrap_or_default());
+    let fields = Fields {
+        host: Default::default(),
+        port: Default::default(),
+        username: Default::default(),
+        password: Default::default(),
+        original: config.clone(),
+    };
     tag(
         class = style::HEADER,
         menu(tile.clone()),
@@ -68,8 +116,8 @@ fn settings(
                 "Host ",
                 input(
                     r#type = "text",
-                    value = config.host,
-                    before_render = host.capture(),
+                    value = config.host.clone(),
+                    before_render = fields.host.capture(),
                 ),
             ),
             label(
@@ -79,16 +127,16 @@ fn settings(
                     min = "1",
                     max = "65535",
                     value = config.port.to_string(),
-                    before_render = port.capture(),
+                    before_render = fields.port.capture(),
                 ),
             ),
             label(
                 "Username ",
                 input(
                     r#type = "text",
-                    value = config.username,
+                    value = config.username.clone(),
                     autocomplete = "username",
-                    before_render = username.capture(),
+                    before_render = fields.username.capture(),
                 ),
             ),
             label(
@@ -96,8 +144,8 @@ fn settings(
                 input(
                     r#type = "password",
                     autocomplete = "new-password",
-                    value = config.password,
-                    before_render = password.capture(),
+                    value = config.password.clone(),
+                    before_render = fields.password.capture(),
                 ),
             ),
         ),
@@ -111,24 +159,13 @@ fn settings(
                 disabled %= is_saving(saving.clone()),
                 img(src = icons::rdp_save(), alt = ""),
                 click = move |_| {
-                    autoclone!(tile, status);
-                    let host = host.with(|e| e.value());
-                    let port = port.with(|e| e.value().parse::<u16>());
-                    let username = username.with(|e| e.value());
-                    let value = password.with(|e| e.value());
-                    let Ok(port) = port else {
-                        status.set("Enter a port between 1 and 65535");
-                        return;
-                    };
-                    if host.trim().is_empty() || port == 0 {
-                        status.set("Enter a host and a port between 1 and 65535");
-                        return;
-                    }
-                    let config = Config {
-                        host: host.trim().to_owned(),
-                        port,
-                        username,
-                        password: value,
+                    autoclone!(tile, status, fields);
+                    let config = match fields.read() {
+                        Ok(config) => config,
+                        Err(error) => {
+                            status.set(error);
+                            return;
+                        }
                     };
                     let id = tile.id;
                     saving.set(true);
@@ -146,7 +183,14 @@ fn settings(
                     });
                 },
             ),
-            connection_control(connected, status.clone()),
+            connection_control(
+                client.clone(),
+                client.connected.clone(),
+                client.busy.clone(),
+                tile.remote.clone(),
+                fields,
+                canvas,
+            ),
             show_remote(tile.remote.clone()),
         ),
         save_status(status),
@@ -157,13 +201,11 @@ fn settings(
 fn is_saving(#[signal] saving: bool) -> XAttributeValue {
     saving.then_some("disabled")
 }
-
 #[html]
 #[template(tag = span)]
 fn save_status(#[signal] status: XString) -> XElement {
     tag(class = style::STATUS, role = "status", "{status}")
 }
-
 #[template(wrap = true)]
 fn save_title(#[signal] status: XString) -> XAttributeValue {
     if status.is_empty() {
@@ -175,9 +217,18 @@ fn save_title(#[signal] status: XString) -> XAttributeValue {
 
 #[html]
 #[template(tag = button)]
-fn connection_control(#[signal] mut connected: bool, status: XSignal<XString>) -> XElement {
+fn connection_control(
+    client: Client,
+    #[signal] connected: bool,
+    #[signal] busy: bool,
+    #[signal] remote: Remote,
+    fields: Fields,
+    canvas: ElementCapture<HtmlCanvasElement>,
+) -> XElement {
     let (icon, action) = if connected {
         (icons::rdp_connected(), "Disconnect")
+    } else if busy {
+        (icons::rdp_disconnected(), "Cancel connection")
     } else {
         (icons::rdp_disconnected(), "Connect")
     };
@@ -188,11 +239,143 @@ fn connection_control(#[signal] mut connected: bool, status: XSignal<XString>) -
         aria_label = action,
         img(src = icon, alt = ""),
         click = move |_| {
-            if connected {
-                connected_mut.set(false);
-            } else {
-                status.set("RDP connection is not implemented yet.");
+            if connected || busy {
+                client.stop();
+                return;
+            }
+            match fields.read() {
+                Ok(config) => client.start(remote.clone(), config, canvas.with(Clone::clone)),
+                Err(error) => client.status.set(error),
             }
         },
     )
+}
+
+#[html]
+#[template(tag = p)]
+fn connection_status(#[signal] status: XString) -> XElement {
+    tag(
+        class = style::CONNECTION_STATUS,
+        role = "status",
+        "{status}",
+    )
+}
+
+#[html]
+#[template(tag = div)]
+fn certificate_prompt(
+    tile: TilePtr,
+    client: Client,
+    #[signal] fingerprint: Option<String>,
+) -> XElement {
+    let Some(fingerprint) = fingerprint else {
+        return tag();
+    };
+    let target = client.certificate_target();
+    tag(
+        class = style::CERTIFICATE,
+        p(
+            "The certificate for {target} is not trusted. Verify this SHA-256 fingerprint before trusting it:",
+        ),
+        code("{fingerprint}"),
+        button(
+            r#type = "button",
+            "Trust certificate and connect",
+            click = move |_| client.trust(tile.id),
+        ),
+    )
+}
+
+#[autoclone]
+#[html]
+#[template(tag = canvas)]
+fn desktop(canvas: ElementCapture<HtmlCanvasElement>, client: Client) -> XElement {
+    tag(
+        class = style::CANVAS,
+        tabindex = "0",
+        width = "1280",
+        height = "720",
+        aria_label = "Remote desktop",
+        before_render = canvas.capture(),
+        pointerdown = move |event: PointerEvent| {
+            autoclone!(canvas, client);
+            event.prevent_default();
+            event.stop_propagation();
+            canvas.with(|canvas| {
+                let _ = canvas.focus();
+                let _ = canvas.set_pointer_capture(event.pointer_id());
+            });
+            let (x, y) = coordinates(&canvas, event.client_x(), event.client_y());
+            client.input(Input::Mouse {
+                x,
+                y,
+                button: Some((event.button(), true)),
+            });
+        },
+        pointermove = move |event: PointerEvent| {
+            autoclone!(canvas, client);
+            let (x, y) = coordinates(&canvas, event.client_x(), event.client_y());
+            client.input(Input::Mouse { x, y, button: None });
+        },
+        pointerup = move |event: PointerEvent| {
+            autoclone!(canvas, client);
+            event.prevent_default();
+            event.stop_propagation();
+            let (x, y) = coordinates(&canvas, event.client_x(), event.client_y());
+            client.input(Input::Mouse {
+                x,
+                y,
+                button: Some((event.button(), false)),
+            });
+            canvas.with(|canvas| {
+                let _ = canvas.release_pointer_capture(event.pointer_id());
+            });
+        },
+        contextmenu = move |event: web_sys::MouseEvent| event.prevent_default(),
+        keydown = move |event: KeyboardEvent| {
+            autoclone!(client);
+            event.prevent_default();
+            event.stop_propagation();
+            client.input(Input::Key {
+                code: event.code(),
+                key: event.key(),
+                pressed: true,
+            });
+        },
+        keyup = move |event: KeyboardEvent| {
+            autoclone!(client);
+            event.prevent_default();
+            event.stop_propagation();
+            client.input(Input::Key {
+                code: event.code(),
+                key: event.key(),
+                pressed: false,
+            });
+        },
+        blur = move |_| {
+            autoclone!(client);
+            client.input(Input::Release);
+        },
+        wheel = move |event: WheelEvent| {
+            autoclone!(canvas, client);
+            event.prevent_default();
+            event.stop_propagation();
+            let (x, y) = coordinates(&canvas, event.client_x(), event.client_y());
+            client.input(Input::Wheel {
+                x,
+                y,
+                delta: if event.delta_y() > 0.0 { -120 } else { 120 },
+            });
+        },
+    )
+}
+fn coordinates(canvas: &ElementCapture<HtmlCanvasElement>, x: i32, y: i32) -> (u16, u16) {
+    canvas.with(|canvas| {
+        let rect = canvas.get_bounding_client_rect();
+        let x = ((f64::from(x) - rect.left()) / rect.width() * f64::from(canvas.width()))
+            .clamp(0.0, f64::from(canvas.width().saturating_sub(1)));
+        let y = ((f64::from(y) - rect.top()) / rect.height() * f64::from(canvas.height()))
+            .clamp(0.0, f64::from(canvas.height().saturating_sub(1)));
+        (x as u16, y as u16)
+    })
 }

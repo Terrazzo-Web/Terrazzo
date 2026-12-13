@@ -19,8 +19,8 @@
       "rangeStrategy": "bump"
     },
     {
-      "description": "Keep the browser entropy feature on IronRDP's getrandom 0.4 line; update compatible releases in Cargo.lock",
-      "matchManagers": ["cargo"],
+      "description": "Keep getrandom updates within existing Rust/Bazel ranges; update compatible releases in Cargo.lock",
+      "matchManagers": ["cargo", "bazel-module"],
       "matchPackageNames": ["getrandom"],
       "rangeStrategy": "in-range-only"
     }

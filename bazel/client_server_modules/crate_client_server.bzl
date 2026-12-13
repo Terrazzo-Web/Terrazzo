@@ -13,10 +13,8 @@ def _crate_client_server_module_impl(ctx):
     tracing_features = _format_string_list(ctx.attr.tracing_features)
 
     # Workspace-wide metadata merges native crypto features into the WASM graph.
-    # Cargo's client-only graph does not use this getrandom version, but Bazel's
-    # crypto-common -> rand_core edge does. Select its browser backend here,
-    # through Cargo so its optional dependencies are resolved automatically,
-    # without adding unused direct dependencies to the application.
+    # Select getrandom 0.2's browser backend through Cargo so its optional
+    # dependencies are resolved automatically.
     browser_entropy = """
 {name}.spec(
     features = ["js"],

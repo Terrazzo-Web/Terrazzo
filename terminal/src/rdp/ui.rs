@@ -1,17 +1,21 @@
 use std::cell::RefCell;
 use std::rc::Rc;
+
 use terrazzo::autoclone;
 use terrazzo::html;
 use terrazzo::prelude::*;
 use terrazzo::template;
 use terrazzo::widgets::element_capture::ElementCapture;
 use wasm_bindgen_futures::spawn_local;
-use web_sys::{HtmlCanvasElement, HtmlInputElement, KeyboardEvent, PointerEvent, WheelEvent};
+use web_sys::HtmlCanvasElement;
+use web_sys::HtmlInputElement;
+use web_sys::KeyboardEvent;
+use web_sys::PointerEvent;
+use web_sys::WheelEvent;
 
-use super::{
-    Config,
-    client::{Client, Input},
-};
+use super::Config;
+use super::client::Client;
+use super::client::Input;
 use crate::assets::icons;
 use crate::frontend::menu::menu;
 use crate::frontend::remotes::Remote;

@@ -16,6 +16,9 @@ const_format = { workspace = true }
 dashmap = { workspace = true }
 flate2 = { workspace = true }
 futures = { workspace = true }
+getrandom02 = { workspace = true }
+getrandom03 = { workspace = true }
+getrandom04 = { workspace = true }
 hickory-client = { workspace = true }
 http-body-util = { workspace = true }
 humantime = { workspace = true }
@@ -23,6 +26,7 @@ hyper = { workspace = true }
 include_directory = { workspace = true }
 instant-acme = { workspace = true }
 inventory = { workspace = true }
+ironrdp = { workspace = true }
 jiff = { workspace = true }
 jsonwebtoken = { workspace = true }
 libc = { workspace = true }
@@ -83,29 +87,37 @@ wasm-bindgen-cli = { workspace = true }
 wasm-bindgen-futures = { workspace = true }
 wasm-streams = { workspace = true }
 web-sys = { workspace = true, features = [
+  "CanvasRenderingContext2d",
   "Clipboard",
   "ClipboardEvent",
   "DataTransfer",
   "Document",
+  "DomRect",
   "DragEvent",
   "Element",
   "File",
   "FileList",
   "FocusEvent",
   "Headers",
+  "HtmlCanvasElement",
   "HtmlDivElement",
+  "HtmlInputElement",
   "HtmlOptionElement",
   "HtmlSelectElement",
   "HtmlTextAreaElement",
+  "ImageData",
   "InputEvent",
   "KeyboardEvent",
   "MouseEvent",
   "Navigator",
   "Performance",
+  "PointerEvent",
   "Request",
   "RequestInit",
   "RequestMode",
+  "ResizeObserver",
   "Response",
+  "WheelEvent",
   "Window",
 ] }
 x509-parser = { workspace = true }

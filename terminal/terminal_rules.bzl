@@ -42,6 +42,11 @@ def terminal_rules(
         ],
         rust_srcs = compute_srcs(client_features),
         crate_features = client_features,
+        aliases = {
+            "@crates//:" + name: name
+            for name in ["getrandom02", "getrandom03", "getrandom04"]
+            if "@crates//:" + name in client_deps
+        },
         overrides = {
             prefix + "client-lib": {
                 "deps": ["//framework/terrazzo:client"],

@@ -216,7 +216,8 @@ mod tests {
     #[tokio::test]
     async fn rdp_config_survives_disk_round_trip() {
         use crate::rdp::Config;
-        use crate::tiles::app::{App, AppConfig};
+        use crate::tiles::app::App;
+        use crate::tiles::app::AppConfig;
 
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("tiles.json");

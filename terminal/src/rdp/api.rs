@@ -1,7 +1,11 @@
-use crate::api::client_address::ClientAddress;
-use server_fn::codec::{Json, StreamingText, TextStream};
-use server_fn::{Http, ServerFnError};
+use server_fn::Http;
+use server_fn::ServerFnError;
+use server_fn::codec::Json;
+use server_fn::codec::StreamingText;
+use server_fn::codec::TextStream;
 use terrazzo::server;
+
+use crate::api::client_address::ClientAddress;
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct OpenRequest {
@@ -44,8 +48,9 @@ pub async fn command(
 
 #[server(protocol = Http<Json, StreamingText>)]
 pub async fn stream(remote: ClientAddress, session: String) -> Result<TextStream, ServerFnError> {
-    use crate::utils::ndjson_utils::serialize_line;
     use futures::TryStreamExt as _;
+
+    use crate::utils::ndjson_utils::serialize_line;
     let stream = super::service::STREAM
         .call(remote, session)
         .await?

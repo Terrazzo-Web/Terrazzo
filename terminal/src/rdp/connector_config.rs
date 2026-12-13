@@ -1,7 +1,10 @@
-use ironrdp::connector::{self, Credentials};
-use ironrdp::pdu::gcc::{ConnectionType, KeyboardType};
+use ironrdp::connector::Credentials;
+use ironrdp::connector::{self};
+use ironrdp::pdu::gcc::ConnectionType;
+use ironrdp::pdu::gcc::KeyboardType;
 use ironrdp::pdu::rdp::capability_sets::MajorPlatformType;
-use ironrdp::pdu::rdp::client_info::{PerformanceFlags, TimezoneInfo};
+use ironrdp::pdu::rdp::client_info::PerformanceFlags;
+use ironrdp::pdu::rdp::client_info::TimezoneInfo;
 
 #[allow(deprecated)]
 pub fn build(config: &super::Config) -> connector::Config {

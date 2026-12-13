@@ -1,31 +1,46 @@
-use super::{Config, api};
-use crate::frontend::remotes::Remote;
-use crate::utils::ndjson::NdjsonBuffer;
-use base64::Engine as _;
-use base64::prelude::BASE64_STANDARD;
-use futures::channel::mpsc;
-use futures::future::{AbortHandle, Abortable};
-use futures::{FutureExt as _, Stream, StreamExt as _};
-use ironrdp::connector::{ClientConnector, ClientConnectorState, Sequence as _, State as _};
-use ironrdp::core::WriteBuf;
-use ironrdp::pdu::input::MousePdu;
-use ironrdp::pdu::input::fast_path::{FastPathInputEvent, KeyboardFlags};
-use ironrdp::pdu::input::mouse::PointerFlags;
-use ironrdp::session::image::DecodedImage;
-use ironrdp::session::{ActiveStageBuilder, ActiveStageOutput};
-use std::cell::{Cell, RefCell};
-use std::collections::{BTreeSet, VecDeque};
+use std::cell::Cell;
+use std::cell::RefCell;
+use std::collections::BTreeSet;
+use std::collections::VecDeque;
 use std::pin::Pin;
 use std::rc::Rc;
-use terrazzo::prelude::*;
-use wasm_bindgen::{Clamped, JsCast as _};
-use wasm_bindgen_futures::spawn_local;
-use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement, ImageData};
 
+use base64::Engine as _;
+use base64::prelude::BASE64_STANDARD;
+use futures::FutureExt as _;
+use futures::Stream;
+use futures::StreamExt as _;
+use futures::channel::mpsc;
+use futures::future::AbortHandle;
+use futures::future::Abortable;
 // Enable the JavaScript random providers used by IronRDP's authentication crates.
 use getrandom02 as _;
 use getrandom03 as _;
 use getrandom04 as _;
+use ironrdp::connector::ClientConnector;
+use ironrdp::connector::ClientConnectorState;
+use ironrdp::connector::Sequence as _;
+use ironrdp::connector::State as _;
+use ironrdp::core::WriteBuf;
+use ironrdp::pdu::input::MousePdu;
+use ironrdp::pdu::input::fast_path::FastPathInputEvent;
+use ironrdp::pdu::input::fast_path::KeyboardFlags;
+use ironrdp::pdu::input::mouse::PointerFlags;
+use ironrdp::session::ActiveStageBuilder;
+use ironrdp::session::ActiveStageOutput;
+use ironrdp::session::image::DecodedImage;
+use terrazzo::prelude::*;
+use wasm_bindgen::Clamped;
+use wasm_bindgen::JsCast as _;
+use wasm_bindgen_futures::spawn_local;
+use web_sys::CanvasRenderingContext2d;
+use web_sys::HtmlCanvasElement;
+use web_sys::ImageData;
+
+use super::Config;
+use super::api;
+use crate::frontend::remotes::Remote;
+use crate::utils::ndjson::NdjsonBuffer;
 
 pub enum Input {
     Key {
@@ -304,10 +319,10 @@ async fn run(
         let viewport = viewport.clone();
         let client = client.clone();
         wasm_bindgen::closure::Closure::<dyn FnMut()>::new(move || {
-            if let Some(size) = viewport_size(&viewport) {
-                if desired.replace(Some(size)) != Some(size) {
-                    client.input(Input::Resize);
-                }
+            if let Some(size) = viewport_size(&viewport)
+                && desired.replace(Some(size)) != Some(size)
+            {
+                client.input(Input::Resize);
             }
         })
     };
@@ -404,15 +419,13 @@ async fn run(
             }
         }
         // Retry an early resize after the Display Control capabilities arrive.
-        if let Some(size) = desired.get() {
-            if size != requested_size {
-                if let Some(frame) =
-                    stage.encode_resize(u32::from(size.0), u32::from(size.1), None, None)
-                {
-                    transport.write(&frame.map_err(|e| e.to_string())?).await?;
-                    requested_size = size;
-                }
-            }
+        if let Some(size) = desired.get()
+            && size != requested_size
+            && let Some(frame) =
+                stage.encode_resize(u32::from(size.0), u32::from(size.1), None, None)
+        {
+            transport.write(&frame.map_err(|e| e.to_string())?).await?;
+            requested_size = size;
         }
         let _keep = (&cleanup, &observer_callback);
     }

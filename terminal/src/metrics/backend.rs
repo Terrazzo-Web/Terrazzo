@@ -22,6 +22,8 @@ pub enum Metric {
     HttpConnections,
     HttpsConnections,
 
+    RdpSessions,
+
     MetricsCount,
 }
 

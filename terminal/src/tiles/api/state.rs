@@ -215,16 +215,18 @@ mod tests {
     #[cfg(feature = "rdp")]
     #[tokio::test]
     async fn rdp_config_survives_disk_round_trip() {
-        use crate::rdp::Config;
-        use crate::tiles::app::{App, AppConfig};
+        use crate::rdp::RdpConfig;
+        use crate::tiles::app::App;
+        use crate::tiles::app::AppConfig;
 
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("tiles.json");
-        let config = Config {
+        let config = RdpConfig {
             host: "rdp.example".into(),
             port: 13389,
             username: "richard".into(),
             password: "test-password".into(),
+            certificate_sha256: None,
         };
         let tree = Tiles::Tile(super::super::Tile {
             id: TileId::new(),
@@ -232,7 +234,7 @@ mod tests {
             remote: Default::default(),
             title: "RDP".into(),
             app_config: AppConfig {
-                rdp: Some(config),
+                rdp: Some(config.into()),
                 #[cfg(feature = "text-editor")]
                 editor_path: None,
             },

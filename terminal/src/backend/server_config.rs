@@ -210,9 +210,9 @@ impl GatewayConfig for TerminalBackendServer {
 pub struct ConnectionHooks;
 
 impl HttpOrHttpsHooks for ConnectionHooks {
-    type OnPending = gauge_t!(TantivySearches);
-    type OnHttp = gauge_t!(TantivySearches);
-    type OnHttps = gauge_t!(TantivySearches);
+    type OnPending = gauge_t!(PendingConnections);
+    type OnHttp = gauge_t!(HttpConnections);
+    type OnHttps = gauge_t!(HttpsConnections);
 }
 
 async fn require_secure_connection(request: Request, next: Next) -> Response {

@@ -14,6 +14,13 @@ crates_client_opt.annotation(
     ],
     repositories = ["crates_client_opt"],
 )
+crates_client_opt.spec(
+    features = ["js"],
+    package = "getrandom",
+    package_alias = "getrandom02_wasm",
+    repositories = ["crates_client_opt"],
+    version = "0.2",
+)
 crates_client_opt.from_cargo(
     name = "crates_client_opt",
     cargo_lockfile = "//bazel/client_server_modules:generated.crates_client_opt.lock",

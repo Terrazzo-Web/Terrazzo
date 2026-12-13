@@ -36,6 +36,7 @@ crate_client_server_module(
 crate_client_server_module(
     name = "crates_client_plain",
     server_fn_features = SERVER_FN_CLIENT_FEATURES,
+    wasm_client = True,
 )
 
 crate_client_server_module(
@@ -49,4 +50,5 @@ crate_client_server_module(
     name = "crates_client_opt",
     server_fn_features = SERVER_FN_CLIENT_FEATURES,
     tracing_features = TRACING_OPT_FEATURES,
+    wasm_client = True,
 )

@@ -11,4 +11,5 @@ pub mod rand;
 pub mod resize_event;
 pub mod select;
 pub mod sleep;
+pub mod sticky_node;
 pub mod tabs;

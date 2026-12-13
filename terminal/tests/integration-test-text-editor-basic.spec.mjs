@@ -432,6 +432,52 @@ test.describe('Text editor basic', () => {
         await expect(getCodeMirrorContent(page).first()).toContainText('Hello, World!', { timeout: 10 * SECOND });
     });
 
+    test('ignores whitespace in git diff highlighting while preserving text changes and source content', async ({ page }) => {
+        test.setTimeout(60 * SECOND);
+        const original = [
+            'fn main() {',
+            '    let alpha = 1;',
+            '    let beta = "🦀";',
+            '    println!("{alpha}");',
+            '}',
+        ].join('\n');
+        const whitespace = [
+            'fn main(){',
+            '\tlet alpha=1;  ',
+            '  let beta = "🦀";',
+            'println! ( "{alpha}" );',
+            '}  ',
+        ].join('\n');
+        const { baseDir, fileName, filePath } = await createCommittedReadme('main.rs', original);
+        await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+        await setBasePath(page, baseDir, fileName);
+        await openFolderFile(page, fileName);
+        await replaceEditorText(page, getCodeMirrorContent(page).first(), whitespace);
+        await expect.poll(() => readFile(filePath, 'utf8')).toBe(whitespace);
+        await page.locator('.toggle-editor-diff').click();
+        await expect(getMergeViewEditors(page)).toHaveCount(2);
+        await page.locator('.toggle-unchanged-regions').click();
+        const editor = page.locator('.cm-merge-b .cm-content');
+        const changed = page.locator('.cm-merge-b .cm-changedLine');
+        await expect(page.locator('.cm-changedLine, .cm-changedText')).toHaveCount(0);
+        await expect(editor.locator('.cm-line')).toHaveText(whitespace.split('\n'));
+
+        // The real edit follows a non-BMP character and several ignored spaces.
+        const modified = whitespace.replace('"{alpha}"', '"{beta}"');
+        await replaceEditorText(page, editor, modified);
+        await expect.poll(() => readFile(filePath, 'utf8')).toBe(modified);
+        await expect(changed).toHaveText(['println! ( "{beta}" );']);
+        await expect(page.locator('.cm-merge-a .cm-changedLine')).toHaveText(['    println!("{alpha}");']);
+
+        await replaceEditorText(page, editor, whitespace);
+        await expect(page.locator('.cm-changedLine, .cm-changedText')).toHaveCount(0);
+        await expect.poll(() => readFile(filePath, 'utf8')).toBe(whitespace);
+
+        // Line breaks still count as changes.
+        await replaceEditorText(page, editor, whitespace.replace('\n', '\n\n'));
+        await expect(changed).not.toHaveCount(0);
+    });
+
     test('keeps single-pane editor height bounded while scrolling wrapped lines', async ({ page }) => {
         test.setTimeout(60 * SECOND);
         const content = Array.from({ length: 100 }, (_, index) =>

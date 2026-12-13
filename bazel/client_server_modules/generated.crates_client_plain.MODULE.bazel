@@ -16,7 +16,7 @@ crates_client_plain.spec(
     package = "getrandom",
     package_alias = "getrandom02_wasm",
     repositories = ["crates_client_plain"],
-    version = "0.4",
+    version = "0.2",
 )
 crates_client_plain.from_cargo(
     name = "crates_client_plain",

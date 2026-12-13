@@ -26,7 +26,7 @@ import '@milkdown/crepe/theme/frame-dark.css';
 import { basicSetup } from "codemirror";
 import { EditorState } from '@codemirror/state';
 import { EditorView, tooltips } from "@codemirror/view";
-import { MergeView } from "@codemirror/merge";
+import { Change, diff, MergeView } from "@codemirror/merge";
 import { search } from "@codemirror/search";
 
 import { oneDark } from '@codemirror/theme-one-dark';
@@ -94,6 +94,8 @@ export {
     basicSetup,
     EditorState,
     EditorView,
+    Change,
+    diff,
     MergeView,
     search,
     tooltips,

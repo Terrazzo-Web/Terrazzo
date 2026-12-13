@@ -117,7 +117,7 @@ class CodeMirrorJsImpl {
                 },
                 // Keep scattered changes precise in files around 2,000 lines,
                 // while bounding synchronous work for pathological inputs.
-                diffConfig: { scanLimit: 100000, timeout: 1000 },
+                diffConfig: { override: diffIgnoringWhitespace },
                 collapseUnchanged: showDiff ? { margin: 3, minSize: 4 } : undefined,
                 parent: element,
             });
@@ -290,6 +290,30 @@ function getLanguage(fileName) {
     return JsDeps.languages[ext] || null;
 }
 
+// Compare without horizontal whitespace, then translate changes back to the
+// untouched source documents so highlighting and editing keep their real offsets.
+function diffIgnoringWhitespace(a, b) {
+    const left = withoutHorizontalWhitespace(a);
+    const right = withoutHorizontalWhitespace(b);
+    return JsDeps.diff(left.text, right.text, { scanLimit: 100000, timeout: 1000 })
+        .map(change => new JsDeps.Change(
+            left.offsets[change.fromA], left.offsets[change.toA],
+            right.offsets[change.fromB], right.offsets[change.toB],
+        ));
+}
+
+function withoutHorizontalWhitespace(text) {
+    const characters = [];
+    const offsets = [];
+    // Keep newlines and UTF-16 code units, matching CodeMirror's offset format.
+    for (const match of text.matchAll(/\S|\n/g)) {
+        characters.push(match[0]);
+        offsets.push(match.index);
+    }
+    offsets.push(text.length);
+    return { text: characters.join(''), offsets };
+}
+
 function selectionFromCursorPosition(cursorPosition, docLength) {
     if (!cursorPosition) {
         return undefined;
@@ -308,5 +332,5 @@ function clampCursorOffset(offset, docLength) {
 }
 
 export {
-    CodeMirrorJsImpl
+    CodeMirrorJsImpl,
 };

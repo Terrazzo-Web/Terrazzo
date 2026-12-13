@@ -248,6 +248,7 @@ fn show_search_file(
 ) -> XElement {
     details(
         class = style::SEARCH_FILE,
+        #[cfg(not(feature = "client-prod"))]
         class = "side-view-search-file",
         open = "open",
         summary(show_side_view_file(manager, path, properties, metadata)),
@@ -276,6 +277,7 @@ fn search_match(
     let cursor = matched.cursor;
     li(button(
         class = style::SEARCH_MATCH,
+        #[cfg(not(feature = "client-prod"))]
         class = "side-view-search-match",
         r#type = "button",
         data_line = line.to_string(),

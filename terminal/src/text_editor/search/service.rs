@@ -227,8 +227,8 @@ async fn tantivy_search(
     let content_matches = futures::stream::unfold(
         (content_paths.into_iter(), preview_limit),
         move |(mut paths, remaining)| {
-            autoclone!(repo_root, base, input);
             async move {
+                autoclone!(repo_root, base, input);
                 let path = paths.next()?;
                 let result = async {
                     let Some(metadata) =

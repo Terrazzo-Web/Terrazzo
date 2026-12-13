@@ -15,12 +15,14 @@ use super::super::side::SvnStatus;
 use super::super::side::opaque::OpaqueNotifyRegistration;
 use crate::text_editor::file_path::FilePath;
 use crate::text_editor::fsio::FileMetadata;
+use crate::text_editor::search::SearchMatch;
+use crate::text_editor::search::SearchResult;
 
 #[derive(Default)]
 struct SideViewTreeNode {
     children: HashMap<Arc<Path>, SideViewTreeNode>,
     metadata: Option<Arc<FileMetadata>>,
-    matches: Option<Arc<Vec<crate::text_editor::search::SearchMatch>>>,
+    matches: Option<Arc<Vec<SearchMatch>>>,
 }
 
 pub fn side_view(
@@ -34,7 +36,7 @@ pub fn side_view(
 pub fn search_side_view(
     manager: &Ptr<TextEditorManager>,
     base: &Arc<Path>,
-    files: &[crate::text_editor::search::SearchResult],
+    files: &[SearchResult],
 ) -> Arc<SideViewNode> {
     make_side_view(
         manager,
@@ -48,12 +50,7 @@ pub fn search_side_view(
 fn make_side_view<'a>(
     manager: &Ptr<TextEditorManager>,
     base: &Arc<Path>,
-    files: impl Iterator<
-        Item = (
-            &'a FileMetadata,
-            Option<Arc<Vec<crate::text_editor::search::SearchMatch>>>,
-        ),
-    >,
+    files: impl Iterator<Item = (&'a FileMetadata, Option<Arc<Vec<SearchMatch>>>)>,
 ) -> Arc<SideViewNode> {
     let mut root = SideViewTreeNode::default();
     for (metadata, matches) in files {

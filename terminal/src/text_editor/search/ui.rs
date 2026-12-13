@@ -45,6 +45,7 @@ impl TextEditorManager {
             img(
                 class = style::PATH_SELECTOR_ICON,
                 class = style::SEARCH_ICON,
+                #[cfg(not(feature = "client-prod"))]
                 class = "text-editor-search-toggle",
                 src = icons::search(),
                 click = move |_| {
@@ -88,6 +89,7 @@ fn search_selector_input(
             before_render = input.capture(),
             r#type = "text",
             class = style::PATH_SELECTOR_FIELD,
+            #[cfg(not(feature = "client-prod"))]
             class = "text-editor-search-input",
             keydown = move |event: KeyboardEvent| {
                 autoclone!(manager, input, do_search);

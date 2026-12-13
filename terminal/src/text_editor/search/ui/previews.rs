@@ -21,6 +21,7 @@ pub fn preview(#[signal] preview: Option<SearchPreview>) -> XElement {
     let end = start + matched.context.len().saturating_sub(1);
     tag(
         class = style::SEARCH_PREVIEW,
+        #[cfg(not(feature = "client-prod"))]
         class = "search-match-preview",
         role = "tooltip",
         div(class = style::HEADER, span("{name}"), span("{start}–{end}")),

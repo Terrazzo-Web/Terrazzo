@@ -46,8 +46,6 @@ impl Default for MenuState {
 pub fn menu(tile: TilePtr) -> XElement {
     let hide_menu = Duration::from_millis(500).cancellable();
     let choose_app = Duration::from_millis(300).cancellable();
-    let drag_handle = tile.menu.drag_handle.borrow().clone();
-    let dblclick_handle = tile.menu.dblclick_handle.borrow().clone();
     div(
         class = style::MENU,
         div(
@@ -78,14 +76,15 @@ pub fn menu(tile: TilePtr) -> XElement {
                     tile.menu
                         .pointer_down
                         .set(Some((ev.client_x(), ev.client_y())));
-                    if let Some(drag_handle) = &drag_handle {
+                    if let Some(drag_handle) = tile.menu.drag_handle.borrow().clone() {
                         ev.prevent_default();
                         drag_handle(ev);
                     }
                 },
                 dblclick = move |ev: MouseEvent| {
+                    autoclone!(tile);
                     choose_app.cancel();
-                    if let Some(dblclick_handle) = &dblclick_handle {
+                    if let Some(dblclick_handle) = tile.menu.dblclick_handle.borrow().clone() {
                         ev.prevent_default();
                         dblclick_handle(ev);
                     }

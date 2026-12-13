@@ -79,6 +79,37 @@ impl XTemplate {
         self.element_mut.lock().or_throw("element").html.clone()
     }
 
+    /// Replaces this template's placeholder with an existing DOM element.
+    ///
+    /// Parent reconciliation keys are transferred to the retained element so it
+    /// can subsequently be reconciled in its new subtree.
+    pub fn replace_element(&self, replacement: &Element) {
+        let mut live = self.element_mut.lock().or_throw("element");
+        let previous = &live.html;
+        if previous.is_same_node(Some(replacement)) {
+            return;
+        }
+        for name in previous
+            .get_attribute_names()
+            .iter()
+            .filter_map(|name| name.as_string())
+        {
+            if name.starts_with(KEY_ATTRIBUTE)
+                && let Some(value) = previous.get_attribute(&name)
+            {
+                replacement
+                    .set_attribute(&name, &value)
+                    .or_throw("Transfer element key");
+            }
+        }
+        if let Some(parent) = previous.parent_node() {
+            parent
+                .replace_child(replacement, previous)
+                .or_throw("Replace template element");
+        }
+        live.html = replacement.clone();
+    }
+
     #[cfg(not(feature = "concise-traces"))]
     pub(crate) fn with_old(&self, f: impl FnOnce(&Option<XElement>)) {
         f(&self.old.lock().or_throw("old"))

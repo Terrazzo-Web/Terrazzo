@@ -11,6 +11,7 @@ use terrazzo::prelude::diagnostics::warn;
 use terrazzo::prelude::*;
 use terrazzo::template;
 use terrazzo::widgets::resize_event::ResizeEvent;
+use terrazzo::widgets::sticky_node::{StickyScope, sticky_node};
 use wasm_bindgen::JsCast as _;
 use wasm_bindgen_futures::spawn_local;
 
@@ -50,6 +51,7 @@ impl RootTree {
     pub fn update(new: Result<Arc<TilesDto>, impl std::fmt::Display + std::fmt::Debug + 'static>) {
         match new {
             Ok(new) => {
+                let _sticky_scope = StickyScope::new();
                 let _batch = Batch::use_batch("Update tiles");
                 ROOT_TREE.update_ne(|old| Some(TilesCmp::new(Rc::new(old.update(&new)))));
             }
@@ -288,30 +290,30 @@ pub fn direction_class(#[signal] direction: Direction) -> XAttributeValue {
 #[html]
 #[template(tag = div)]
 fn show_app(tile: TilePtr, #[signal] app: App) -> XElement {
-    tag(
-        class = style::APP_CONTENT,
-        match app {
-            App::Default => super::default::default_app(tile),
+    let key = format!("tile-app-{}-{app}", tile.id);
+    let mut node = match app {
+        App::Default => super::default::default_app(tile),
 
-            #[cfg(feature = "terminal")]
-            App::Terminal => div(move |t| crate::terminal::ui::terminals(t, tile.clone())),
+        #[cfg(feature = "terminal")]
+        App::Terminal => div(move |t| crate::terminal::ui::terminals(t, tile.clone())),
 
-            #[cfg(feature = "text-editor")]
-            App::TextEditor => crate::text_editor::ui::text_editor(tile),
+        #[cfg(feature = "text-editor")]
+        App::TextEditor => crate::text_editor::ui::text_editor(tile),
 
-            #[cfg(feature = "converter")]
-            App::Converter => crate::converter::ui::converter(tile),
+        #[cfg(feature = "converter")]
+        App::Converter => crate::converter::ui::converter(tile),
 
-            #[cfg(feature = "port-forward")]
-            App::PortForward => crate::portforward::ui::port_forward(tile),
+        #[cfg(feature = "port-forward")]
+        App::PortForward => crate::portforward::ui::port_forward(tile),
 
-            #[cfg(feature = "metrics")]
-            App::Metrics => crate::metrics::ui::metrics(tile),
+        #[cfg(feature = "metrics")]
+        App::Metrics => crate::metrics::ui::metrics(tile),
 
-            #[cfg(feature = "rdp")]
-            App::Rdp => crate::rdp::ui::rdp(tile),
-        },
-    )
+        #[cfg(feature = "rdp")]
+        App::Rdp => crate::rdp::ui::rdp(tile),
+    };
+    node.key = XKey::Named(key.into());
+    tag(class = style::APP_CONTENT, sticky_node(node))
 }
 
 #[template(wrap = true)]

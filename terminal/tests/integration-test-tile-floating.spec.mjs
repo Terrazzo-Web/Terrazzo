@@ -211,6 +211,22 @@ test.describe('Floating terminal tile', () => {
         const signpost = floatingTile.locator(
             '.app-menu-trigger img[src*="signpost-split.svg"]',
         ).first();
+        const floatingBounds = await floatingTile.boundingBox();
+        const menuBounds = await signpost.boundingBox();
+        await page.mouse.move(
+            menuBounds.x + menuBounds.width / 2,
+            menuBounds.y + menuBounds.height / 2,
+        );
+        await page.mouse.down();
+        await page.mouse.move(
+            menuBounds.x + menuBounds.width / 2 + 40,
+            menuBounds.y + menuBounds.height / 2 + 30,
+            { steps: 4 },
+        );
+        await page.mouse.up();
+        await expect.poll(async () => (await floatingTile.boundingBox()).x)
+            .toBeGreaterThan(floatingBounds.x + 20);
+
         // Exercise collapse without also starting drag/raise requests on each
         // mousedown, whose layout responses can race the collapse response.
         await signpost.dispatchEvent('dblclick');

@@ -17,12 +17,6 @@
       "matchManagers": ["npm"],
       "matchFileNames": ["terminal/assets/jsdeps/package.json"],
       "rangeStrategy": "bump"
-    },
-    {
-      "description": "Keep the browser entropy feature on IronRDP's getrandom 0.4 line; update compatible releases in Cargo.lock",
-      "matchManagers": ["cargo"],
-      "matchPackageNames": ["getrandom"],
-      "rangeStrategy": "in-range-only"
     }
   ]
 }

@@ -1,38 +1,29 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use connection_control::connect_overlay;
-use desktop::desktop;
-use settings::settings;
+use terrazzo::autoclone;
 use terrazzo::html;
 use terrazzo::prelude::*;
 use terrazzo::template;
 use terrazzo::widgets::element_capture::ElementCapture;
-use web_sys::HtmlCanvasElement;
+use wasm_bindgen_futures::spawn_local;
+use web_sys::HtmlInputElement;
 
-use super::client::RdpClientPtr;
+use super::Config;
+use crate::assets::icons;
+use crate::frontend::menu::menu;
+use crate::frontend::remotes::Remote;
+use crate::frontend::remotes_ui::show_remote;
 use crate::tiles::APP_COLLAPSIBLE_CONTENT;
+use crate::tiles::app::AppConfig;
 use crate::tiles::signals::TilePtr;
-
-mod connection_control;
-mod desktop;
-mod settings;
+use crate::tiles::ui::RootTree;
 
 terrazzo_css::import_style!(style, "rdp.scss");
 
-/// The latest settings-bound connect/disconnect action shared by both buttons.
-type ConnectionAction = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
-
-/// Renders the settings header, certificate prompt, and remote desktop canvas.
 #[html]
 #[template(tag = div)]
 pub fn rdp(tile: TilePtr) -> XElement {
     let status = XSignal::new("rdp-save-status", XString::from(""));
     let saving = XSignal::new("rdp-saving", false);
-    let client = RdpClientPtr::new();
-    let canvas = ElementCapture::<HtmlCanvasElement>::default();
-    let connect = ConnectionAction::default();
-    let lifetime = scopeguard::guard(client.clone(), |client| client.stop());
+    let connected = XSignal::new("rdp-connected", false);
     tag(
         class = style::OUTER,
         settings(
@@ -41,53 +32,167 @@ pub fn rdp(tile: TilePtr) -> XElement {
             tile.app_config.clone(),
             status,
             saving,
-            client.clone(),
-            canvas.clone(),
-            connect.clone(),
+            connected,
         ),
         div(
             class = style::BODY,
             class = APP_COLLAPSIBLE_CONTENT,
-            certificate_prompt(tile, client.clone(), client.certificate.clone()),
-            div(
-                class = style::VIEWPORT,
-                desktop(canvas, client.clone()),
-                connect_overlay(
-                    client.connected.clone(),
-                    client.busy.clone(),
-                    client.certificate.clone(),
-                    client.status.clone(),
-                    connect,
-                ),
-            ),
+            "Remote desktop connection is not implemented yet.",
         ),
-        after_render = move |_| {
-            let _keep = &lifetime;
-        },
     )
 }
 
+#[autoclone]
 #[html]
 #[template(tag = div)]
-fn certificate_prompt(
+fn settings(
     tile: TilePtr,
-    client: RdpClientPtr,
-    #[signal] fingerprint: Option<String>,
+    #[signal] remote: Remote,
+    #[signal] config: AppConfig,
+    status: XSignal<XString>,
+    saving: XSignal<bool>,
+    connected: XSignal<bool>,
 ) -> XElement {
-    let Some(fingerprint) = fingerprint else {
-        return tag();
-    };
-    let target = client.certificate_target();
+    let config = config.rdp.unwrap_or_default();
+    let host = ElementCapture::<HtmlInputElement>::default();
+    let port = ElementCapture::<HtmlInputElement>::default();
+    let username = ElementCapture::<HtmlInputElement>::default();
+    let password = ElementCapture::<HtmlInputElement>::default();
+
     tag(
-        class = style::CERTIFICATE,
-        p(
-            "The certificate for {target} is not trusted. Verify this SHA-256 fingerprint before trusting it:",
+        class = style::HEADER,
+        menu(tile.clone()),
+        div(
+            class = style::CONTROLS,
+            label(
+                "Host ",
+                input(
+                    r#type = "text",
+                    value = config.host,
+                    before_render = host.capture(),
+                ),
+            ),
+            label(
+                "Port ",
+                input(
+                    r#type = "number",
+                    min = "1",
+                    max = "65535",
+                    value = config.port.to_string(),
+                    before_render = port.capture(),
+                ),
+            ),
+            label(
+                "Username ",
+                input(
+                    r#type = "text",
+                    value = config.username,
+                    autocomplete = "username",
+                    before_render = username.capture(),
+                ),
+            ),
+            label(
+                "Password ",
+                input(
+                    r#type = "password",
+                    autocomplete = "new-password",
+                    value = config.password,
+                    before_render = password.capture(),
+                ),
+            ),
         ),
-        code("{fingerprint}"),
-        button(
-            r#type = "button",
-            "Trust certificate and connect",
-            click = move |_| client.trust(tile.id),
+        div(
+            class = style::ACTIONS,
+            button(
+                r#type = "button",
+                class = style::ICON_BUTTON,
+                aria_label = "Save settings",
+                title %= save_title(status.clone()),
+                disabled %= is_saving(saving.clone()),
+                img(src = icons::rdp_save(), alt = ""),
+                click = move |_| {
+                    autoclone!(tile, status);
+                    let host = host.with(|e| e.value());
+                    let port = port.with(|e| e.value().parse::<u16>());
+                    let username = username.with(|e| e.value());
+                    let value = password.with(|e| e.value());
+                    let Ok(port) = port else {
+                        status.set("Enter a port between 1 and 65535");
+                        return;
+                    };
+                    if host.trim().is_empty() || port == 0 {
+                        status.set("Enter a host and a port between 1 and 65535");
+                        return;
+                    }
+                    let config = Config {
+                        host: host.trim().to_owned(),
+                        port,
+                        username,
+                        password: value,
+                    };
+                    let id = tile.id;
+                    saving.set(true);
+                    status.set("Saving…");
+                    spawn_local(async move {
+                        autoclone!(remote, status, saving);
+                        match crate::tiles::api::set_rdp_config(id, remote, config).await {
+                            Ok(tree) => {
+                                status.set("Saved");
+                                RootTree::update(Ok::<_, server_fn::ServerFnError>(tree));
+                            }
+                            Err(error) => status.set(format!("Save failed: {error}")),
+                        }
+                        saving.set(false);
+                    });
+                },
+            ),
+            connection_control(connected, status.clone()),
+            show_remote(tile.remote.clone()),
         ),
+        save_status(status),
+    )
+}
+
+#[template(wrap = true)]
+fn is_saving(#[signal] saving: bool) -> XAttributeValue {
+    saving.then_some("disabled")
+}
+
+#[html]
+#[template(tag = span)]
+fn save_status(#[signal] status: XString) -> XElement {
+    tag(class = style::STATUS, role = "status", "{status}")
+}
+
+#[template(wrap = true)]
+fn save_title(#[signal] status: XString) -> XAttributeValue {
+    if status.is_empty() {
+        "Save settings".into()
+    } else {
+        status
+    }
+}
+
+#[html]
+#[template(tag = button)]
+fn connection_control(#[signal] mut connected: bool, status: XSignal<XString>) -> XElement {
+    let (icon, action) = if connected {
+        (icons::rdp_connected(), "Disconnect")
+    } else {
+        (icons::rdp_disconnected(), "Connect")
+    };
+    tag(
+        r#type = "button",
+        class = style::ICON_BUTTON,
+        title = action,
+        aria_label = action,
+        img(src = icon, alt = ""),
+        click = move |_| {
+            if connected {
+                connected_mut.set(false);
+            } else {
+                status.set("RDP connection is not implemented yet.");
+            }
+        },
     )
 }

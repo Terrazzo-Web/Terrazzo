@@ -30,11 +30,9 @@ const_format = { workspace = true, optional = true }
 dashmap = { workspace = true, optional = true }
 flate2 = { workspace = true, optional = true }
 futures = { workspace = true, optional = true }
-getrandom = { workspace = true, optional = true }
 hickory-client = { workspace = true, optional = true }
 humantime = { workspace = true, optional = true }
 inventory = { workspace = true, optional = true }
-ironrdp = { workspace = true, optional = true }
 jiff = { workspace = true, optional = true }
 jsonwebtoken = { workspace = true, optional = true }
 libc = { workspace = true, optional = true }
@@ -265,32 +263,12 @@ text-editor-server = [
 rdp = []
 rdp-client = [
   "client",
-  "dep:base64",
-  "dep:futures",
-  "dep:getrandom",
-  "dep:ironrdp",
-  "dep:scopeguard",
   "dep:web-sys",
   "rdp",
   "remotes-ui",
-  "web-sys/CanvasRenderingContext2d",
-  "web-sys/DomRect",
-  "web-sys/HtmlCanvasElement",
   "web-sys/HtmlInputElement",
-  "web-sys/ImageData",
-  "web-sys/KeyboardEvent",
-  "web-sys/PointerEvent",
-  "web-sys/ResizeObserver",
-  "web-sys/WheelEvent",
 ]
-rdp-server = [
-  "dep:rustls-native-certs",
-  "dep:tokio-rustls",
-  "rdp",
-  "remote-fn-streaming",
-  "remote-fn-unary",
-  "server",
-]
+rdp-server = ["rdp", "server"]
 
 metrics = []
 metrics-client = [

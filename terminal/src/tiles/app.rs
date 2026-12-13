@@ -99,7 +99,7 @@ impl std::fmt::Display for App {
 pub struct AppConfig {
     #[cfg(feature = "rdp")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub rdp: Option<crate::rdp::RdpConfigPtr>,
+    pub rdp: Option<crate::rdp::Config>,
     #[cfg(feature = "text-editor")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub editor_path:

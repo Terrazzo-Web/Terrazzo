@@ -188,7 +188,7 @@ pub async fn set_editor_path(
 pub async fn set_rdp_config(
     id: TileId,
     remote: ClientAddress,
-    config: crate::rdp::RdpConfigPtr,
+    config: crate::rdp::Config,
 ) -> Result<Arc<Tiles>, ServerFnError> {
     if config.host.trim().is_empty() || config.port == 0 {
         return Err(ServerFnError::new(

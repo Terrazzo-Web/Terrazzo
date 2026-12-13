@@ -8,8 +8,7 @@ pub mod testable_once_lock;
     feature = "logs-panel",
     feature = "terminal",
     feature = "text-editor",
-    feature = "metrics",
-    feature = "rdp"
+    feature = "metrics"
 ))]
 pub mod ndjson;
 
@@ -18,8 +17,7 @@ pub mod ndjson;
     feature = "logs-panel",
     feature = "terminal",
     feature = "text-editor",
-    feature = "metrics",
-    feature = "rdp"
+    feature = "metrics"
 ))]
 pub mod ndjson_utils;
 

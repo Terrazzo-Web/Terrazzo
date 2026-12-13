@@ -74,23 +74,18 @@ remote_fn_service::streaming::declare_remote_fn!(
     (Arc<Path>, String),
     SearchResult,
     |server, (base, input)| {
-        let (settings, preview_limit) = {
+        let settings = {
             let server = server.config().server.borrow();
-            (
-                IndexSettings {
-                    cache_dir: server.tantivy_cache.clone(),
-                    refresh_interval: server.search_index_refresh,
-                    stale_after: server.search_index_stale_after,
-                },
-                server.max_files_list,
-            )
+            IndexSettings {
+                cache_dir: server.tantivy_cache.clone(),
+                refresh_interval: server.search_index_refresh,
+                stale_after: server.search_index_stale_after,
+                preview_limit: server.max_files_list,
+            }
         };
         futures::stream::once(async move {
             let span = info_span!("Search", ?base, ?input);
-            match search_impl(base, input, settings, preview_limit)
-                .instrument(span)
-                .await
-            {
+            match search_impl(base, input, settings).instrument(span).await {
                 Ok(stream) => stream.left_stream(),
                 Err(error) => futures::stream::once(ready(Err(error))).right_stream(),
             }
@@ -136,7 +131,6 @@ async fn search_impl(
     base: Arc<Path>,
     input: String,
     settings: IndexSettings,
-    preview_limit: usize,
 ) -> Result<impl Stream<Item = Result<SearchResult, SearchError>>, SearchError> {
     let repo_root = git_repo_root(base.clone())
         .await
@@ -147,7 +141,6 @@ async fn search_impl(
         input.clone(),
         settings,
         repo_root.clone(),
-        preview_limit,
     ))
     .map(|tantivy_search| match tantivy_search {
         Ok(tantivy_search) => tantivy_search.boxed(),
@@ -206,13 +199,15 @@ async fn filename_search(
         }))
 }
 
+#[autoclone]
 async fn tantivy_search(
     base: Arc<Path>,
     input: String,
     settings: IndexSettings,
     repo_root: Arc<Path>,
-    preview_limit: usize,
 ) -> Result<impl Stream<Item = Result<SearchResult, SearchError>> + Send, SearchError> {
+    // Use this query's budget, even when the repository index is already cached.
+    let preview_limit = settings.preview_limit;
     let repository_index = tantivy::repository_index(repo_root.clone(), settings)
         .await
         .map_err(SearchError::SearchIndex)?;
@@ -232,9 +227,7 @@ async fn tantivy_search(
     let content_matches = futures::stream::unfold(
         (content_paths.into_iter(), preview_limit),
         move |(mut paths, remaining)| {
-            let repo_root = repo_root.clone();
-            let base = base.clone();
-            let input = input.clone();
+            autoclone!(repo_root, base, input);
             async move {
                 let path = paths.next()?;
                 let result = async {
@@ -367,18 +360,14 @@ mod tests {
             cache_dir: Path::new(".git/search-test").into(),
             refresh_interval: Duration::from_secs(3600),
             stale_after: Duration::from_secs(3600),
+            preview_limit: 2000,
         };
-        let results = search_impl(
-            root.clone(),
-            "certificate_sha256".into(),
-            settings.clone(),
-            2000,
-        )
-        .await
-        .unwrap()
-        .try_collect::<Vec<_>>()
-        .await
-        .unwrap();
+        let results = search_impl(root.clone(), "certificate_sha256".into(), settings.clone())
+            .await
+            .unwrap()
+            .try_collect::<Vec<_>>()
+            .await
+            .unwrap();
         // Membership only: Tantivy score ties need not have a deterministic order.
         assert!(results.iter().any(|r| &*r.metadata.name == "settings.rs"));
         assert!(!results.iter().any(|r| &*r.metadata.name == "unrelated.rs"));
@@ -401,12 +390,19 @@ mod tests {
         assert_eq!(result.matches[0].context.len(), 5);
         assert_eq!(&*result.matches[0].context[3], "    host: String,");
 
-        let results = search_impl(root, "certificate_sha256".into(), settings, 1)
-            .await
-            .unwrap()
-            .try_collect::<Vec<_>>()
-            .await
-            .unwrap();
+        let results = search_impl(
+            root,
+            "certificate_sha256".into(),
+            IndexSettings {
+                preview_limit: 1,
+                ..settings
+            },
+        )
+        .await
+        .unwrap()
+        .try_collect::<Vec<_>>()
+        .await
+        .unwrap();
         assert_eq!(results.iter().map(|r| r.matches.len()).sum::<usize>(), 1);
     }
 
@@ -438,8 +434,8 @@ mod tests {
                 cache_dir: Path::new(".git/search-test").into(),
                 refresh_interval: Duration::from_secs(3600),
                 stale_after: Duration::from_secs(3600),
+                preview_limit: 3,
             },
-            3,
         )
         .await
         .unwrap()

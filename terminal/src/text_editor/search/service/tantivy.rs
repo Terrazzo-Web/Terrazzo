@@ -71,6 +71,8 @@ pub struct IndexSettings {
     pub cache_dir: Arc<Path>,
     pub refresh_interval: Duration,
     pub stale_after: Duration,
+    /// Total match-preview nodes allowed for a search query.
+    pub preview_limit: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -982,6 +984,7 @@ mod tests {
                     cache_dir: Path::new(".git/terrazzo-test-index").into(),
                     refresh_interval: std::time::Duration::from_secs(3600),
                     stale_after: std::time::Duration::from_secs(3600),
+                    preview_limit: 2000,
                 },
             )
             .await
@@ -1035,6 +1038,7 @@ mod tests {
                 cache_dir: Path::new(".git/terrazzo-test-index").into(),
                 refresh_interval: std::time::Duration::from_secs(3600),
                 stale_after: std::time::Duration::from_secs(3600),
+                preview_limit: 2000,
             },
         )
         .await

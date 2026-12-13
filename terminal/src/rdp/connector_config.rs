@@ -6,6 +6,7 @@ use ironrdp::connector::DesktopSize;
 use ironrdp::pdu::gcc::ConnectionType;
 use ironrdp::pdu::gcc::KeyboardType;
 use ironrdp::pdu::rdp::capability_sets::MajorPlatformType;
+use ironrdp::pdu::rdp::client_info::CompressionType;
 use ironrdp::pdu::rdp::client_info::PerformanceFlags;
 use ironrdp::pdu::rdp::client_info::TimezoneInfo;
 
@@ -58,7 +59,8 @@ pub fn create_connector_config(config: &RdpConfig) -> ConnectorConfig {
         enable_audio_playback: false,
         enable_audio_capture: false,
         audio_playback_mode: Some(AudioPlaybackMode::Disabled),
-        compression_type: None,
+        // Advertise lossless bulk compression, including older MPPC/NCRUSH algorithms.
+        compression_type: Some(CompressionType::Rdp61),
         pointer_software_rendering: true,
         multitransport_flags: None,
         support_dyn_vc_gfx_protocol: false,

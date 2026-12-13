@@ -23,6 +23,7 @@ use tracing_futures::Instrument as _;
 
 use self::tantivy::IndexSettings;
 use self::tantivy::SearchIndexError;
+use super::SearchResult;
 use crate::api::client_address::ClientAddress;
 use crate::backend::client_service::grpc_error::GrpcError;
 use crate::backend::client_service::grpc_error::IsGrpcError;
@@ -38,6 +39,7 @@ static MAX_QUERY_TIME: Duration = Duration::from_secs(10);
 
 mod filenames;
 mod highlights;
+mod previews;
 pub mod tantivy;
 mod utils;
 
@@ -70,7 +72,7 @@ remote_fn_service::streaming::declare_remote_fn!(
     SEARCH_FN,
     "texteditor.search",
     (Arc<Path>, String),
-    FileMetadata,
+    SearchResult,
     |server, (base, input)| {
         let settings = {
             let server = server.config().server.borrow();
@@ -78,6 +80,7 @@ remote_fn_service::streaming::declare_remote_fn!(
                 cache_dir: server.tantivy_cache.clone(),
                 refresh_interval: server.search_index_refresh,
                 stale_after: server.search_index_stale_after,
+                preview_limit: server.max_files_list,
             }
         };
         futures::stream::once(async move {
@@ -128,7 +131,7 @@ async fn search_impl(
     base: Arc<Path>,
     input: String,
     settings: IndexSettings,
-) -> Result<impl Stream<Item = Result<FileMetadata, SearchError>>, SearchError> {
+) -> Result<impl Stream<Item = Result<SearchResult, SearchError>>, SearchError> {
     let repo_root = git_repo_root(base.clone())
         .await
         .ok_or_else(|| SearchError::NotGit(base.clone()))?;
@@ -159,7 +162,14 @@ async fn search_impl(
     } else {
         futures::stream::once(filename_search(base, input, repo_root))
             .map(|filename_search| match filename_search {
-                Ok(filename_search) => filename_search.boxed(),
+                Ok(filename_search) => filename_search
+                    .map(|result| {
+                        result.map(|metadata| SearchResult {
+                            metadata,
+                            ..Default::default()
+                        })
+                    })
+                    .boxed(),
                 Err(error) => {
                     warn!("Failed to run Filename search: {error}");
                     futures::stream::empty().boxed()
@@ -189,12 +199,15 @@ async fn filename_search(
         }))
 }
 
+#[autoclone]
 async fn tantivy_search(
     base: Arc<Path>,
     input: String,
     settings: IndexSettings,
     repo_root: Arc<Path>,
-) -> Result<impl Stream<Item = Result<FileMetadata, SearchError>> + Send, SearchError> {
+) -> Result<impl Stream<Item = Result<SearchResult, SearchError>> + Send, SearchError> {
+    // Use this query's budget, even when the repository index is already cached.
+    let preview_limit = settings.preview_limit;
     let repository_index = tantivy::repository_index(repo_root.clone(), settings)
         .await
         .map_err(SearchError::SearchIndex)?;
@@ -210,10 +223,45 @@ async fn tantivy_search(
             .map_err(|error| SearchError::SearchIndex(Arc::new(error)))?,
     };
     repository_index.refresh_if_stale();
-    let content_matches =
-        futures::stream::iter(content_paths.into_iter().map(Ok)).filter_map(move |path| {
-            process_index_path(repo_root.clone(), base.clone(), path).map(|maybe| maybe.transpose())
-        });
+    // Process files sequentially in Tantivy order, carrying a single preview budget.
+    let content_matches = futures::stream::unfold(
+        (content_paths.into_iter(), preview_limit),
+        move |(mut paths, remaining)| {
+            async move {
+                autoclone!(repo_root, base, input);
+                let path = paths.next()?;
+                let result = async {
+                    let Some(metadata) =
+                        process_index_path(repo_root.clone(), base, Ok(path.clone())).await?
+                    else {
+                        return Ok(None);
+                    };
+                    let matches = if remaining == 0 {
+                        vec![]
+                    } else {
+                        match tokio::fs::read_to_string(repo_root.join(path)).await {
+                            Ok(text) => previews::matching_lines(&text, &input, remaining),
+                            Err(error) => {
+                                debug!(%error, "Cannot read search preview");
+                                vec![]
+                            }
+                        }
+                    };
+                    Ok(Some(SearchResult {
+                        metadata,
+                        matches: Arc::new(matches),
+                    }))
+                }
+                .await;
+                let used = match &result {
+                    Ok(Some(result)) => result.matches.len(),
+                    _ => 0,
+                };
+                Some((result, (paths, remaining - used)))
+            }
+        },
+    )
+    .filter_map(|result: Result<Option<SearchResult>, SearchError>| ready(result.transpose()));
     Ok(content_matches)
 }
 
@@ -277,4 +325,128 @@ pub async fn autocomplete_paths(
         .map(|path| root.join(path))
         .filter(|path| path.starts_with(base))
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use futures::TryStreamExt as _;
+
+    use super::{IndexSettings, search_impl};
+
+    #[tokio::test]
+    async fn temporary_git_repository_search_returns_only_matching_files_and_rows() {
+        let directory = tempfile::tempdir().unwrap();
+        let root: Arc<Path> = tokio::fs::canonicalize(directory.path())
+            .await
+            .unwrap()
+            .into();
+        let git = tokio::process::Command::new("git")
+            .args(["init", "--quiet"])
+            .current_dir(&root)
+            .output()
+            .await
+            .unwrap();
+        assert!(git.status.success());
+        tokio::fs::write(root.join("settings.rs"),
+            "// before\nstruct Settings {\n    certificate_sha256: String,\n    host: String,\n}\n// after\nlet certificate_sha256 = None;\n").await.unwrap();
+        tokio::fs::write(root.join("unrelated.rs"), "let host = localhost;\n")
+            .await
+            .unwrap();
+        let settings = IndexSettings {
+            cache_dir: Path::new(".git/search-test").into(),
+            refresh_interval: Duration::from_secs(3600),
+            stale_after: Duration::from_secs(3600),
+            preview_limit: 2000,
+        };
+        let results = search_impl(root.clone(), "certificate_sha256".into(), settings.clone())
+            .await
+            .unwrap()
+            .try_collect::<Vec<_>>()
+            .await
+            .unwrap();
+        // Membership only: Tantivy score ties need not have a deterministic order.
+        assert!(results.iter().any(|r| &*r.metadata.name == "settings.rs"));
+        assert!(!results.iter().any(|r| &*r.metadata.name == "unrelated.rs"));
+        let result = results
+            .iter()
+            .find(|r| &*r.metadata.name == "settings.rs")
+            .unwrap();
+        assert_eq!(
+            result.matches.iter().map(|m| m.line).collect::<Vec<_>>(),
+            [3, 7]
+        );
+        assert_eq!(
+            result.matches.iter().map(|m| &*m.text).collect::<Vec<_>>(),
+            [
+                "certificate_sha256: String,",
+                "let certificate_sha256 = None;"
+            ]
+        );
+        assert_eq!(result.matches[0].context_start, 1);
+        assert_eq!(result.matches[0].context.len(), 5);
+        assert_eq!(&*result.matches[0].context[3], "    host: String,");
+
+        let results = search_impl(
+            root,
+            "certificate_sha256".into(),
+            IndexSettings {
+                preview_limit: 1,
+                ..settings
+            },
+        )
+        .await
+        .unwrap()
+        .try_collect::<Vec<_>>()
+        .await
+        .unwrap();
+        assert_eq!(results.iter().map(|r| r.matches.len()).sum::<usize>(), 1);
+    }
+
+    #[tokio::test]
+    async fn preview_budget_is_shared_by_files_in_returned_order() {
+        let directory = tempfile::tempdir().unwrap();
+        let root: Arc<Path> = tokio::fs::canonicalize(directory.path())
+            .await
+            .unwrap()
+            .into();
+        assert!(
+            tokio::process::Command::new("git")
+                .args(["init", "--quiet"])
+                .current_dir(&root)
+                .status()
+                .await
+                .unwrap()
+                .success()
+        );
+        for name in ["first.txt", "second.txt", "third.txt"] {
+            tokio::fs::write(root.join(name), "needle\nno match\nneedle\n")
+                .await
+                .unwrap();
+        }
+        let results = search_impl(
+            root,
+            "needle".into(),
+            IndexSettings {
+                cache_dir: Path::new(".git/search-test").into(),
+                refresh_interval: Duration::from_secs(3600),
+                stale_after: Duration::from_secs(3600),
+                preview_limit: 3,
+            },
+        )
+        .await
+        .unwrap()
+        .try_collect::<Vec<_>>()
+        .await
+        .unwrap();
+        assert_eq!(results.len(), 3);
+        // Whichever file Tantivy ranks first receives the budget first.
+        assert_eq!(
+            results.iter().map(|r| r.matches.len()).collect::<Vec<_>>(),
+            [2, 1, 0]
+        );
+    }
 }

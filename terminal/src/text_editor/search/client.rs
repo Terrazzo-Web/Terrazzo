@@ -5,17 +5,17 @@ use futures::Stream;
 use futures::StreamExt as _;
 use server_fn::ServerFnError;
 
+use super::SearchResult;
 use crate::api::client_address::ClientAddress;
-use crate::text_editor::fsio::FileMetadata;
 use crate::utils::ndjson::NdjsonBuffer;
 
 pub async fn search(
     remote: ClientAddress,
     base: Arc<Path>,
     input: String,
-) -> Result<impl Stream<Item = Result<FileMetadata, ServerFnError>>, ServerFnError> {
+) -> Result<impl Stream<Item = Result<SearchResult, ServerFnError>>, ServerFnError> {
     let stream = super::api::search(remote, base, input).await?.into_inner();
-    let mut parser = NdjsonBuffer::<FileMetadata>::default();
+    let mut parser = NdjsonBuffer::<SearchResult>::default();
     Ok(stream.flat_map(move |item| match item {
         Ok(chunk) => {
             let messages = parser.push_chunk(&chunk);

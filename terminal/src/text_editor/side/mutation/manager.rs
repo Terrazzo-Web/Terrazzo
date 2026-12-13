@@ -55,7 +55,9 @@ impl TextEditorManager {
                                 folder: Default::default(),
                                 notify: notify.clone(),
                             },
-                            file @ SvnItem::File { .. } => file.clone(),
+                            file @ (SvnItem::File { .. } | SvnItem::SearchFile { .. }) => {
+                                file.clone()
+                            }
                         },
                     })
                 }),

@@ -233,12 +233,16 @@ fn editor_body(manager: Ptr<TextEditorManager>) -> XElement {
         class = "editor-body",
         manager.show_side_view(),
         resize_bar_horz(manager.side_view_resize_manager.clone(), Default::default()),
-        editor_container(
-            manager.clone(),
-            manager.editor_state.clone(),
-            manager.show_editor_diff.clone(),
-            manager.show_html_preview.clone(),
-            manager.side_view_mode.clone(),
+        div(
+            class = style::EDITOR_PANE,
+            editor_container(
+                manager.clone(),
+                manager.editor_state.clone(),
+                manager.show_editor_diff.clone(),
+                manager.show_html_preview.clone(),
+                manager.side_view_mode.clone(),
+            ),
+            super::search::ui::previews::preview(manager.search.preview.clone()),
         ),
     )
 }
@@ -477,7 +481,12 @@ fn editor_container(
             }
         },
         EditorState::Search(EditorSearchState { results, .. }) => {
-            let results = results.clone();
+            let results = Arc::new(
+                results
+                    .iter()
+                    .map(|result| result.metadata.clone())
+                    .collect(),
+            );
             folder(manager, None, results)
         }
         EditorState::Empty => {
@@ -649,13 +658,21 @@ impl TextEditorManager {
                     base: this.path.base.get_value_untracked(),
                     file: file_path,
                 };
+                let selection = this
+                    .search
+                    .selection
+                    .get_value_untracked()
+                    .filter(|(selected_path, _)| *selected_path == path)
+                    .map(|(_, cursor)| cursor);
                 let data = fsio::client::load_file(this.remote.clone(), path.clone())
                     .await
                     .unwrap_or_else(|error| Some(fsio::File::Error(error.to_string())))
                     .map(Arc::new);
                 let cursor_position = match data.as_deref() {
                     Some(fsio::File::TextFile { .. }) => {
-                        if this.search.is_active.get_value_untracked() {
+                        if selection.is_some() {
+                            selection
+                        } else if this.search.is_active.get_value_untracked() {
                             super::search::api::get_highlight_ranges(
                                 this.remote.clone(),
                                 path.clone(),
@@ -691,7 +708,12 @@ impl TextEditorManager {
                 ) = data.as_deref()
                 {
                     let metadata = metadata.clone();
-                    this.add_to_side_view(&path, |_| {
+                    this.add_to_side_view(&path, |old| {
+                        if let Some(old) = old
+                            && matches!(old.item, SvnItem::SearchFile { .. })
+                        {
+                            return Some(old.clone());
+                        }
                         Some(SideViewNode {
                             properties: SvnProperties {
                                 status: SvnStatus::Active,
@@ -701,6 +723,7 @@ impl TextEditorManager {
                     });
                 }
 
+                this.search.selection.force(None);
                 let batch = Batch::use_batch("Update editor document");
                 let has_diff = match data.as_deref() {
                     Some(file @ fsio::File::TextFile { content, .. }) => file.has_diff(content),

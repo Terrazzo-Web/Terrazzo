@@ -42,7 +42,7 @@ pub fn remove_node_rec<'l>(
     };
     let (folder, notify) = match &node.item {
         SvnItem::Folder { folder, notify } => (folder.clone(), notify.clone()),
-        SvnItem::File { metadata } => {
+        SvnItem::File { metadata } | SvnItem::SearchFile { metadata, .. } => {
             return Err(RemoveFileError::ExpectedFolder(metadata.name.clone()));
         }
     };

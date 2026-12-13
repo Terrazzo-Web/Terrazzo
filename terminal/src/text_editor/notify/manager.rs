@@ -161,7 +161,7 @@ fn folder_has_shown_children(node: Option<&SideViewNode>, folder_path: &Path) ->
     };
     let mut tree = match &node.item {
         SvnItem::Folder { folder, notify: _ } => folder,
-        SvnItem::File { .. } => return false,
+        SvnItem::File { .. } | SvnItem::SearchFile { .. } => return false,
     };
     for component in folder_path.make_relative() {
         let Some(child) = tree.get(Path::new(component)) else {

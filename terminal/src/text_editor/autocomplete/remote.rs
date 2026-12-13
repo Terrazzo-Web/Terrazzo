@@ -33,6 +33,7 @@ remote_fn_service::unary::declare_remote_fn!(
                 cache_dir: server.tantivy_cache.clone(),
                 refresh_interval: server.search_index_refresh,
                 stale_after: server.search_index_stale_after,
+                preview_limit: server.max_files_list,
             }
         };
         async move {

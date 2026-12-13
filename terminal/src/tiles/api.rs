@@ -1,3 +1,6 @@
+#[cfg(feature = "rdp")]
+use crate::rdp::RdpConfigPtr;
+
 use std::sync::Arc;
 
 use server_fn::Http;
@@ -188,7 +191,7 @@ pub async fn set_editor_path(
 pub async fn set_rdp_config(
     id: TileId,
     remote: ClientAddress,
-    config: crate::rdp::Config,
+    config: RdpConfigPtr,
 ) -> Result<Arc<Tiles>, ServerFnError> {
     if config.host.trim().is_empty() || config.port == 0 {
         return Err(ServerFnError::new(

@@ -29,6 +29,7 @@ use ironrdp::pdu::input::mouse::PointerFlags;
 use ironrdp::session::ActiveStageBuilder;
 use ironrdp::session::ActiveStageOutput;
 use ironrdp::session::image::DecodedImage;
+use terrazzo::envelope;
 use terrazzo::prelude::*;
 use wasm_bindgen::Clamped;
 use wasm_bindgen::JsCast as _;
@@ -37,7 +38,8 @@ use web_sys::CanvasRenderingContext2d;
 use web_sys::HtmlCanvasElement;
 use web_sys::ImageData;
 
-use super::Config;
+use super::RdpConfig;
+use super::RdpConfigPtr;
 use super::api;
 use crate::frontend::remotes::Remote;
 use crate::utils::ndjson::NdjsonBuffer;
@@ -65,67 +67,68 @@ struct Inner {
     abort: RefCell<Option<AbortHandle>>,
     input: RefCell<Option<mpsc::UnboundedSender<Input>>>,
     generation: Cell<usize>,
-    pending: RefCell<Option<(Remote, Config, HtmlCanvasElement)>>,
+    pending: RefCell<Option<(Remote, RdpConfigPtr, HtmlCanvasElement)>>,
 }
-#[derive(Clone)]
-pub struct Client {
-    inner: Rc<Inner>,
+#[envelope(ptr = Rc)]
+pub struct RdpClient {
+    state: Inner,
     pub connected: XSignal<bool>,
     pub busy: XSignal<bool>,
     pub status: XSignal<XString>,
     pub certificate: XSignal<Option<String>>,
 }
-impl Client {
+impl RdpClientPtr {
     pub fn new() -> Self {
-        Self {
-            inner: Rc::new(Inner {
+        RdpClient {
+            state: Inner {
                 abort: RefCell::new(None),
                 input: RefCell::new(None),
                 generation: Cell::new(0),
                 pending: RefCell::new(None),
-            }),
+            },
             connected: XSignal::new("rdp-connected", false),
             busy: XSignal::new("rdp-connecting", false),
             status: XSignal::new("rdp-status", XString::from("Disconnected")),
             certificate: XSignal::new("rdp-certificate", None),
         }
+        .into()
     }
     pub fn stop(&self) {
-        self.inner.generation.set(self.inner.generation.get() + 1);
-        if let Some(abort) = self.inner.abort.borrow_mut().take() {
+        self.state.generation.set(self.state.generation.get() + 1);
+        if let Some(abort) = self.state.abort.borrow_mut().take() {
             abort.abort();
         }
-        self.inner.input.borrow_mut().take();
+        self.state.input.borrow_mut().take();
         self.connected.set(false);
         self.busy.set(false);
         self.status.set("Disconnected");
     }
     pub fn input(&self, input: Input) {
-        if let Some(sender) = self.inner.input.borrow().as_ref() {
+        if let Some(sender) = self.state.input.borrow().as_ref() {
             let _ = sender.unbounded_send(input);
         }
     }
-    pub fn start(&self, remote: Remote, config: Config, canvas: HtmlCanvasElement) {
+    pub fn start(&self, remote: Remote, config: RdpConfigPtr, canvas: HtmlCanvasElement) {
         self.stop();
         self.certificate.set(None);
         self.busy.set(true);
         self.status.set("Connecting…");
-        *self.inner.pending.borrow_mut() = Some((remote.clone(), config.clone(), canvas.clone()));
-        let generation = self.inner.generation.get();
+        *self.state.pending.borrow_mut() = Some((remote.clone(), config.clone(), canvas.clone()));
+        let generation = self.state.generation.get();
         let (abort, registration) = AbortHandle::new_pair();
-        *self.inner.abort.borrow_mut() = Some(abort);
+        *self.state.abort.borrow_mut() = Some(abort);
         let (tx, rx) = mpsc::unbounded();
-        *self.inner.input.borrow_mut() = Some(tx);
+        *self.state.input.borrow_mut() = Some(tx);
         let client = self.clone();
         spawn_local(async move {
             let result =
                 Abortable::new(run(remote, config, canvas, rx, &client), registration).await;
-            if client.inner.generation.get() != generation {
+            if client.state.generation.get() != generation {
                 return;
             }
             client.connected.set(false);
             client.busy.set(false);
-            client.inner.input.borrow_mut().take();
+            client.state.input.borrow_mut().take();
             if let Ok(result) = result {
                 match result {
                     Ok(()) => client.status.set("Disconnected"),
@@ -135,7 +138,7 @@ impl Client {
         });
     }
     pub fn certificate_target(&self) -> String {
-        self.inner
+        self.state
             .pending
             .borrow()
             .as_ref()
@@ -146,10 +149,13 @@ impl Client {
         let Some(pin) = self.certificate.get_value_untracked() else {
             return;
         };
-        let Some((remote, mut config, canvas)) = self.inner.pending.borrow().clone() else {
+        let Some((remote, config, canvas)) = self.state.pending.borrow().clone() else {
             return;
         };
-        config.certificate_sha256 = Some(pin);
+        let config = RdpConfigPtr::from(RdpConfig {
+            certificate_sha256: Some(pin),
+            ..config.as_ref().clone()
+        });
         let client = self.clone();
         spawn_local(async move {
             match crate::tiles::api::set_rdp_config(tile, remote.clone(), config.clone()).await {
@@ -279,10 +285,10 @@ impl Transport {
 }
 async fn run(
     remote: Remote,
-    config: Config,
+    config: RdpConfigPtr,
     canvas: HtmlCanvasElement,
     mut input: mpsc::UnboundedReceiver<Input>,
-    client: &Client,
+    client: &RdpClientPtr,
 ) -> Result<(), String> {
     let id = api::open(
         remote.clone(),

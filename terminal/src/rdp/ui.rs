@@ -13,9 +13,10 @@ use web_sys::KeyboardEvent;
 use web_sys::PointerEvent;
 use web_sys::WheelEvent;
 
-use super::Config;
-use super::client::Client;
+use super::RdpConfig;
+use super::RdpConfigPtr;
 use super::client::Input;
+use super::client::RdpClientPtr;
 use crate::assets::icons;
 use crate::frontend::menu::menu;
 use crate::frontend::remotes::Remote;
@@ -32,7 +33,7 @@ terrazzo_css::import_style!(style, "rdp.scss");
 pub fn rdp(tile: TilePtr) -> XElement {
     let status = XSignal::new("rdp-save-status", XString::from(""));
     let saving = XSignal::new("rdp-saving", false);
-    let client = Client::new();
+    let client = RdpClientPtr::new();
     let canvas = ElementCapture::<HtmlCanvasElement>::default();
     let connect = Connect::default();
     let lifetime = scopeguard::guard(client.clone(), |client| client.stop());
@@ -78,10 +79,10 @@ struct Fields {
     port: ElementCapture<HtmlInputElement>,
     username: ElementCapture<HtmlInputElement>,
     password: ElementCapture<HtmlInputElement>,
-    original: Rc<Config>,
+    original: RdpConfigPtr,
 }
 impl Fields {
-    fn read(&self) -> Result<Config, &'static str> {
+    fn read(&self) -> Result<RdpConfigPtr, &'static str> {
         let host = self.host.with(|e| e.value().trim().to_owned());
         let port = self
             .port
@@ -95,13 +96,14 @@ impl Fields {
         } else {
             None
         };
-        Ok(Config {
+        Ok(RdpConfig {
             host,
             port,
             username: self.username.with(|e| e.value()),
             password: self.password.with(|e| e.value()),
             certificate_sha256,
-        })
+        }
+        .into())
     }
 }
 
@@ -114,11 +116,11 @@ fn settings(
     #[signal] config: AppConfig,
     status: XSignal<XString>,
     saving: XSignal<bool>,
-    client: Client,
+    client: RdpClientPtr,
     canvas: ElementCapture<HtmlCanvasElement>,
     connect: Connect,
 ) -> XElement {
-    let config = Rc::new(config.rdp.unwrap_or_default());
+    let config = config.rdp.unwrap_or_default();
     let fields = Fields {
         host: Default::default(),
         port: Default::default(),
@@ -309,7 +311,7 @@ fn invoke_connect(connect: &Connect) {
 #[template(tag = div)]
 fn certificate_prompt(
     tile: TilePtr,
-    client: Client,
+    client: RdpClientPtr,
     #[signal] fingerprint: Option<String>,
 ) -> XElement {
     let Some(fingerprint) = fingerprint else {
@@ -333,7 +335,7 @@ fn certificate_prompt(
 #[autoclone]
 #[html]
 #[template(tag = canvas)]
-fn desktop(canvas: ElementCapture<HtmlCanvasElement>, client: Client) -> XElement {
+fn desktop(canvas: ElementCapture<HtmlCanvasElement>, client: RdpClientPtr) -> XElement {
     tag(
         class = style::CANVAS,
         tabindex = "0",

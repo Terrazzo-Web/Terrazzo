@@ -1,3 +1,6 @@
+#[cfg(feature = "rdp")]
+use crate::rdp::RdpConfigPtr;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum App {
     #[cfg_attr(not(feature = "diagnostics"), serde(rename = "Z"))]
@@ -99,7 +102,7 @@ impl std::fmt::Display for App {
 pub struct AppConfig {
     #[cfg(feature = "rdp")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub rdp: Option<crate::rdp::Config>,
+    pub rdp: Option<RdpConfigPtr>,
     #[cfg(feature = "text-editor")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub editor_path:

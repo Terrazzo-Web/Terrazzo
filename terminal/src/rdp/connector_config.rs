@@ -1,3 +1,5 @@
+use super::RdpConfig;
+
 use ironrdp::connector::Credentials;
 use ironrdp::connector::{self};
 use ironrdp::pdu::gcc::ConnectionType;
@@ -7,7 +9,7 @@ use ironrdp::pdu::rdp::client_info::PerformanceFlags;
 use ironrdp::pdu::rdp::client_info::TimezoneInfo;
 
 #[allow(deprecated)]
-pub fn build(config: &super::Config) -> connector::Config {
+pub fn build(config: &RdpConfig) -> connector::Config {
     connector::Config {
         credentials: Credentials::UsernamePassword {
             username: config.username.clone(),

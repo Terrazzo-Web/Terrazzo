@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::sync::Arc;
 
 use nameth::NamedType as _;
@@ -5,6 +6,8 @@ use nameth::nameth;
 use terrazzo::prelude::*;
 
 use super::SearchResult;
+use crate::text_editor::file_path::FilePath;
+use crate::text_editor::fsio::CursorPosition;
 use crate::text_editor::manager::EditorState;
 use crate::text_editor::side::SideViewNode;
 
@@ -30,12 +33,7 @@ pub struct SearchPreview {
 
 pub struct SearchState {
     pub preview: XSignal<Option<SearchPreview>>,
-    pub selection: XSignal<
-        Option<(
-            crate::text_editor::file_path::FilePath<Arc<std::path::Path>>,
-            crate::text_editor::fsio::CursorPosition,
-        )>,
-    >,
+    pub selection: XSignal<Option<(FilePath<Arc<Path>>, CursorPosition)>>,
     pub query: XSignal<Arc<str>>,
     pub is_active: XSignal<bool>,
     pub prev_side_view: XSignal<Option<Arc<SideViewNode>>>,

@@ -160,7 +160,12 @@ class CodeMirrorJsImpl {
         if (focusOnMount) {
             this.editorView.dispatch({
                 selection,
-                scrollIntoView: true,
+                // Leave context on both sides of restored/search selections,
+                // including when wrapped lines are measured after mounting.
+                effects: JsDeps.EditorView.scrollIntoView(
+                    this.editorView.state.selection.main,
+                    { y: "center" },
+                ),
             });
             this.editorView.focus();
         }

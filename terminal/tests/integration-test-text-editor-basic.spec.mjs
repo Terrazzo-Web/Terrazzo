@@ -320,6 +320,44 @@ test.describe('Text editor basic', () => {
         await expect(matches.nth(0)).toBeHidden();
     });
 
+    test.describe('Search result scrolling', () => {
+        test.describe.configure({ retries: 0 });
+
+        test('keeps a clicked match visible with surrounding lines in a long file', async ({ page }) => {
+            test.setTimeout(60 * SECOND);
+            await page.setViewportSize({ width: 1165, height: 720 });
+            const baseDir = await createTempDir();
+            await promisify(execFile)('git', ['init', '--quiet'], { cwd: baseDir });
+            const lines = Array.from({ length: 500 }, (_, index) =>
+                index % 20 === 0 ? `// ${'wrapped context '.repeat(30)}` : `// filler ${index + 1}`,
+            );
+            lines[32] = 'let first = certificate_sha256(cert.as_ref());';
+            lines[403] = 'let sha256 = certificate_sha256(cert.as_ref());';
+            await writeFile(path.join(baseDir, 'settings.rs'), lines.join('\n'));
+            await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+            await setBasePath(page, baseDir, 'settings.rs');
+            await page.locator('.text-editor-search-toggle').click();
+            await page.locator('.text-editor-search-input').fill('certificate_sha256');
+            await page.locator('.text-editor-search-input').press('Enter');
+            const matches = page.locator('.side-view-search-match');
+            await expect(matches).toHaveCount(2, { timeout: 20 * SECOND });
+
+            for (const line of [404, 33]) {
+                await page.locator(`.side-view-search-match[data-line="${line}"]`).click();
+                const selected = page.locator('.cm-activeLine');
+                await expect(selected).toHaveText(lines[line - 1]);
+                // DOM presence alone does not mean the row is visible inside the scroller.
+                await expect.poll(() => selected.evaluate((node) => {
+                    const row = node.getBoundingClientRect();
+                    const scroller = node.closest('.cm-scroller').getBoundingClientRect();
+                    const top = Math.max(0, scroller.top);
+                    const bottom = Math.min(window.innerHeight, scroller.bottom);
+                    return row.top >= top + 2 * row.height && row.bottom <= bottom - 2 * row.height;
+                })).toBe(true);
+            }
+        });
+    });
+
     test('finds text in the editor and selects the matching row', async ({ page }) => {
         test.setTimeout(60 * SECOND);
 

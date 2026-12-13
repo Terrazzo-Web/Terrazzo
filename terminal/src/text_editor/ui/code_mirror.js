@@ -82,7 +82,7 @@ class CodeMirrorJsImpl {
                         backgroundColor: "rgba(255, 0, 0, 0.20)",
                     },
                     "&.cm-merge-b .cm-changedLine": {
-                        backgroundColor: "rgba(155, 185, 85, 0.20)",
+                        backgroundColor: "rgba(46, 160, 67, 0.15)",
                     },
                     "&.cm-merge-a .cm-changedText": {
                         background: "rgba(255, 0, 0, 0.30)",

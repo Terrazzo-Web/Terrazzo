@@ -76,7 +76,7 @@ trz-gateway-server = { version = "0.3.0", path = "remote/server" }
 # Enable the browser entropy backend for IronRDP -> picky/rsa -> getrandom 0.4.
 # The transitive crates are resolved automatically; this only unifies the missing feature.
 getrandom = { version = "0.4", features = ["wasm_js"] }
-ironrdp = { git = "https://github.com/Devolutions/IronRDP", rev = "0db28d5d2925fc6c4b2fbdb81d6d067d5f5a164f", default-features = false, features = [
+ironrdp = { version = "0.17.0", git = "https://github.com/Devolutions/IronRDP", rev = "0db28d5d2925fc6c4b2fbdb81d6d067d5f5a164f", default-features = false, features = [
   "connector",
   "core",
   "displaycontrol",

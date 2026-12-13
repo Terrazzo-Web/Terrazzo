@@ -2911,6 +2911,8 @@ source = "git+https://github.com/Devolutions/IronRDP?rev=0db28d5d2925fc6c4b2fbdb
 dependencies = [
  "ironrdp-connector",
  "ironrdp-core",
+ "ironrdp-displaycontrol",
+ "ironrdp-dvc",
  "ironrdp-graphics",
  "ironrdp-pdu",
  "ironrdp-session",

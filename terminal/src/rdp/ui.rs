@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::rc::Rc;
 use terrazzo::autoclone;
 use terrazzo::html;
@@ -29,6 +30,7 @@ pub fn rdp(tile: TilePtr) -> XElement {
     let saving = XSignal::new("rdp-saving", false);
     let client = Client::new();
     let canvas = ElementCapture::<HtmlCanvasElement>::default();
+    let connect = Connect::default();
     let lifetime = scopeguard::guard(client.clone(), |client| client.stop());
     tag(
         class = style::OUTER,
@@ -40,19 +42,31 @@ pub fn rdp(tile: TilePtr) -> XElement {
             saving,
             client.clone(),
             canvas.clone(),
+            connect.clone(),
         ),
         div(
             class = style::BODY,
             class = APP_COLLAPSIBLE_CONTENT,
-            connection_status(client.status.clone()),
             certificate_prompt(tile, client.clone(), client.certificate.clone()),
-            div(class = style::VIEWPORT, desktop(canvas, client)),
+            div(
+                class = style::VIEWPORT,
+                desktop(canvas, client.clone()),
+                connect_overlay(
+                    client.connected.clone(),
+                    client.busy.clone(),
+                    client.certificate.clone(),
+                    client.status.clone(),
+                    connect,
+                ),
+            ),
         ),
         after_render = move |_| {
             let _keep = &lifetime;
         },
     )
 }
+
+type Connect = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
 
 #[derive(Clone)]
 struct Fields {
@@ -98,6 +112,7 @@ fn settings(
     saving: XSignal<bool>,
     client: Client,
     canvas: ElementCapture<HtmlCanvasElement>,
+    connect: Connect,
 ) -> XElement {
     let config = Rc::new(config.rdp.unwrap_or_default());
     let fields = Fields {
@@ -107,6 +122,22 @@ fn settings(
         password: Default::default(),
         original: config.clone(),
     };
+    *connect.borrow_mut() = Some(Rc::new({
+        let fields = fields.clone();
+        let client = client.clone();
+        let canvas = canvas.clone();
+        let remote = remote.clone();
+        move || {
+            if client.connected.get_value_untracked() || client.busy.get_value_untracked() {
+                client.stop();
+            } else {
+                match fields.read() {
+                    Ok(config) => client.start(remote.clone(), config, canvas.get()),
+                    Err(error) => client.status.set(error),
+                }
+            }
+        }
+    }));
     tag(
         class = style::HEADER,
         menu(tile.clone()),
@@ -184,12 +215,10 @@ fn settings(
                 },
             ),
             connection_control(
-                client.clone(),
                 client.connected.clone(),
                 client.busy.clone(),
-                tile.remote.clone(),
-                fields,
-                canvas,
+                client.status.clone(),
+                connect,
             ),
             show_remote(tile.remote.clone()),
         ),
@@ -218,12 +247,10 @@ fn save_title(#[signal] status: XString) -> XAttributeValue {
 #[html]
 #[template(tag = button)]
 fn connection_control(
-    client: Client,
     #[signal] connected: bool,
     #[signal] busy: bool,
-    #[signal] remote: Remote,
-    fields: Fields,
-    canvas: ElementCapture<HtmlCanvasElement>,
+    #[signal] status: XString,
+    connect: Connect,
 ) -> XElement {
     let (icon, action) = if connected {
         (icons::rdp_connected(), "Disconnect")
@@ -235,30 +262,43 @@ fn connection_control(
     tag(
         r#type = "button",
         class = style::ICON_BUTTON,
-        title = action,
+        title = format!("{action}: {status}"),
         aria_label = action,
         img(src = icon, alt = ""),
-        click = move |_| {
-            if connected || busy {
-                client.stop();
-                return;
-            }
-            match fields.read() {
-                Ok(config) => client.start(remote.clone(), config, canvas.with(Clone::clone)),
-                Err(error) => client.status.set(error),
-            }
-        },
+        click = move |_| invoke_connect(&connect),
     )
 }
 
 #[html]
-#[template(tag = p)]
-fn connection_status(#[signal] status: XString) -> XElement {
+#[template(tag = div)]
+fn connect_overlay(
+    #[signal] connected: bool,
+    #[signal] busy: bool,
+    #[signal] certificate: Option<String>,
+    #[signal] status: XString,
+    connect: Connect,
+) -> XElement {
+    if connected || busy || certificate.is_some() {
+        return tag();
+    }
     tag(
-        class = style::CONNECTION_STATUS,
-        role = "status",
-        "{status}",
+        class = style::CONNECT_OVERLAY,
+        button(
+            class = style::CONNECT_BUTTON,
+            r#type = "button",
+            aria_label = "Connect to remote desktop",
+            title = format!("Connect: {status}"),
+            img(src = icons::rdp_connected(), alt = ""),
+            click = move |_| invoke_connect(&connect),
+        ),
     )
+}
+
+fn invoke_connect(connect: &Connect) {
+    let action = connect.borrow().as_ref().cloned();
+    if let Some(action) = action {
+        action();
+    }
 }
 
 #[html]

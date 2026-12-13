@@ -284,6 +284,7 @@ rdp-client = [
   "web-sys/ImageData",
   "web-sys/KeyboardEvent",
   "web-sys/PointerEvent",
+  "web-sys/ResizeObserver",
   "web-sys/WheelEvent",
 ]
 rdp-server = [

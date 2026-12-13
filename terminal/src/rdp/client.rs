@@ -43,6 +43,7 @@ pub enum Input {
         y: u16,
         delta: i16,
     },
+    Resize,
     Release,
 }
 struct Inner {
@@ -296,10 +297,32 @@ async fn run(
         bytes: Vec::new(),
         certificate: client.certificate.clone(),
     };
-    let mut connector = ClientConnector::new(
-        super::connector_config::build(&config),
-        "0.0.0.0:0".parse().unwrap(),
-    );
+    let viewport = canvas.parent_element().ok_or("Missing desktop viewport")?;
+    let desired = Rc::new(Cell::new(viewport_size(&viewport)));
+    let observer_callback = {
+        let desired = desired.clone();
+        let viewport = viewport.clone();
+        let client = client.clone();
+        wasm_bindgen::closure::Closure::<dyn FnMut()>::new(move || {
+            if let Some(size) = viewport_size(&viewport) {
+                if desired.replace(Some(size)) != Some(size) {
+                    client.input(Input::Resize);
+                }
+            }
+        })
+    };
+    let observer = web_sys::ResizeObserver::new(observer_callback.as_ref().unchecked_ref())
+        .map_err(js_error)?;
+    observer.observe(&viewport);
+    let _observer = scopeguard::guard(observer, |observer| observer.disconnect());
+    let mut config = super::connector_config::build(&config);
+    if let Some((width, height)) = desired.get() {
+        config.desktop_size = ironrdp::connector::DesktopSize { width, height };
+    }
+    let mut connector = ClientConnector::new(config, "0.0.0.0:0".parse().unwrap());
+    connector.attach_static_channel(ironrdp::dvc::DrdynvcClient::new().with_dynamic_channel(
+        ironrdp::displaycontrol::client::DisplayControlClient::new(|_| Ok(Vec::new())),
+    ));
     while !connector.state.is_terminal() {
         if connector.should_perform_security_upgrade() {
             transport.upgrade().await?;
@@ -345,6 +368,7 @@ async fn run(
     client.busy.set(false);
     client.status.set("Connected");
     let mut held = BTreeSet::new();
+    let mut requested_size = (image.width(), image.height());
     loop {
         let outputs = futures::select! {
             frame = transport.pdu(&ironrdp::pdu::RDP_HINT).fuse() => {
@@ -379,7 +403,18 @@ async fn run(
                 _ => {}
             }
         }
-        let _keep = &cleanup;
+        // Retry an early resize after the Display Control capabilities arrive.
+        if let Some(size) = desired.get() {
+            if size != requested_size {
+                if let Some(frame) =
+                    stage.encode_resize(u32::from(size.0), u32::from(size.1), None, None)
+                {
+                    transport.write(&frame.map_err(|e| e.to_string())?).await?;
+                    requested_size = size;
+                }
+            }
+        }
+        let _keep = (&cleanup, &observer_callback);
     }
 }
 fn js_error(error: impl std::fmt::Debug) -> String {
@@ -468,6 +503,7 @@ fn input_events(input: Input, held: &mut BTreeSet<(u8, bool)>) -> Vec<FastPathIn
             y_position: y,
             number_of_wheel_rotation_units: delta,
         })],
+        Input::Resize => Vec::new(),
         Input::Release => std::mem::take(held)
             .into_iter()
             .map(|(code, extended)| {
@@ -572,4 +608,17 @@ fn scancode(code: &str) -> Option<(u8, bool)> {
         _ => return None,
     };
     Some((scan, extended))
+}
+
+// Display Control requires an even width and dimensions between 200 and 8192.
+// Hidden tiles have no size; keep their current desktop and connection alive.
+fn viewport_size(viewport: &web_sys::Element) -> Option<(u16, u16)> {
+    let width = viewport.client_width();
+    let height = viewport.client_height();
+    (width > 0 && height > 0).then(|| {
+        (
+            (width.clamp(200, 8192) as u16) & !1,
+            height.clamp(200, 8192) as u16,
+        )
+    })
 }

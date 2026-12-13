@@ -506,7 +506,7 @@
     "@@rules_rust+//crate_universe:extensions.bzl%crate": {
       "general": {
         "bzlTransitiveDigest": "r0F0P315LDqSFQ8ovJTFqnqNa2+8uQNDtluh0xktUaA=",
-        "usagesDigest": "3TsHj6rK7no64uGRPx1rYcbJ0SuieP/fQrUuk1JpsiU=",
+        "usagesDigest": "1XRuygUDG8w6gUEhYkuXZAZgiQaLHCRBKWqPYpf/ZG0=",
         "recordedInputs": [
           "ENV:CARGO_BAZEL_DEBUG \\0",
           "ENV:CARGO_BAZEL_GENERATOR_SHA256 \\0",

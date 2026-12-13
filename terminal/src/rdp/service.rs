@@ -34,20 +34,6 @@ struct Session {
     events: Mutex<Option<mpsc::Receiver<Event>>>,
 }
 
-fn sessions() -> &'static Mutex<HashMap<String, Arc<Session>>> {
-    static SESSIONS: OnceLock<Mutex<HashMap<String, Arc<Session>>>> = OnceLock::new();
-    SESSIONS.get_or_init(Default::default)
-}
-
-fn session(id: &str) -> Result<Arc<Session>, tonic::Status> {
-    sessions()
-        .lock()
-        .unwrap()
-        .get(id)
-        .cloned()
-        .ok_or_else(|| tonic::Status::not_found("RDP session closed"))
-}
-
 remote_fn_service::unary::declare_remote_fn!(
     OPEN,
     "rdp.open",
@@ -132,55 +118,6 @@ remote_fn_service::streaming::declare_remote_fn!(
     }
 );
 
-async fn run(
-    tcp: TcpStream,
-    request: OpenRequest,
-    mut commands: mpsc::Receiver<TransportCommand>,
-    tx: mpsc::Sender<Event>,
-) -> Result<(), String> {
-    let mut socket: Box<dyn Socket> = Box::new(tcp);
-    let mut upgraded = false;
-    let mut buf = vec![0; 32 * 1024];
-    // An abandoned open request must not leave a socket in the registry.
-    let attach_deadline = tokio::time::sleep(Duration::from_secs(30));
-    tokio::pin!(attach_deadline);
-    let mut active = false;
-    loop {
-        tokio::select! {
-            _ = tx.closed() => return Ok(()),
-            _ = &mut attach_deadline, if !active => return Err("RDP session was never started".into()),
-            command = commands.recv() => match command {
-                Some(TransportCommand::Write(data)) => {
-                    active = true;
-                    let bytes = BASE64_STANDARD.decode(data).map_err(|e| e.to_string())?;
-                    socket.write_all(&bytes).await.map_err(|e| e.to_string())?;
-                    socket.flush().await.map_err(|e| e.to_string())?;
-                }
-                Some(TransportCommand::UpgradeTls) if !upgraded => {
-                    let seen = Arc::new(Mutex::new(None));
-                    let config = tls_config(request.certificate_sha256.clone(), seen.clone())?;
-                    let name = ServerName::try_from(request.host.clone()).map_err(|e| e.to_string())?;
-                    match tokio::time::timeout(Duration::from_secs(10), TlsConnector::from(Arc::new(config)).connect(name, socket)).await {
-                        Ok(Ok(stream)) => { socket = Box::new(stream); upgraded = true; let _ = tx.send(Event::TlsReady).await; }
-                        result => {
-                            let fingerprint = seen.lock().unwrap().clone();
-                            if let Some(sha256) = fingerprint { let _ = tx.send(Event::Certificate { sha256 }).await; }
-                            return Err(match result { Ok(Err(e)) => e.to_string(), _ => "RDP TLS handshake timed out".into() });
-                        }
-                    }
-                }
-                Some(TransportCommand::UpgradeTls) => return Err("RDP transport already uses TLS".into()),
-                Some(TransportCommand::Close) | None => return Ok(()),
-            },
-            result = socket.read(&mut buf) => {
-                let size = result.map_err(|e| e.to_string())?;
-                if size == 0 { return Ok(()); }
-                if tx.send(Event::Data(BASE64_STANDARD.encode(&buf[..size]))).await.is_err() { return Ok(()); }
-            }
-        }
-    }
-}
-
 #[derive(Debug)]
 struct CertificateVerifier {
     default: Arc<dyn ServerCertVerifier>,
@@ -244,6 +181,55 @@ impl ServerCertVerifier for CertificateVerifier {
     }
 }
 
+async fn run(
+    tcp: TcpStream,
+    request: OpenRequest,
+    mut commands: mpsc::Receiver<TransportCommand>,
+    tx: mpsc::Sender<Event>,
+) -> Result<(), String> {
+    let mut socket: Box<dyn Socket> = Box::new(tcp);
+    let mut upgraded = false;
+    let mut buf = vec![0; 32 * 1024];
+    // An abandoned open request must not leave a socket in the registry.
+    let attach_deadline = tokio::time::sleep(Duration::from_secs(30));
+    tokio::pin!(attach_deadline);
+    let mut active = false;
+    loop {
+        tokio::select! {
+            _ = tx.closed() => return Ok(()),
+            _ = &mut attach_deadline, if !active => return Err("RDP session was never started".into()),
+            command = commands.recv() => match command {
+                Some(TransportCommand::Write(data)) => {
+                    active = true;
+                    let bytes = BASE64_STANDARD.decode(data).map_err(|e| e.to_string())?;
+                    socket.write_all(&bytes).await.map_err(|e| e.to_string())?;
+                    socket.flush().await.map_err(|e| e.to_string())?;
+                }
+                Some(TransportCommand::UpgradeTls) if !upgraded => {
+                    let seen = Arc::new(Mutex::new(None));
+                    let config = tls_config(request.certificate_sha256.clone(), seen.clone())?;
+                    let name = ServerName::try_from(request.host.clone()).map_err(|e| e.to_string())?;
+                    match tokio::time::timeout(Duration::from_secs(10), TlsConnector::from(Arc::new(config)).connect(name, socket)).await {
+                        Ok(Ok(stream)) => { socket = Box::new(stream); upgraded = true; let _ = tx.send(Event::TlsReady).await; }
+                        result => {
+                            let fingerprint = seen.lock().unwrap().clone();
+                            if let Some(sha256) = fingerprint { let _ = tx.send(Event::Certificate { sha256 }).await; }
+                            return Err(match result { Ok(Err(e)) => e.to_string(), _ => "RDP TLS handshake timed out".into() });
+                        }
+                    }
+                }
+                Some(TransportCommand::UpgradeTls) => return Err("RDP transport already uses TLS".into()),
+                Some(TransportCommand::Close) | None => return Ok(()),
+            },
+            result = socket.read(&mut buf) => {
+                let size = result.map_err(|e| e.to_string())?;
+                if size == 0 { return Ok(()); }
+                if tx.send(Event::Data(BASE64_STANDARD.encode(&buf[..size]))).await.is_err() { return Ok(()); }
+            }
+        }
+    }
+}
+
 fn tls_config(
     pin: Option<String>,
     seen: Arc<Mutex<Option<String>>>,
@@ -271,6 +257,20 @@ fn tls_config(
             }))
             .with_no_client_auth(),
     )
+}
+
+fn session(id: &str) -> Result<Arc<Session>, tonic::Status> {
+    sessions()
+        .lock()
+        .unwrap()
+        .get(id)
+        .cloned()
+        .ok_or_else(|| tonic::Status::not_found("RDP session closed"))
+}
+
+fn sessions() -> &'static Mutex<HashMap<String, Arc<Session>>> {
+    static SESSIONS: OnceLock<Mutex<HashMap<String, Arc<Session>>>> = OnceLock::new();
+    SESSIONS.get_or_init(Default::default)
 }
 
 #[cfg(test)]

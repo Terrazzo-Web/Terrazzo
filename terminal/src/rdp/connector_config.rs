@@ -1,5 +1,8 @@
+use ironrdp::connector::AudioPlaybackMode;
+use ironrdp::connector::BitmapConfig;
+use ironrdp::connector::Config as ConnectorConfig;
 use ironrdp::connector::Credentials;
-use ironrdp::connector::{self};
+use ironrdp::connector::DesktopSize;
 use ironrdp::pdu::gcc::ConnectionType;
 use ironrdp::pdu::gcc::KeyboardType;
 use ironrdp::pdu::rdp::capability_sets::MajorPlatformType;
@@ -8,12 +11,16 @@ use ironrdp::pdu::rdp::client_info::TimezoneInfo;
 
 use super::RdpConfig;
 
-// TODO: Document public functions. Use intention-revealing name as 'build' is too generic.
-// TODO: Justify where deprecated code is being used, there must be a really good reason to use deprecated stuff that will go out of support and break in future dependency upgrades
-// TODO: this connector::Config does implement clone but it is too big to be cheaply clonable, wrap it in an Arc/Rc before cloning if we clone it a lot.
-#[allow(deprecated)]
-pub fn build(config: &RdpConfig) -> connector::Config {
-    connector::Config {
+/// Builds the TLS-only XRDP configuration, moved once into the connector without cloning.
+///
+/// IronRDP has no Default/builder for this Config. Its struct literal still requires the
+/// deprecated audio boolean; the replacement audio_playback_mode explicitly disables audio.
+#[expect(
+    deprecated,
+    reason = "IronRDP Config literals must initialize the legacy audio field"
+)]
+pub fn create_connector_config(config: &RdpConfig) -> ConnectorConfig {
+    ConnectorConfig {
         credentials: Credentials::UsernamePassword {
             username: config.username.clone(),
             password: config.password.clone(),
@@ -29,12 +36,12 @@ pub fn build(config: &RdpConfig) -> connector::Config {
         connection_type: ConnectionType::Lan,
         ime_file_name: String::new(),
         dig_product_id: String::new(),
-        desktop_size: connector::DesktopSize {
+        desktop_size: DesktopSize {
             width: 1280,
             height: 720,
         },
         monitor_layout: None,
-        bitmap: Some(connector::BitmapConfig {
+        bitmap: Some(BitmapConfig {
             lossy_compression: false,
             color_depth: 32,
             codecs: Default::default(),
@@ -45,12 +52,12 @@ pub fn build(config: &RdpConfig) -> connector::Config {
         client_dir: "C:\\Windows\\System32\\mstscax.dll".to_owned(),
 
         platform: MajorPlatformType::UNIX,
-        enable_server_pointer: false, // Disable custom pointers (there is no user interaction anyway).
+        enable_server_pointer: false, // Use the browser cursor until custom cursors are supported.
         request_data: None,
         autologon: !config.password.is_empty(),
         enable_audio_playback: false,
         enable_audio_capture: false,
-        audio_playback_mode: None,
+        audio_playback_mode: Some(AudioPlaybackMode::Disabled),
         compression_type: None,
         pointer_software_rendering: true,
         multitransport_flags: None,

@@ -16,9 +16,7 @@ const_format = { workspace = true }
 dashmap = { workspace = true }
 flate2 = { workspace = true }
 futures = { workspace = true }
-getrandom02 = { workspace = true }
-getrandom03 = { workspace = true }
-getrandom04 = { workspace = true }
+getrandom = { workspace = true }
 hickory-client = { workspace = true }
 http-body-util = { workspace = true }
 humantime = { workspace = true }

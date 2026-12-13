@@ -22,18 +22,6 @@ pub struct RdpConfig {
     pub certificate_sha256: Option<String>,
 }
 
-impl Default for RdpConfig {
-    fn default() -> Self {
-        Self {
-            host: "localhost".into(),
-            port: 3389,
-            username: String::new(),
-            password: String::new(),
-            certificate_sha256: None,
-        }
-    }
-}
-
 impl Default for RdpConfigPtr {
     fn default() -> Self {
         RdpConfig::default().into()
@@ -50,5 +38,17 @@ impl serde::Serialize for RdpConfigPtr {
 impl<'de> serde::Deserialize<'de> for RdpConfigPtr {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         RdpConfig::deserialize(deserializer).map(Into::into)
+    }
+}
+
+impl Default for RdpConfig {
+    fn default() -> Self {
+        Self {
+            host: "localhost".into(),
+            port: 3389,
+            username: String::new(),
+            password: String::new(),
+            certificate_sha256: None,
+        }
     }
 }

@@ -33,6 +33,7 @@ use web_sys::ResizeObserver;
 use super::Input;
 use super::RdpClientPtr;
 use super::RdpConnectionStatus;
+use super::animation_frame::AnimationFrame;
 use super::draw::CanvasRenderer;
 use super::draw::canvas_error;
 use super::input_events::input_events;
@@ -95,6 +96,8 @@ struct DesktopSession {
     renderer: CanvasRenderer,
     held_keys: BTreeSet<(u8, bool)>,
     requested_size: (u16, u16),
+    pending_mouse: Option<Input>,
+    animation_frame: Option<AnimationFrame>,
 }
 
 impl DesktopSession {
@@ -125,7 +128,7 @@ impl DesktopSession {
             result.desktop_size.height,
         );
         let renderer = CanvasRenderer::new(canvas)?;
-        renderer.draw(&image)?;
+
         Ok(Self {
             transport,
             activation: result.activation_factory,
@@ -134,6 +137,8 @@ impl DesktopSession {
             renderer,
             held_keys: BTreeSet::new(),
             requested_size: (result.desktop_size.width, result.desktop_size.height),
+            pending_mouse: None,
+            animation_frame: None,
         })
     }
 
@@ -143,12 +148,28 @@ impl DesktopSession {
         viewport: &DesktopViewport,
     ) -> Result<(), String> {
         loop {
+            if self.animation_frame.is_none()
+                && (self.renderer.needs_paint() || self.pending_mouse.is_some())
+            {
+                self.animation_frame = Some(AnimationFrame::request()?);
+            }
             let outputs = futures::select! {
                 frame = self.transport.read_pdu(&RDP_HINT).fuse() => self.process_server_frame(&frame?)?,
                 event = input.next().fuse() => {
                     let Some(event) = event else { return Ok(()); };
-                    self.process_input(event)?
-                }
+                    self.queue_input(event)?
+                },
+                () = async {
+                    match &mut self.animation_frame {
+                        Some(frame) => frame.ready().await,
+                        None => futures::future::pending().await,
+                    }
+                }.fuse() => {
+                    self.animation_frame = None;
+                    let outputs = self.flush_mouse()?;
+                    self.renderer.draw(&self.image)?;
+                    outputs
+                },
             };
             for output in outputs {
                 if !self.handle_output(output).await? {
@@ -168,6 +189,25 @@ impl DesktopSession {
             .map_err(|e| e.to_string())
     }
 
+    /// Coalesces only movement; all other events flush it first to preserve ordering.
+    fn queue_input(&mut self, input: Input) -> Result<Vec<ActiveStageOutput>, String> {
+        let mut outputs = Vec::new();
+        for input in batch_input(&mut self.pending_mouse, input)
+            .into_iter()
+            .flatten()
+        {
+            outputs.extend(self.process_input(input)?);
+        }
+        Ok(outputs)
+    }
+
+    fn flush_mouse(&mut self) -> Result<Vec<ActiveStageOutput>, String> {
+        match self.pending_mouse.take() {
+            Some(input) => self.process_input(input),
+            None => Ok(Vec::new()),
+        }
+    }
+
     fn process_input(&mut self, input: Input) -> Result<Vec<ActiveStageOutput>, String> {
         let events = input_events(input, &mut self.held_keys);
         self.stage
@@ -178,7 +218,7 @@ impl DesktopSession {
     async fn handle_output(&mut self, output: ActiveStageOutput) -> Result<bool, String> {
         match output {
             ActiveStageOutput::ResponseFrame(frame) => self.transport.write(&frame).await?,
-            ActiveStageOutput::GraphicsUpdate(_) => self.renderer.draw(&self.image)?,
+            ActiveStageOutput::GraphicsUpdate(region) => self.renderer.invalidate(region),
             ActiveStageOutput::DeactivateAll => self.reactivate_desktop().await?,
             ActiveStageOutput::Terminate(_) => return Ok(false),
             _ => {}
@@ -218,7 +258,8 @@ impl DesktopSession {
         );
         self.image =
             DecodedImage::new(PixelFormat::RgbA32, desktop_size.width, desktop_size.height);
-        self.renderer.draw(&self.image)
+        self.renderer.reset();
+        Ok(())
     }
 
     async fn update_desktop_size(&mut self, viewport: &DesktopViewport) -> Result<(), String> {
@@ -292,4 +333,85 @@ fn viewport_size(viewport: &Element) -> Option<(u16, u16)> {
             height.clamp(200, 8192) as u16,
         )
     })
+}
+
+/// Keeps only consecutive moves; a non-move is emitted after the pending position.
+fn batch_input(pending: &mut Option<Input>, input: Input) -> [Option<Input>; 2] {
+    if matches!(input, Input::Mouse { button: None, .. }) {
+        *pending = Some(input);
+        [None, None]
+    } else {
+        [pending.take(), Some(input)]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mouse_moves_coalesce_without_crossing_clicks_or_keys() {
+        let mut pending = None;
+        for x in 0..100 {
+            assert!(
+                batch_input(
+                    &mut pending,
+                    Input::Mouse {
+                        x,
+                        y: 1,
+                        button: None
+                    }
+                )
+                .iter()
+                .all(Option::is_none)
+            );
+        }
+        let [movement, click] = batch_input(
+            &mut pending,
+            Input::Mouse {
+                x: 100,
+                y: 1,
+                button: Some((0, true)),
+            },
+        );
+        assert!(matches!(
+            movement,
+            Some(Input::Mouse {
+                x: 99,
+                button: None,
+                ..
+            })
+        ));
+        assert!(matches!(
+            click,
+            Some(Input::Mouse {
+                x: 100,
+                button: Some((0, true)),
+                ..
+            })
+        ));
+        assert!(pending.is_none());
+        batch_input(
+            &mut pending,
+            Input::Mouse {
+                x: 101,
+                y: 1,
+                button: None,
+            },
+        );
+        let [movement, key] = batch_input(
+            &mut pending,
+            Input::Key {
+                code: "KeyA".into(),
+                key: "a".into(),
+                pressed: true,
+            },
+        );
+        assert!(matches!(movement, Some(Input::Mouse { x: 101, .. })));
+        assert!(matches!(key, Some(Input::Key { pressed: true, .. })));
+        assert!(pending.is_none());
+        let [movement, release] = batch_input(&mut pending, Input::Release);
+        assert!(movement.is_none());
+        assert!(matches!(release, Some(Input::Release)));
+    }
 }

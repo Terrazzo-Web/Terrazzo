@@ -17,6 +17,7 @@ use super::RdpConfigPtr;
 use crate::frontend::remotes::Remote;
 use crate::tiles::id::TileId;
 
+mod animation_frame;
 mod draw;
 mod input_events;
 mod run;

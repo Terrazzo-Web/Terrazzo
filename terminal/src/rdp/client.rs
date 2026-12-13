@@ -44,6 +44,7 @@ use super::api;
 use crate::frontend::remotes::Remote;
 use crate::utils::ndjson::NdjsonBuffer;
 
+// TODO: Document the enum
 pub enum Input {
     Key {
         code: String,
@@ -63,29 +64,31 @@ pub enum Input {
     Resize,
     Release,
 }
-struct Inner {
+
+#[derive(Default)]
+struct RdpClientState {
     abort: RefCell<Option<AbortHandle>>,
     input: RefCell<Option<mpsc::UnboundedSender<Input>>>,
     generation: Cell<usize>,
     pending: RefCell<Option<(Remote, RdpConfigPtr, HtmlCanvasElement)>>,
 }
+
+// TODO: Add doc-comments for public types/structs/enums, public fields, public methods
 #[envelope(ptr = Rc)]
 pub struct RdpClient {
-    state: Inner,
+    state: RdpClientState,
     pub connected: XSignal<bool>,
     pub busy: XSignal<bool>,
+    // TODO: The status should be an enum with a From<> implementation that returns the XString representation for each to display.
     pub status: XSignal<XString>,
     pub certificate: XSignal<Option<String>>,
 }
+
 impl RdpClientPtr {
+    // TODO: Add doc-comments for public types/structs/enums, public fields, public methods
     pub fn new() -> Self {
         RdpClient {
-            state: Inner {
-                abort: RefCell::new(None),
-                input: RefCell::new(None),
-                generation: Cell::new(0),
-                pending: RefCell::new(None),
-            },
+            state: RdpClientState::default(),
             connected: XSignal::new("rdp-connected", false),
             busy: XSignal::new("rdp-connecting", false),
             status: XSignal::new("rdp-status", XString::from("Disconnected")),
@@ -93,6 +96,8 @@ impl RdpClientPtr {
         }
         .into()
     }
+
+    // TODO: Add doc-comments for public types/structs/enums, public fields, public methods
     pub fn stop(&self) {
         self.state.generation.set(self.state.generation.get() + 1);
         if let Some(abort) = self.state.abort.borrow_mut().take() {
@@ -103,11 +108,15 @@ impl RdpClientPtr {
         self.busy.set(false);
         self.status.set("Disconnected");
     }
+
+    // TODO: Add doc-comments for public types/structs/enums, public fields, public methods
     pub fn input(&self, input: Input) {
         if let Some(sender) = self.state.input.borrow().as_ref() {
             let _ = sender.unbounded_send(input);
         }
     }
+
+    // TODO: Add doc-comments for public types/structs/enums, public fields, public methods
     pub fn start(&self, remote: Remote, config: RdpConfigPtr, canvas: HtmlCanvasElement) {
         self.stop();
         self.certificate.set(None);
@@ -137,6 +146,8 @@ impl RdpClientPtr {
             }
         });
     }
+
+    // TODO: Add doc-comments for public types/structs/enums, public fields, public methods
     pub fn certificate_target(&self) -> String {
         self.state
             .pending
@@ -145,6 +156,8 @@ impl RdpClientPtr {
             .map(|(_, config, _)| format!("{}:{}", config.host, config.port))
             .unwrap_or_default()
     }
+
+    // TODO: Add doc-comments for public types/structs/enums, public fields, public methods
     pub fn trust(&self, tile: crate::tiles::id::TileId) {
         let Some(pin) = self.certificate.get_value_untracked() else {
             return;
@@ -171,6 +184,7 @@ impl RdpClientPtr {
     }
 }
 
+// TODO: Split Transport to client/transport.rs
 struct Transport {
     remote: Remote,
     id: String,
@@ -180,7 +194,9 @@ struct Transport {
     bytes: Vec<u8>,
     certificate: XSignal<Option<String>>,
 }
+
 impl Transport {
+    // TODO: add doc-comment and use intention-revealing name
     async fn event(&mut self) -> Result<api::Event, String> {
         loop {
             if let Some(event) = self.events.pop_front() {
@@ -197,6 +213,8 @@ impl Transport {
             }
         }
     }
+
+    // TODO: add doc-comment and use intention-revealing name
     async fn more(&mut self) -> Result<(), String> {
         match self.event().await? {
             api::Event::Data(data) => {
@@ -215,6 +233,8 @@ impl Transport {
             _ => Err("RDP transport closed".into()),
         }
     }
+
+    // TODO: add doc-comment
     async fn pdu(&mut self, hint: &dyn ironrdp::pdu::PduHint) -> Result<Vec<u8>, String> {
         loop {
             if let Some((matching, length)) =
@@ -234,6 +254,8 @@ impl Transport {
             self.more().await?;
         }
     }
+
+    // TODO: add doc-comment
     async fn write(&self, bytes: &[u8]) -> Result<(), String> {
         if bytes.is_empty() {
             return Ok(());
@@ -246,6 +268,8 @@ impl Transport {
         .await
         .map_err(|e| e.to_string())
     }
+
+    // TODO: add doc-comment
     async fn step(
         &mut self,
         sequence: &mut dyn ironrdp::connector::Sequence,
@@ -261,6 +285,8 @@ impl Transport {
             .map_err(|e| e.to_string())?;
         self.write(output.filled()).await
     }
+
+    // TODO: add doc-comment
     async fn upgrade(&mut self) -> Result<(), String> {
         if !self.bytes.is_empty() {
             return Err("Unexpected bytes before TLS upgrade".into());
@@ -283,6 +309,9 @@ impl Transport {
         }
     }
 }
+
+// TODO: Split run to client/run.rs
+// TODO: This method is too long. You need to split it into logical sub-units
 async fn run(
     remote: Remote,
     config: RdpConfigPtr,
@@ -404,6 +433,7 @@ async fn run(
             }
         };
         for output in outputs {
+            // TODO: Nesting levels are too deep. Split implementation of each ActiveStageOutput case to a different function
             match output {
                 ActiveStageOutput::ResponseFrame(frame) => transport.write(&frame).await?,
                 ActiveStageOutput::GraphicsUpdate(_) => draw(&canvas, &context, &image)?,
@@ -413,6 +443,7 @@ async fn run(
                     while !sequence.state().is_terminal() {
                         transport.step(&mut sequence).await?;
                     }
+                    // TODO: import, don't fully qualify
                     if let ironrdp::connector::connection_activation::ConnectionActivationState::Finalized { desktop_size, share_id, enable_server_pointer, pointer_software_rendering, static_channel_chunk_size, drawing_orders_color_depth, .. } = sequence.connection_activation_state() {
                         if !stage.reactivate(sequence.io_channel_id(), sequence.user_channel_id(), share_id, enable_server_pointer, pointer_software_rendering, static_channel_chunk_size) { return Err("Invalid RDP channel size".into()); }
                         depth = drawing_orders_color_depth;
@@ -436,9 +467,12 @@ async fn run(
         let _keep = (&cleanup, &observer_callback);
     }
 }
+
 fn js_error(error: impl std::fmt::Debug) -> String {
     format!("Canvas error: {error:?}")
 }
+
+// TODO: Split run to client/draw.rs
 fn draw(
     canvas: &HtmlCanvasElement,
     context: &CanvasRenderingContext2d,
@@ -457,7 +491,9 @@ fn draw(
     context.put_image_data(&image, 0.0, 0.0).map_err(js_error)
 }
 
+// TODO: move to client/input_events.rs
 fn input_events(input: Input, held: &mut BTreeSet<(u8, bool)>) -> Vec<FastPathInputEvent> {
+    // TODO: Split implementation of each ActiveStageOutput case to a different function
     match input {
         Input::Key { code, key, pressed } => {
             if let Some((code, extended)) = scancode(&code) {
@@ -539,6 +575,8 @@ fn input_events(input: Input, held: &mut BTreeSet<(u8, bool)>) -> Vec<FastPathIn
             .collect(),
     }
 }
+
+// TODO: Move to client/scancode.rs and document this function
 fn scancode(code: &str) -> Option<(u8, bool)> {
     let (scan, extended) = match code {
         "Escape" => (1, false),

@@ -73,6 +73,7 @@ trz-gateway-client = { version = "0.2.31", path = "remote/client" }
 trz-gateway-common = { version = "0.2.31", path = "remote/common" }
 trz-gateway-server = { version = "0.2.31", path = "remote/server" }
 
+// TODO: Is Renovate going to auto-upgrade these deps? How do we teach it that we do need each version explicitly? And are you use we need each version, not just the latest version???
 getrandom02 = { package = "getrandom", version = "0.2", features = ["js"] }
 getrandom03 = { package = "getrandom", version = "0.3", features = ["wasm_js"] }
 getrandom04 = { package = "getrandom", version = "0.4", features = ["wasm_js"] }

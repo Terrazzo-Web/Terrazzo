@@ -1,5 +1,3 @@
-use super::RdpConfig;
-
 use ironrdp::connector::Credentials;
 use ironrdp::connector::{self};
 use ironrdp::pdu::gcc::ConnectionType;
@@ -8,6 +6,11 @@ use ironrdp::pdu::rdp::capability_sets::MajorPlatformType;
 use ironrdp::pdu::rdp::client_info::PerformanceFlags;
 use ironrdp::pdu::rdp::client_info::TimezoneInfo;
 
+use super::RdpConfig;
+
+// TODO: Document public functions. Use intention-revealing name as 'build' is too generic.
+// TODO: Justify where deprecated code is being used, there must be a really good reason to use deprecated stuff that will go out of support and break in future dependency upgrades
+// TODO: this connector::Config does implement clone but it is too big to be cheaply clonable, wrap it in an Arc/Rc before cloning if we clone it a lot.
 #[allow(deprecated)]
 pub fn build(config: &RdpConfig) -> connector::Config {
     connector::Config {

@@ -71,8 +71,10 @@ pub fn rdp(tile: TilePtr) -> XElement {
     )
 }
 
+// TODO: use intentio revealing names
 type Connect = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
 
+// TODO: use intentio revealing names, 'Field' is too generic. The fields in the Fields struct are good, e.g. it is clear that the host is the hostname to connect the RDP client to.
 #[derive(Clone)]
 struct Fields {
     host: ElementCapture<HtmlInputElement>,
@@ -81,6 +83,7 @@ struct Fields {
     password: ElementCapture<HtmlInputElement>,
     original: RdpConfigPtr,
 }
+
 impl Fields {
     fn read(&self) -> Result<RdpConfigPtr, &'static str> {
         let host = self.host.with(|e| e.value().trim().to_owned());
@@ -107,6 +110,7 @@ impl Fields {
     }
 }
 
+// TODO: move to ui/settings.rs
 #[autoclone]
 #[html]
 #[template(tag = div)]
@@ -236,11 +240,13 @@ fn settings(
 fn is_saving(#[signal] saving: bool) -> XAttributeValue {
     saving.then_some("disabled")
 }
+
 #[html]
 #[template(tag = span)]
 fn save_status(#[signal] status: XString) -> XElement {
     tag(class = style::STATUS, role = "status", "{status}")
 }
+
 #[template(wrap = true)]
 fn save_title(#[signal] status: XString) -> XAttributeValue {
     if status.is_empty() {
@@ -250,6 +256,7 @@ fn save_title(#[signal] status: XString) -> XAttributeValue {
     }
 }
 
+// TODO: move to ui/connection_control.rs
 #[html]
 #[template(tag = button)]
 fn connection_control(
@@ -332,6 +339,7 @@ fn certificate_prompt(
     )
 }
 
+// TODO: move to ui/desktop.rs
 #[autoclone]
 #[html]
 #[template(tag = canvas)]
@@ -415,6 +423,7 @@ fn desktop(canvas: ElementCapture<HtmlCanvasElement>, client: RdpClientPtr) -> X
         },
     )
 }
+
 fn coordinates(canvas: &ElementCapture<HtmlCanvasElement>, x: i32, y: i32) -> (u16, u16) {
     canvas.with(|canvas| {
         let rect = canvas.get_bounding_client_rect();

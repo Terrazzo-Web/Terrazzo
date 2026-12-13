@@ -33,10 +33,12 @@ struct Session {
     commands: mpsc::Sender<TransportCommand>,
     events: Mutex<Option<mpsc::Receiver<Event>>>,
 }
-static SESSIONS: OnceLock<Mutex<HashMap<String, Arc<Session>>>> = OnceLock::new();
+
 fn sessions() -> &'static Mutex<HashMap<String, Arc<Session>>> {
+    static SESSIONS: OnceLock<Mutex<HashMap<String, Arc<Session>>>> = OnceLock::new();
     SESSIONS.get_or_init(Default::default)
 }
+
 fn session(id: &str) -> Result<Arc<Session>, tonic::Status> {
     sessions()
         .lock()
@@ -185,6 +187,7 @@ struct CertificateVerifier {
     pin: Option<String>,
     seen: Arc<Mutex<Option<String>>>,
 }
+
 impl ServerCertVerifier for CertificateVerifier {
     fn verify_server_cert(
         &self,
@@ -215,6 +218,7 @@ impl ServerCertVerifier for CertificateVerifier {
         }
         result
     }
+
     fn verify_tls12_signature(
         &self,
         message: &[u8],
@@ -224,6 +228,7 @@ impl ServerCertVerifier for CertificateVerifier {
         self.default
             .verify_tls12_signature(message, cert, signature)
     }
+
     fn verify_tls13_signature(
         &self,
         message: &[u8],
@@ -233,10 +238,12 @@ impl ServerCertVerifier for CertificateVerifier {
         self.default
             .verify_tls13_signature(message, cert, signature)
     }
+
     fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
         self.default.supported_verify_schemes()
     }
 }
+
 fn tls_config(
     pin: Option<String>,
     seen: Arc<Mutex<Option<String>>>,

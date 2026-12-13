@@ -13,7 +13,7 @@ pub(super) fn matching_lines(text: &str, input: &str, limit: usize) -> Vec<Searc
     let mut offset = 0;
     let mut matches = vec![];
     for (index, raw) in lines.iter().enumerate() {
-        let line = raw.trim_end_matches('\n').trim_end_matches('\r');
+        let line = raw.trim_end_matches(['\n', '\r']);
         if let Some(column) = line.find(input) {
             let anchor = offset + line[..column].encode_utf16().count();
             let head = anchor + input.encode_utf16().count();
@@ -27,7 +27,7 @@ pub(super) fn matching_lines(text: &str, input: &str, limit: usize) -> Vec<Searc
                 context_start: start + 1,
                 context: lines[start..(index + 3).min(lines.len())]
                     .iter()
-                    .map(|line| Arc::from(line.trim_end_matches('\n').trim_end_matches('\r')))
+                    .map(|line| Arc::from(line.trim_end_matches(['\n', '\r'])))
                     .collect(),
                 cursor: CursorPosition { anchor, head },
             });

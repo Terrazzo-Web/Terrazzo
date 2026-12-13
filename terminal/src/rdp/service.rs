@@ -25,6 +25,8 @@ use super::api::Event;
 use super::api::OpenRequest;
 use super::api::TransportCommand;
 use crate::backend::client_service::remote_fn_service;
+use crate::metrics::backend::MeteredStream as _;
+use crate::metrics::backend::gauge;
 
 trait Socket: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> Socket for T {}
@@ -115,6 +117,7 @@ remote_fn_service::streaming::declare_remote_fn!(
             let (mut rx, guard) = state?;
             Ok::<_, tonic::Status>(rx.recv().await.map(|event| (event, Ok((rx, guard)))))
         })
+        .meter(gauge!(RdpSessions))
     }
 );
 

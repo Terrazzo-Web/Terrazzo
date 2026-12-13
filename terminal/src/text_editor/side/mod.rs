@@ -52,6 +52,11 @@ pub enum SvnItem<R = opaque::OpaqueNotifyRegistration> {
     },
     #[cfg_attr(not(feature = "diagnostics"), serde(rename = "F"))]
     File { metadata: Arc<FileMetadata> },
+    /// A file containing search matches, never a filesystem folder.
+    SearchFile {
+        metadata: Arc<FileMetadata>,
+        matches: Arc<Vec<super::search::SearchMatch>>,
+    },
 }
 
 pub mod opaque {
@@ -154,6 +159,9 @@ impl<R> std::fmt::Debug for SideViewNode<R> {
                     .into_iter()
                     .collect::<std::collections::BTreeMap<_, _>>();
                 f.debug_tuple("Folder").field(&sorted_folder).finish()
+            }
+            SvnItem::SearchFile { metadata, .. } => {
+                f.debug_tuple("SearchFile").field(&metadata.name).finish()
             }
             SvnItem::File { metadata } => f.debug_tuple("File").field(&metadata.name).finish(),
         }

@@ -103,6 +103,9 @@ fn show_side_view_node(
         SvnItem::Folder { folder, notify: _ } => {
             show_side_view_folder(manager, path, name, &side_view.properties, folder)
         }
+        SvnItem::SearchFile { metadata, matches } => {
+            show_search_file(manager, path, &side_view.properties, metadata, matches)
+        }
         SvnItem::File { metadata, .. } => {
             show_side_view_file(manager, path, &side_view.properties, metadata)
         }
@@ -233,6 +236,83 @@ fn show_side_view_file(
         ),
         close_icon(manager, path, RemoveBehavior::Hard),
     )
+}
+
+#[html]
+fn show_search_file(
+    manager: &Ptr<TextEditorManager>,
+    path: &FilePath<Arc<Path>>,
+    properties: &SvnProperties,
+    metadata: &FileMetadata,
+    matches: &Arc<Vec<crate::text_editor::search::SearchMatch>>,
+) -> XElement {
+    details(
+        class = style::SEARCH_FILE,
+        class = "side-view-search-file",
+        open = "open",
+        summary(show_side_view_file(manager, path, properties, metadata)),
+        ul(matches
+            .iter()
+            .map(|matched| search_match(manager, path, metadata, matched))..),
+    )
+}
+
+#[autoclone]
+#[html]
+fn search_match(
+    manager: &Ptr<TextEditorManager>,
+    path: &FilePath<Arc<Path>>,
+    metadata: &FileMetadata,
+    matched: &crate::text_editor::search::SearchMatch,
+) -> XElement {
+    let line = matched.line;
+    let text = &matched.text;
+    let query = manager.search.query.get_value_untracked();
+    let preview = crate::text_editor::search::state::SearchPreview {
+        name: metadata.name.clone(),
+        query: query.clone(),
+        matched: matched.clone(),
+    };
+    let cursor = matched.cursor;
+    li(button(
+        class = style::SEARCH_MATCH,
+        class = "side-view-search-match",
+        r#type = "button",
+        data_line = line.to_string(),
+        keydown = move |event: web_sys::KeyboardEvent| {
+            autoclone!(manager);
+            if event.key() == "Escape" {
+                manager.search.preview.force(None);
+            }
+        },
+        mouseenter = move |_| {
+            autoclone!(manager, preview);
+            manager.search.preview.force(Some(preview.clone()));
+        },
+        mouseleave = move |_| {
+            autoclone!(manager);
+            manager.search.preview.force(None);
+        },
+        focus = move |_| {
+            autoclone!(manager, preview);
+            manager.search.preview.force(Some(preview.clone()));
+        },
+        blur = move |_| {
+            autoclone!(manager);
+            manager.search.preview.force(None);
+        },
+        click = move |_| {
+            autoclone!(manager, path);
+            manager.search.preview.force(None);
+            manager.search.selection.force(Some((path.clone(), cursor)));
+            manager.path.file.force(path.file.clone());
+        },
+        span(class = style::MATCH_LINE_NUMBER, "{line}"),
+        span(
+            class = style::MATCH_TEXT,
+            crate::text_editor::search::ui::previews::highlight(text, &query),
+        ),
+    ))
 }
 
 #[template(wrap = true)]

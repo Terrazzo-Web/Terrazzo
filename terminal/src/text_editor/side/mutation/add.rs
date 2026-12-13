@@ -70,7 +70,7 @@ fn parse_folder(
         Some(node) => {
             let (folder, notify) = match &node.item {
                 SvnItem::Folder { folder, notify } => (folder.clone(), notify.clone()),
-                SvnItem::File { metadata: _ } => {
+                SvnItem::File { .. } | SvnItem::SearchFile { .. } => {
                     (Default::default(), manager.watch_side_view_folder(path))
                 }
             };

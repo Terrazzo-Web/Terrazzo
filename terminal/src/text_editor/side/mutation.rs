@@ -139,7 +139,7 @@ pub fn filter_active_folder_content(
                         notify: notify.clone(),
                     },
                 }),
-                SvnItem::File { .. } => child.clone(),
+                SvnItem::File { .. } | SvnItem::SearchFile { .. } => child.clone(),
             };
             new_folder.insert(name.clone(), child);
         }
@@ -167,7 +167,7 @@ fn remove_displayed(folder: Arc<SideViewList>) -> Arc<SideViewList> {
                     notify: notify.clone(),
                 },
             }),
-            SvnItem::File { .. } => child.clone(),
+            SvnItem::File { .. } | SvnItem::SearchFile { .. } => child.clone(),
         };
         new_folder.insert(name.clone(), child);
     }

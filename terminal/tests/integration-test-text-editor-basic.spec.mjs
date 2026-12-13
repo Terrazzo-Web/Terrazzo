@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -8,6 +10,7 @@ import {
     createCommittedReadme,
     createFolderTree,
     createTempFile,
+    createTempDir,
     editorFindShortcut,
     getCodeMirrorContent,
     getCodeMirrorSearchPanel,
@@ -267,6 +270,54 @@ test.describe('Text editor basic', () => {
             ['alpha line', 'bravo remembered line', 'charlie line'].join('\n'),
         );
         await expect.poll(async () => readFile(secondPath, 'utf8'), { timeout: 10 * SECOND }).toBe('Second file');
+    });
+
+    test('shows Tantivy file results with exact matching rows and hover context', async ({ page }) => {
+        test.setTimeout(60 * SECOND);
+        const baseDir = await createTempDir();
+        await promisify(execFile)('git', ['init', '--quiet'], { cwd: baseDir });
+        const lines = [
+            '// 🦀 context above',
+            'struct Settings {',
+            '    certificate_sha256: String,',
+            '    host: String,',
+            '}',
+            '// context below',
+            'let certificate_sha256 = None;',
+        ];
+        await writeFile(path.join(baseDir, 'settings.rs'), lines.join('\r\n'));
+        await writeFile(path.join(baseDir, 'unrelated.rs'), 'let host = localhost;\n');
+        await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+        await setBasePath(page, baseDir, 'settings.rs');
+        await page.locator('.text-editor-search-toggle').click();
+        await page.locator('.text-editor-search-input').fill('certificate_sha256');
+        // Search currently runs on keydown after a short debounce.
+        await page.locator('.text-editor-search-input').press('Enter');
+        const file = page.locator('.side-view-search-file').filter({ hasText: 'settings.rs' });
+        await expect(file).toBeVisible({ timeout: 20 * SECOND });
+        await expect(page.locator('.side-view [data-file-path="unrelated.rs"]')).toHaveCount(0);
+        await expect(page.locator('.side-view [data-folder-path="settings.rs"]')).toHaveCount(0);
+        const matches = file.locator('.side-view-search-match');
+        await expect(matches).toHaveCount(2);
+        await expect(matches.nth(0)).toHaveText('3certificate_sha256: String,');
+        await expect(matches.nth(1)).toHaveText('7let certificate_sha256 = None;');
+        await expect(matches.filter({ hasText: 'host: String' })).toHaveCount(0);
+        await matches.nth(0).hover();
+        const preview = page.locator('.search-match-preview');
+        await expect(preview).toBeVisible();
+        await expect(preview.locator('code')).toHaveCount(5);
+        await expect(preview.locator('mark')).toHaveText(['certificate_sha256']);
+        await expect(preview).toContainText('// 🦀 context above');
+        await expect(preview).toContainText('    host: String,');
+        await expect(preview).not.toContainText('// context below');
+        await page.locator('.text-editor-search-input').hover();
+        await expect(preview).toBeHidden();
+        await matches.nth(1).click();
+        await expect(getCodeMirrorContent(page).locator('.cm-line')).toHaveText(lines);
+        await expect(matches).toHaveCount(2);
+        await expect.poll(async () => page.locator('.cm-activeLine').innerText()).toBe('let certificate_sha256 = None;');
+        await file.locator('summary').click({ position: { x: 4, y: 8 } });
+        await expect(matches.nth(0)).toBeHidden();
     });
 
     test('finds text in the editor and selects the matching row', async ({ page }) => {

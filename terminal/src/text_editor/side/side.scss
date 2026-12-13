@@ -90,3 +90,60 @@ div.side {
         opacity: 80%;
     }
 }
+
+details.search-file {
+    > summary {
+        display: flex;
+        align-items: baseline;
+        cursor: pointer;
+
+        &::before {
+            content: '▸';
+            width: 12px;
+            flex-shrink: 0;
+        }
+
+        > div {
+            flex: 1;
+            min-width: 0;
+        }
+    }
+
+    &[open] > summary::before {
+        content: '▾';
+    }
+
+    > ul {
+        margin-left: 12px !important;
+        border-left: 1px solid color-mix(in srgb, var(--color) 25%, transparent);
+    }
+}
+
+button.search-match {
+    display: flex;
+    width: 100%;
+    gap: 8px;
+    padding: 3px 6px;
+    border: 0;
+    text-align: left;
+    color: inherit;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover, &:focus-visible {
+        background: color-mix(in srgb, var(--link-color) 25%, var(--background-color));
+    }
+
+    .match-line-number {
+        opacity: 0.65;
+        flex: 0 0 3ch;
+        text-align: right;
+    }
+
+    .match-text {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}

@@ -1,0 +1,52 @@
+div.search-preview {
+    position: absolute;
+    z-index: 20;
+    top: 10px;
+    left: 10px;
+    max-width: calc(100% - 20px);
+    max-height: calc(100% - 20px);
+    overflow: auto;
+    pointer-events: none;
+    border: 1px solid color-mix(in srgb, var(--color) 30%, var(--background-color));
+    border-radius: 12px;
+    background: var(--background-color);
+    color: var(--color);
+    box-shadow: 0 8px 24px #0006;
+    padding-bottom: 8px;
+
+    .header {
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+        padding: 8px 12px;
+        margin-bottom: 8px;
+        border-bottom: 1px solid color-mix(in srgb, var(--color) 20%, var(--background-color));
+    }
+
+    .context-line {
+        display: flex;
+        gap: 12px;
+        padding: 2px 12px;
+
+        code {
+            white-space: pre;
+            font: inherit;
+        }
+    }
+
+    .matched-line {
+        background: color-mix(in srgb, var(--link-color) 25%, var(--background-color));
+    }
+
+    .line-number {
+        opacity: 0.65;
+        min-width: 3ch;
+        text-align: right;
+    }
+}
+
+mark.query-match {
+    color: inherit;
+    background: color-mix(in srgb, var(--link-color) 40%, var(--background-color));
+    border-radius: 2px;
+}

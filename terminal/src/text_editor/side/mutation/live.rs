@@ -33,6 +33,10 @@ pub fn live_side_view_rec(
                     file: file_path.into(),
                 }),
             },
+            SvnItem::SearchFile { metadata, matches } => SvnItem::SearchFile {
+                metadata: metadata.clone(),
+                matches: matches.clone(),
+            },
             SvnItem::File { metadata } => SvnItem::File {
                 metadata: metadata.clone(),
             },
@@ -53,6 +57,10 @@ pub fn stored_side_view_rec(node: &SideViewNode) -> Arc<SideViewNode<()>> {
                     Arc::new(active)
                 },
                 notify: (),
+            },
+            SvnItem::SearchFile { metadata, matches } => SvnItem::SearchFile {
+                metadata: metadata.clone(),
+                matches: matches.clone(),
             },
             SvnItem::File { metadata } => SvnItem::File {
                 metadata: metadata.clone(),

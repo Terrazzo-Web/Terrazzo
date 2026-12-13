@@ -21,14 +21,16 @@ use web_sys::HtmlInputElement;
 use web_sys::KeyboardEvent;
 
 use self::diagnostics::warn;
+use super::SearchResult;
 use super::state::EditorSearchState;
 use crate::api::client_address::ClientAddress;
 use crate::assets::icons;
-use crate::text_editor::fsio::FileMetadata;
 use crate::text_editor::manager::EditorState;
 use crate::text_editor::manager::TextEditorManager;
 use crate::text_editor::style;
 use crate::text_editor::ui::side_view;
+
+pub mod previews;
 
 impl TextEditorManager {
     #[autoclone]
@@ -43,6 +45,7 @@ impl TextEditorManager {
             img(
                 class = style::PATH_SELECTOR_ICON,
                 class = style::SEARCH_ICON,
+                class = "text-editor-search-toggle",
                 src = icons::search(),
                 click = move |_| {
                     autoclone!(manager, is_active, input);
@@ -85,6 +88,7 @@ fn search_selector_input(
             before_render = input.capture(),
             r#type = "text",
             class = style::PATH_SELECTOR_FIELD,
+            class = "text-editor-search-input",
             keydown = move |event: KeyboardEvent| {
                 autoclone!(manager, input, do_search);
                 if event.key() == "Escape" {
@@ -131,6 +135,8 @@ fn start_search(manager: &Ptr<TextEditorManager>, do_search: &Ptr<impl Fn()>) {
 }
 
 fn close_search(manager: &TextEditorManager) {
+    manager.search.preview.force(None);
+    manager.search.selection.force(None);
     manager.editor_state.update(|editor_state| {
         let EditorState::Search(EditorSearchState { prev, .. }) = editor_state else {
             return None;
@@ -201,10 +207,11 @@ async fn do_search_impl(
         return;
     };
     let input = input.with(|input| input.value());
+    manager.search.preview.force(None);
     manager.search.query.force(input.clone());
     let mut results = run_query(manager.remote.clone(), base.clone(), input).await;
     while let Some(results) = results.next().await {
-        let side_view = side_view::side_view(&manager, &base, &results);
+        let side_view = side_view::search_side_view(&manager, &base, &results);
         let batch = Batch::use_batch("update-search-results");
         manager.editor_state.update_mut(move |editor_state| {
             let EditorState::Search(search_state) = editor_state else {
@@ -227,7 +234,7 @@ async fn run_query(
     remote: ClientAddress,
     base: Arc<Path>,
     input: String,
-) -> impl Stream<Item = Vec<FileMetadata>> {
+) -> impl Stream<Item = Vec<SearchResult>> {
     let stream = match super::client::search(remote, base, input).await {
         Ok(stream) => stream.left_stream(),
         Err(error) => futures::stream::once(ready(Err(error))).right_stream(),
@@ -241,9 +248,12 @@ async fn run_query(
     })
 }
 
-fn failed_file_metadata(error: impl ToString) -> FileMetadata {
-    FileMetadata {
-        name: error.to_string().into(),
-        ..FileMetadata::default()
+fn failed_file_metadata(error: impl ToString) -> SearchResult {
+    SearchResult {
+        metadata: crate::text_editor::fsio::FileMetadata {
+            name: error.to_string().into(),
+            ..Default::default()
+        },
+        ..SearchResult::default()
     }
 }

@@ -221,7 +221,7 @@ async fn prune_side_view_rec(
                 notify: (),
             }
         }
-        item @ SvnItem::File { metadata: _ } => item.clone(),
+        item @ (SvnItem::File { .. } | SvnItem::SearchFile { .. }) => item.clone(),
     };
     let node = SideViewNode {
         properties: node.properties.clone(),

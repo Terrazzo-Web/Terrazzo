@@ -31,7 +31,7 @@ members = [
 resolver = "2"
 
 [workspace.package]
-version = "0.3.0"
+version = "0.3.1"
 authors = ["Lamparo <LamparoS@Pavy.one>"]
 edition = "2024"
 repository = "https://github.com/Terrazzo-Web/Terrazzo"
@@ -55,28 +55,28 @@ incremental = true       # Incremental compilation.
 opt-level = "s"
 
 [workspace.dependencies]
-autoclone = { version = "0.3.0", path = "utils/autoclone/autoclone" }
-nameth = { version = "0.3.0", path = "utils/nameth/nameth" }
-nameth-macro = { version = "0.3.0", path = "utils/nameth/nameth-macro" }
-terrazzo = { version = "0.3.0", path = "framework/terrazzo", default-features = false }
-terrazzo-build = { version = "0.3.0", path = "framework/build" }
-terrazzo-client = { version = "0.3.0", path = "framework/client" }
-terrazzo-css = { version = "0.3.0", path = "utils/css/css" }
-terrazzo-css-macro = { version = "0.3.0", path = "utils/css/macro" }
-terrazzo-css-shared = { version = "0.3.0", path = "utils/css/shared" }
-terrazzo-fixture = { version = "0.3.0", path = "utils/fixture" }
-terrazzo-macro = { version = "0.3.0", path = "framework/macro" }
-terrazzo-pty = { version = "0.3.0", path = "pty" }
-terrazzo-synctex = { version = "0.3.0", path = "utils/synctex/synctex" }
-terrazzo-synctex-sys = { version = "0.3.0", path = "utils/synctex/sys" }
-trz-gateway-client = { version = "0.3.0", path = "remote/client" }
-trz-gateway-common = { version = "0.3.0", path = "remote/common" }
-trz-gateway-server = { version = "0.3.0", path = "remote/server" }
+autoclone = { version = "0.3.1", path = "utils/autoclone/autoclone" }
+nameth = { version = "0.3.1", path = "utils/nameth/nameth" }
+nameth-macro = { version = "0.3.1", path = "utils/nameth/nameth-macro" }
+terrazzo = { version = "0.3.1", path = "framework/terrazzo", default-features = false }
+terrazzo-build = { version = "0.3.1", path = "framework/build" }
+terrazzo-client = { version = "0.3.1", path = "framework/client" }
+terrazzo-css = { version = "0.3.1", path = "utils/css/css" }
+terrazzo-css-macro = { version = "0.3.1", path = "utils/css/macro" }
+terrazzo-css-shared = { version = "0.3.1", path = "utils/css/shared" }
+terrazzo-fixture = { version = "0.3.1", path = "utils/fixture" }
+terrazzo-macro = { version = "0.3.1", path = "framework/macro" }
+terrazzo-pty = { version = "0.3.1", path = "pty" }
+terrazzo-synctex = { version = "0.3.1", path = "utils/synctex/synctex" }
+terrazzo-synctex-sys = { version = "0.3.1", path = "utils/synctex/sys" }
+trz-gateway-client = { version = "0.3.1", path = "remote/client" }
+trz-gateway-common = { version = "0.3.1", path = "remote/common" }
+trz-gateway-server = { version = "0.3.1", path = "remote/server" }
 
 # Enable the browser entropy backend for IronRDP -> picky/rsa -> getrandom 0.4.
 # The transitive crates are resolved automatically; this only unifies the missing feature.
 getrandom = { version = "0.4", features = ["wasm_js"] }
-ironrdp = { git = "https://github.com/Devolutions/IronRDP", rev = "0db28d5d2925fc6c4b2fbdb81d6d067d5f5a164f", default-features = false, features = [
+ironrdp = { version = "0.17.0", git = "https://github.com/Devolutions/IronRDP", rev = "0db28d5d2925fc6c4b2fbdb81d6d067d5f5a164f", default-features = false, features = [
   "connector",
   "core",
   "displaycontrol",

@@ -226,39 +226,37 @@ async fn tantivy_search(
     // Process files sequentially in Tantivy order, carrying a single preview budget.
     let content_matches = futures::stream::unfold(
         (content_paths.into_iter(), preview_limit),
-        move |(mut paths, remaining)| {
-            async move {
-                autoclone!(repo_root, base, input);
-                let path = paths.next()?;
-                let result = async {
-                    let Some(metadata) =
-                        process_index_path(repo_root.clone(), base, Ok(path.clone())).await?
-                    else {
-                        return Ok(None);
-                    };
-                    let matches = if remaining == 0 {
-                        vec![]
-                    } else {
-                        match tokio::fs::read_to_string(repo_root.join(path)).await {
-                            Ok(text) => previews::matching_lines(&text, &input, remaining),
-                            Err(error) => {
-                                debug!(%error, "Cannot read search preview");
-                                vec![]
-                            }
-                        }
-                    };
-                    Ok(Some(SearchResult {
-                        metadata,
-                        matches: Arc::new(matches),
-                    }))
-                }
-                .await;
-                let used = match &result {
-                    Ok(Some(result)) => result.matches.len(),
-                    _ => 0,
+        move |(mut paths, remaining)| async move {
+            autoclone!(repo_root, base, input);
+            let path = paths.next()?;
+            let result = async {
+                let Some(metadata) =
+                    process_index_path(repo_root.clone(), base, Ok(path.clone())).await?
+                else {
+                    return Ok(None);
                 };
-                Some((result, (paths, remaining - used)))
+                let matches = if remaining == 0 {
+                    vec![]
+                } else {
+                    match tokio::fs::read_to_string(repo_root.join(path)).await {
+                        Ok(text) => previews::matching_lines(&text, &input, remaining),
+                        Err(error) => {
+                            debug!(%error, "Cannot read search preview");
+                            vec![]
+                        }
+                    }
+                };
+                Ok(Some(SearchResult {
+                    metadata,
+                    matches: Arc::new(matches),
+                }))
             }
+            .await;
+            let used = match &result {
+                Ok(Some(result)) => result.matches.len(),
+                _ => 0,
+            };
+            Some((result, (paths, remaining - used)))
         },
     )
     .filter_map(|result: Result<Option<SearchResult>, SearchError>| ready(result.transpose()));
@@ -335,7 +333,8 @@ mod tests {
 
     use futures::TryStreamExt as _;
 
-    use super::{IndexSettings, search_impl};
+    use super::IndexSettings;
+    use super::search_impl;
 
     #[tokio::test]
     async fn temporary_git_repository_search_returns_only_matching_files_and_rows() {

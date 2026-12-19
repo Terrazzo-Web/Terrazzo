@@ -11,7 +11,8 @@ use terrazzo::prelude::diagnostics::warn;
 use terrazzo::prelude::*;
 use terrazzo::template;
 use terrazzo::widgets::resize_event::ResizeEvent;
-use terrazzo::widgets::sticky_node::{StickyScope, sticky_node};
+use terrazzo::widgets::sticky_node::StickyScope;
+use terrazzo::widgets::sticky_node::sticky_node;
 use wasm_bindgen::JsCast as _;
 use wasm_bindgen_futures::spawn_local;
 

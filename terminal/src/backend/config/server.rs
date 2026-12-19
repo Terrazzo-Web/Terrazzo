@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::ops::Deref;
 use std::sync::Arc;
 
@@ -5,6 +6,7 @@ use serde::Deserialize;
 use serde::Serialize;
 use trz_gateway_common::dynamic_config::DynamicConfig;
 use trz_gateway_common::p2p::credential::Credential;
+use trz_gateway_server::server::gateway_config::mtls::MtlsClient;
 use trz_gateway_server::server::gateway_config::mtls::MtlsConfigPtr;
 
 use super::types::ConfigTypes;
@@ -26,17 +28,10 @@ pub struct ServerConfig<T: ConfigTypes = RuntimeTypes> {
     /// The TCP ports to listen to.
     pub ports: T::Ports,
 
-    /// DNS hostname requiring mTLS; absent or empty disables it. Supports live updates.
+    /// Client CN and SHA-256 allowlists by DNS hostname. Supports live updates.
+    /// An empty map disables mTLS; an empty client list rejects all clients on that host.
     #[serde(default)]
-    pub mtls_host: T::MaybeString,
-
-    /// Required subject CN of the accepted client certificate when mtls_host is set.
-    #[serde(default)]
-    pub mtls_client_cn: T::MaybeString,
-
-    /// Required SHA-256 of the full DER client certificate (64 hex digits).
-    #[serde(default)]
-    pub mtls_client_sha256: T::MaybeString,
+    pub mtls: BTreeMap<String, Vec<MtlsClient>>,
 
     /// The shell command to run for new terminals.
     #[serde(rename = "terminal-shell", alias = "terminal_shell")]
@@ -111,11 +106,7 @@ pub struct ServerConfig<T: ConfigTypes = RuntimeTypes> {
 
 impl ServerConfig {
     pub(crate) fn mtls(&self) -> Option<MtlsConfigPtr> {
-        MtlsConfigPtr::from_settings(
-            self.mtls_host.as_deref(),
-            self.mtls_client_cn.as_deref().unwrap_or_default(),
-            self.mtls_client_sha256.as_deref().unwrap_or_default(),
-        )
+        MtlsConfigPtr::from_hosts(&self.mtls)
     }
 }
 

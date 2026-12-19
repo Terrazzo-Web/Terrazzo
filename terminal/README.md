@@ -55,25 +55,33 @@ config reloads apply to subsequent requests. A value of zero returns empty lists
 max_files_list = 2000
 ```
 
+Config files use JSON for `.json`, YAML for `.yaml` or `.yml`, and TOML for
+`.toml`. Extension matching ignores case; filenames with other extensions or no
+extension use TOML. Reading and saving use the same format.
+
 ## Client certificate authentication
 
-To require mTLS on one hostname, add these fields to the existing `[server]` section:
+Configure each protected hostname with a list of accepted client certificates:
 
 ```toml
-mtls_host = "mtls.terrazzo.pavy.one"
-mtls_client_cn = "YOUR_CLIENT_CERT_CN"
-mtls_client_sha256 = "8f3a7c92d4e6b105f8a2c9d37e4b601a5c8f2d93b7e164a0c6d9f3b825e71a4c"
+[server.mtls]
+"mtls.terrazzo.pavy.one" = [
+  { cn = "FIRST_CLIENT", sha256 = "8f3a7c92d4e6b105f8a2c9d37e4b601a5c8f2d93b7e164a0c6d9f3b825e71a4c" },
+  { cn = "SECOND_CLIENT", sha256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+]
+"other.example" = []
 ```
 
-An empty or omitted `mtls_host` disables mTLS. A nonempty hostname enables mTLS;
-an empty CN or an empty or malformed SHA-256 rejects every client certificate.
-The SHA-256 is computed over the entire DER-encoded client certificate; hexadecimal digits may
-be uppercase or lowercase and optionally colon-separated. The subject CN must
-match exactly. The client must prove possession of the certificate's private key.
-This pinning policy does not validate certificate expiry or a CA chain.
+An omitted or empty `server.mtls` map disables mTLS. An empty list rejects every
+client on that hostname. Both the CN and SHA-256 must match the same entry.
+The SHA-256 is computed over the entire DER-encoded client certificate; hexadecimal
+digits may be uppercase or lowercase and optionally colon-separated. The subject
+CN must match exactly. The client must prove possession of the certificate's
+private key. This pinning policy does not validate certificate expiry or a CA chain.
 
-Restart the gateway after changing these fields. Plaintext requests and requests
-using another TLS hostname cannot access the configured mTLS hostname.
+Changes apply live when configuration watching is enabled. Existing connections
+using an outdated allowlist must reconnect. Plaintext requests and requests using
+another TLS hostname cannot access a protected hostname.
 
 ## Standalone Linux and macOS downloads
 

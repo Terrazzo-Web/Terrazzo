@@ -55,6 +55,10 @@ config reloads apply to subsequent requests. A value of zero returns empty lists
 max_files_list = 2000
 ```
 
+Config files use JSON for `.json`, YAML for `.yaml` or `.yml`, and TOML for
+`.toml`. Extension matching ignores case; filenames with other extensions or no
+extension use TOML. Reading and saving use the same format.
+
 ## Client certificate authentication
 
 Configure each protected hostname with a list of accepted client certificates:

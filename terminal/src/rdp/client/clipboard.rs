@@ -39,6 +39,7 @@ struct Paste {
 }
 
 pub(super) enum Event {
+    Initialize,
     Ready,
     Formats(bool),
     Accepted(bool),
@@ -108,11 +109,14 @@ impl Clipboard {
         };
         let mut shortcut = None;
         let messages = match event {
+            Event::Initialize => {
+                self.offers.push_back(false);
+                Some(channel.initiate_copy(&[]))
+            }
             Event::Ready => {
                 self.ready = true;
-                self.offers.push_back(false);
                 let _ = self.sender.unbounded_send(Event::NextPaste);
-                Some(channel.initiate_copy(&[]))
+                None
             }
             Event::Formats(true) if self.current.is_none() => {
                 self.client.clipboard_text.set(None);
@@ -250,9 +254,11 @@ impl CliprdrBackend for Backend {
             .map_or(0, |performance| performance.now() as u64)
     }
 
-    fn on_ready(&mut self) {}
-    fn on_request_format_list(&mut self) {
+    fn on_ready(&mut self) {
         self.send(Event::Ready);
+    }
+    fn on_request_format_list(&mut self) {
+        self.send(Event::Initialize);
     }
     fn on_process_negotiated_capabilities(&mut self, _: ClipboardGeneralCapabilityFlags) {}
     fn on_remote_copy(&mut self, formats: &[ClipboardFormat]) {

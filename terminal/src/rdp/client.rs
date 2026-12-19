@@ -228,7 +228,15 @@ impl RdpClientPtr {
         let Some(window) = web_sys::window() else {
             return;
         };
-        let promise = window.navigator().clipboard().write_text(&text);
+        let clipboard = window.navigator().clipboard();
+        let value: &wasm_bindgen::JsValue = clipboard.as_ref();
+        if value.is_undefined() || value.is_null() {
+            self.clipboard_error.set(Some(
+                "This browser requires HTTPS to access the clipboard.".into(),
+            ));
+            return;
+        }
+        let promise = clipboard.write_text(&text);
         let client = self.clone();
         let generation = self.state.generation.get();
         spawn_local(async move {

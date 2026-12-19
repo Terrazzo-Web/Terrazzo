@@ -78,6 +78,7 @@ pub(super) fn desktop(canvas: ElementCapture<HtmlCanvasElement>, client: RdpClie
                         return; // Allow the trusted browser paste event to provide clipboard text.
                     }
                     "KeyC" | "KeyX" => {
+                        event.prevent_default();
                         client.clipboard_text.set(None);
                         client.input(Input::ClipboardShortcut {
                             code: if event.code() == "KeyC" {

@@ -18,6 +18,7 @@ use crate::frontend::remotes::Remote;
 use crate::tiles::id::TileId;
 
 mod animation_frame;
+mod clipboard;
 mod draw;
 mod input_events;
 mod run;
@@ -82,6 +83,10 @@ pub enum Input {
         /// Signed RDP wheel rotation units (120 per notch).
         delta: i16,
     },
+    /// Local text to advertise through CLIPRDR before issuing the remote paste shortcut.
+    Paste { text: String, shift: bool },
+    /// A browser copy/cut/paste shortcut translated to the remote Control modifier.
+    ClipboardShortcut { code: &'static str, shift: bool },
     /// Recheck the latest nonzero viewport dimensions.
     Resize,
     /// Release all tracked keys when the canvas loses focus.
@@ -108,6 +113,10 @@ pub struct RdpClient {
     pub status: XSignal<RdpConnectionStatus>,
     /// SHA-256 fingerprint awaiting explicit certificate trust.
     pub certificate: XSignal<Option<String>>,
+    /// Latest Unicode text offered by the remote clipboard.
+    pub clipboard_text: XSignal<Option<String>>,
+    /// Clipboard failures are recoverable and do not disconnect the desktop.
+    pub clipboard_error: XSignal<Option<XString>>,
 }
 
 impl RdpClientPtr {
@@ -119,6 +128,8 @@ impl RdpClientPtr {
             busy: XSignal::new("rdp-connecting", false),
             status: XSignal::new("rdp-status", RdpConnectionStatus::Disconnected),
             certificate: XSignal::new("rdp-certificate", None),
+            clipboard_text: XSignal::new("rdp-clipboard-text", None),
+            clipboard_error: XSignal::new("rdp-clipboard-error", None),
         }
         .into()
     }
@@ -195,6 +206,8 @@ impl RdpClientPtr {
             abort.abort();
         }
         self.state.input.borrow_mut().take();
+        self.clipboard_text.set(None);
+        self.clipboard_error.set(None);
         self.connected.set(false);
         self.busy.set(false);
         self.status.set(RdpConnectionStatus::Disconnected);
@@ -205,6 +218,28 @@ impl RdpClientPtr {
         if let Some(sender) = self.state.input.borrow().as_ref() {
             let _ = sender.unbounded_send(input);
         }
+    }
+
+    /// Copies cached remote text, also usable from an explicit browser user gesture.
+    pub fn copy_remote_text(&self) {
+        let Some(text) = self.clipboard_text.get_value_untracked() else {
+            return;
+        };
+        let Some(window) = web_sys::window() else {
+            return;
+        };
+        let promise = window.navigator().clipboard().write_text(&text);
+        let client = self.clone();
+        let generation = self.state.generation.get();
+        spawn_local(async move {
+            let result = wasm_bindgen_futures::JsFuture::from(promise).await;
+            if client.state.generation.get() != generation {
+                return;
+            }
+            client.clipboard_error.set(result.err().map(|_| {
+                "Clipboard access was denied. Click Copy remote text to try again.".into()
+            }));
+        });
     }
 
     /// Returns the host and port whose certificate is awaiting verification.

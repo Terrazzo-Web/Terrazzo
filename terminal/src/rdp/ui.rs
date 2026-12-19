@@ -49,6 +49,11 @@ pub fn rdp(tile: TilePtr) -> XElement {
             class = style::BODY,
             class = APP_COLLAPSIBLE_CONTENT,
             certificate_prompt(tile, client.clone(), client.certificate.clone()),
+            clipboard_prompt(
+                client.clone(),
+                client.clipboard_error.clone(),
+                client.clipboard_text.clone(),
+            ),
             div(
                 class = style::VIEWPORT,
                 desktop(canvas, client.clone()),
@@ -89,5 +94,30 @@ fn certificate_prompt(
             "Trust certificate and connect",
             click = move |_| client.trust(tile.id),
         ),
+    )
+}
+
+#[html]
+#[template(tag = div)]
+fn clipboard_prompt(
+    client: RdpClientPtr,
+    #[signal] error: Option<XString>,
+    #[signal] text: Option<String>,
+) -> XElement {
+    let Some(error) = error else {
+        return tag();
+    };
+    let copy = text.map(|_| {
+        button(
+            r#type = "button",
+            "Copy remote text",
+            click = move |_| client.copy_remote_text(),
+        )
+    });
+    tag(
+        class = style::CERTIFICATE,
+        role = "status",
+        span("{error}"),
+        copy..,
     )
 }

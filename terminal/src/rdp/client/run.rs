@@ -40,7 +40,9 @@ use super::draw::canvas_error;
 use super::input_events::input_events;
 use super::transport::Transport;
 use crate::frontend::remotes::Remote;
+use crate::rdp::OBFUSCATED_PREFIX;
 use crate::rdp::RdpConfigPtr;
+use crate::rdp::api::cleartext_password;
 use crate::rdp::connector_config::create_connector_config;
 
 /// Opens the node relay, activates RDP, then processes graphics and input until closure.
@@ -53,7 +55,14 @@ pub(super) async fn run(
 ) -> Result<(), String> {
     let mut transport = Transport::open(remote, &config, client.certificate.clone()).await?;
     let viewport = DesktopViewport::watch(&canvas, client)?;
-    let mut connector_config = create_connector_config(&config);
+    let password = if config.password.starts_with(OBFUSCATED_PREFIX) {
+        cleartext_password(config.password.clone())
+            .await
+            .unwrap_or_default()
+    } else {
+        config.password.clone()
+    };
+    let mut connector_config = create_connector_config(&config, password);
     if let Some((width, height)) = viewport.size() {
         connector_config.desktop_size = DesktopSize { width, height };
     }

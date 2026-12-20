@@ -212,7 +212,7 @@ async fn write_tree(path: &std::path::Path, tree: &Tiles) -> Result<(), TilesSta
 mod tests {
     use super::*;
 
-    #[cfg(feature = "rdp")]
+    #[cfg(feature = "rdp-server")]
     #[tokio::test]
     async fn rdp_config_survives_disk_round_trip() {
         use crate::rdp::RdpConfig;
@@ -221,11 +221,13 @@ mod tests {
 
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("tiles.json");
+        let hash = Some(b"server login hash".as_slice());
+        let password = crate::rdp::password::obfuscate("test-password", hash);
         let config = RdpConfig {
             host: "rdp.example".into(),
             port: 13389,
             username: "richard".into(),
-            password: "test-password".into(),
+            password: password.clone(),
             certificate_sha256: None,
         };
         let tree = Tiles::Tile(super::super::Tile {
@@ -244,6 +246,17 @@ mod tests {
         let restored: Tiles =
             serde_json::from_slice(&tokio::fs::read(&path).await.unwrap()).unwrap();
         assert_eq!(tree, restored);
+        let json = String::from_utf8(tokio::fs::read(&path).await.unwrap()).unwrap();
+        assert!(!json.contains("test-password"));
+        let Tiles::Tile(tile) = restored else {
+            panic!("expected tile")
+        };
+        let saved = &tile.app_config.rdp.as_ref().unwrap().password;
+        assert_eq!(saved, &password);
+        assert_eq!(
+            crate::rdp::password::cleartext(saved, hash),
+            "test-password"
+        );
     }
 
     #[cfg(feature = "text-editor")]

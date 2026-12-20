@@ -183,7 +183,6 @@
     "https://bcr.bazel.build/modules/rules_python/1.6.0/MODULE.bazel": "7e04ad8f8d5bea40451cf80b1bd8262552aa73f841415d20db96b7241bd027d8",
     "https://bcr.bazel.build/modules/rules_python/1.7.0/MODULE.bazel": "d01f995ecd137abf30238ad9ce97f8fc3ac57289c8b24bd0bf53324d937a14f8",
     "https://bcr.bazel.build/modules/rules_python/1.7.0/source.json": "028a084b65dcf8f4dc4f82f8778dbe65df133f234b316828a82e060d81bdce32",
-    "https://bcr.bazel.build/modules/rules_rust/0.76.0/MODULE.bazel": "6b3f0b75d502b5ff83541dc597badcd4e79d2717b465e6d788f74799a53413ea",
     "https://bcr.bazel.build/modules/rules_rust/0.76.1/MODULE.bazel": "01fbbca51fffef7b856ef7b8f5b76d676887f627f801eaa4785f25340eb5437f",
     "https://bcr.bazel.build/modules/rules_rust/0.76.1/source.json": "dc89b239363dd2f8128923c09e1bdee2268152907de83880edcb7f818887caf5",
     "https://bcr.bazel.build/modules/rules_rust_wasm_bindgen/0.76.1/MODULE.bazel": "d6022a06ca07d73128009be195519a878c28de6a75400fcbf81b6231dd6d215f",

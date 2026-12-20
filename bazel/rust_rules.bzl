@@ -340,8 +340,6 @@ def _mirror_sources_impl(ctx):
         inputs = ctx.files.asset_copy_targets + ctx.files.asset_link_targets,
         outputs = copied_files,
         command = "\n".join(lines),
-        # Absolute symlinks must be recreated for the current output base.
-        execution_requirements = {"no-cache": "1"},
     )
 
     return [
@@ -374,8 +372,6 @@ def _manifest_dir_env_impl(ctx):
         inputs = [manifest],
         outputs = [out],
         command = command,
-        # The environment file embeds the current output base's absolute path.
-        execution_requirements = {"no-cache": "1"},
     )
     return [DefaultInfo(files = depset([out]))]
 
@@ -410,8 +406,6 @@ def _link_assets_to_dir_impl(ctx):
         inputs = ctx.files.srcs,
         outputs = outputs,
         command = "\n".join(commands),
-        # Absolute symlinks must be recreated for the current output base.
-        execution_requirements = {"no-cache": "1"},
     )
 
     return [DefaultInfo(files = depset(outputs))]

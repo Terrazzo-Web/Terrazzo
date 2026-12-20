@@ -41,6 +41,7 @@ fn add_node_aux(
                 .ok_or(TilesStateError::DuplicateTileId(next_to))?;
             let new = Arc::new(Tiles::Tile(Tile {
                 id: new_id,
+                favorite: false,
                 app: match with_direction {
                     Direction::Horizontal | Direction::Vertical => node.app,
                     Direction::Tabbed => App::Default,

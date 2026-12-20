@@ -115,3 +115,8 @@ impl Drop for Maximized {
         self.host.remove();
     }
 }
+
+/// End imperative relocation before a Favorites ownership transaction.
+pub(crate) fn restore_all() {
+    MAXIMIZED.with_borrow_mut(|active| *active = None);
+}

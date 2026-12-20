@@ -7,6 +7,7 @@ use terrazzo::prelude::*;
 use terrazzo::template;
 use terrazzo::widgets::editable::editable;
 use terrazzo::widgets::resize_event::ResizeEvent;
+use terrazzo::widgets::sticky_node::StickyScope;
 use terrazzo::widgets::tabs::TabDescriptor;
 use terrazzo::widgets::tabs::TabsDescriptor;
 use terrazzo::widgets::tabs::TabsOptions;
@@ -126,6 +127,8 @@ impl TileTabsState {
         let pending_selection = Rc::new(Cell::new(None));
         let syncing_selection = Rc::new(Cell::new(false));
         let sync_selection = selected.add_subscriber(move |selected| {
+            let _scope = StickyScope::new();
+            crate::favorites::refresh();
             pending_selection.set(Some(selected));
             if syncing_selection.replace(true) {
                 return;

@@ -59,6 +59,7 @@ pub struct FloatingTile {
 pub struct Tile {
     pub id: TileId,
     pub app: XSignal<App>,
+    pub favorite: XSignal<bool>,
     pub app_config: XSignal<crate::tiles::app::AppConfig>,
     pub remote: XSignal<Remote>,
     pub title: XSignal<XString>,
@@ -87,11 +88,13 @@ fn transform(signals: &mut TileSignals, tile_tree_dto: &TilesDto) -> Tiles {
         TilesDto::Tile(TileDto {
             id,
             app,
+            favorite,
             app_config,
             remote,
             title,
         }) => {
             let ui_tile = if let Some(ui_tile) = signals.tile_ids.remove(id) {
+                ui_tile.favorite.set(*favorite);
                 ui_tile.app_config.set(app_config.clone());
                 ui_tile.app.set(*app);
                 ui_tile.remote.set(remote.clone());
@@ -100,6 +103,7 @@ fn transform(signals: &mut TileSignals, tile_tree_dto: &TilesDto) -> Tiles {
             } else {
                 Tile {
                     id: *id,
+                    favorite: XSignal::new("favorite", *favorite),
                     app: XSignal::new("app", *app),
                     app_config: XSignal::new("app-config", app_config.clone()),
                     remote: XSignal::new("remote", remote.clone()),
@@ -207,6 +211,7 @@ impl Default for Tiles {
         let id = TileId::first_tile_id();
         Tile {
             id,
+            favorite: XSignal::new("favorite", false),
             app: XSignal::new("app", App::default()),
             app_config: XSignal::new("app-config", Default::default()),
             remote: XSignal::new("remote", Remote::default()),

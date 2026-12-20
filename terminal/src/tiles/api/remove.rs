@@ -87,6 +87,7 @@ fn with_title(tree: &Tiles, title: Arc<str>) -> Arc<Tiles> {
     Arc::new(match tree {
         Tiles::Tile(tile) => Tiles::Tile(Tile {
             id: tile.id,
+            favorite: tile.favorite,
             app: tile.app,
             app_config: tile.app_config.clone(),
             remote: tile.remote.clone(),
@@ -213,6 +214,7 @@ mod tests {
     fn tile(id: TileId) -> Arc<Tiles> {
         Arc::new(Tiles::Tile(Tile {
             id,
+            favorite: false,
             app: App::Default,
             app_config: Default::default(),
             remote: Default::default(),

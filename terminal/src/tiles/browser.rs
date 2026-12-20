@@ -3,7 +3,8 @@ use std::any::Any;
 use std::rc::Rc;
 
 use super::api::Direction;
-use super::signals::{Tiles, TilesCmp};
+use super::signals::Tiles;
+use super::signals::TilesCmp;
 
 pub(super) fn watch(tree: TilesCmp<Rc<Tiles>>) -> Vec<Box<dyn Any>> {
     fn subscribe(node: &Tiles, tree: &TilesCmp<Rc<Tiles>>, subscriptions: &mut Vec<Box<dyn Any>>) {

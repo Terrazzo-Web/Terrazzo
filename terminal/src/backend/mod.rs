@@ -111,7 +111,7 @@ pub fn run_server() -> Result<(), RunServerError> {
         cli
     };
 
-    #[cfg(feature = "terminal")]
+    #[cfg(feature = "terminal-server")]
     if cli.action == Action::BackgroundTerminal {
         use crate::api::shared::terminal_schema::STREAMING_WINDOW_SIZE;
         return tokio::runtime::Runtime::new()
@@ -150,7 +150,7 @@ pub fn run_server() -> Result<(), RunServerError> {
     .merge(&cli);
 
     if cli.action == Action::Nanny {
-        #[cfg(feature = "logs-panel")]
+        #[cfg(feature = "logs-panel-server")]
         crate::logs::init_tracing()?;
         return nanny::run(config.server.clone()).map_err(RunServerError::Nanny);
     }
@@ -177,7 +177,7 @@ pub fn run_server() -> Result<(), RunServerError> {
 #[tokio::main]
 async fn run_server_async(cli: Cli, config: Config) -> Result<(), RunServerError> {
     let cli = Arc::new(cli);
-    #[cfg(feature = "logs-panel")]
+    #[cfg(feature = "logs-panel-server")]
     {
         crate::logs::init_tracing()?;
     }
@@ -189,7 +189,7 @@ async fn run_server_async(cli: Cli, config: Config) -> Result<(), RunServerError
         }
         println!("server_fn paths END");
     }
-    #[cfg(feature = "terminal")]
+    #[cfg(feature = "terminal-server")]
     if cli.action != Action::SetPassword {
         crate::processes::persistence::initialize(&cli, &config).await;
     }
@@ -257,11 +257,11 @@ pub enum RunServerError {
     EnableTracing(#[from] EnableTracingError),
 }
 
-#[cfg(feature = "logs-panel")]
+#[cfg(feature = "logs-panel-server")]
 #[doc(hidden)]
 type EnableTracingError = crate::logs::EnableTracingError;
 
-#[cfg(not(feature = "logs-panel"))]
+#[cfg(not(feature = "logs-panel-server"))]
 #[doc(hidden)]
 #[derive(thiserror::Error, Debug)]
 #[error("{self:?}")]

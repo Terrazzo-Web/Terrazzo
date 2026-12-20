@@ -22,7 +22,7 @@ pub fn api_routes(
         .merge(login_routes(config, auth_config))
         .merge(remotes_routes(config, auth_config, server));
 
-    #[cfg(feature = "text-editor")]
+    #[cfg(feature = "text-editor-server")]
     let router = router.merge(crate::text_editor::fsio::api::fsio_routes(
         auth_config,
         server,

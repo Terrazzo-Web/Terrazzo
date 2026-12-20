@@ -84,7 +84,7 @@ impl std::fmt::Display for HostPortDefinition {
     }
 }
 
-#[cfg(feature = "client")]
+#[cfg(feature = "port-forward-client")]
 mod server {
     use terrazzo::html;
     use terrazzo::prelude::*;

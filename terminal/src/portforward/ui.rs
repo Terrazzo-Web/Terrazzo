@@ -1,4 +1,4 @@
-#![cfg(feature = "client")]
+#![cfg(feature = "port-forward-client")]
 
 use std::cell::Cell;
 use std::rc::Rc;

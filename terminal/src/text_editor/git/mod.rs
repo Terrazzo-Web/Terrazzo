@@ -17,7 +17,7 @@ pub async fn git_diff_ls(
     service::git_diff_ls(remote, base).await
 }
 
-#[cfg(feature = "server")]
+#[cfg(feature = "text-editor-server")]
 mod service;
-#[cfg(feature = "client")]
+#[cfg(feature = "text-editor-client")]
 pub(super) mod ui;

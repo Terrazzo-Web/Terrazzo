@@ -8,9 +8,9 @@ mod subscription;
 mod tests;
 mod tracing;
 
-#[cfg(feature = "client")]
+#[cfg(feature = "logs-panel-client")]
 pub use self::client::panel::panel;
-#[cfg(feature = "server")]
+#[cfg(feature = "logs-panel-server")]
 pub use self::tracing::EnableTracingError;
-#[cfg(feature = "server")]
+#[cfg(feature = "logs-panel-server")]
 pub use self::tracing::init_tracing;

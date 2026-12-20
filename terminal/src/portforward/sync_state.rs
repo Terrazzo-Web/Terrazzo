@@ -1,4 +1,4 @@
-#![cfg(feature = "client")]
+#![cfg(feature = "port-forward-client")]
 
 use bitflags::bitflags;
 use scopeguard::guard;

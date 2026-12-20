@@ -1,4 +1,4 @@
-#![cfg(feature = "client")]
+#![cfg(feature = "text-editor-client")]
 
 use std::collections::HashMap;
 use std::collections::hash_map;

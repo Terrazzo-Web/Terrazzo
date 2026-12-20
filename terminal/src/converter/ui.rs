@@ -1,4 +1,4 @@
-#![cfg(feature = "client")]
+#![cfg(feature = "converter-client")]
 
 use std::cell::Cell;
 use std::rc::Rc;

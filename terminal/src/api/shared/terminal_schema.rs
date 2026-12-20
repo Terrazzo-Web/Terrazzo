@@ -62,7 +62,7 @@ pub struct TabTitle<T> {
     pub override_title: Option<T>,
 }
 
-#[cfg(feature = "client")]
+#[cfg(feature = "terminal-client")]
 impl<T> TabTitle<T> {
     pub fn map<U>(self, f: impl Fn(T) -> U) -> TabTitle<U> {
         TabTitle {

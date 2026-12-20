@@ -1,4 +1,4 @@
-#![cfg(feature = "server")]
+#![cfg(feature = "converter-server")]
 
 use std::sync::Arc;
 

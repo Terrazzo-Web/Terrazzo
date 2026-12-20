@@ -12,7 +12,7 @@ mod ui;
     serialize = "R: Default + serde::Serialize",
     deserialize = "R: Default + serde::Deserialize<'de>"
 ))]
-#[cfg_attr(feature = "server", allow(dead_code))]
+#[cfg_attr(feature = "text-editor-server", allow(dead_code))]
 pub struct SideViewNode<R = opaque::OpaqueNotifyRegistration> {
     #[cfg_attr(not(feature = "diagnostics"), serde(rename = "p"))]
     pub properties: SvnProperties,
@@ -21,14 +21,14 @@ pub struct SideViewNode<R = opaque::OpaqueNotifyRegistration> {
 }
 
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
-#[cfg_attr(feature = "server", allow(dead_code))]
+#[cfg_attr(feature = "text-editor-server", allow(dead_code))]
 pub struct SvnProperties {
     #[cfg_attr(not(feature = "diagnostics"), serde(rename = "s"))]
     pub status: SvnStatus,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[cfg_attr(feature = "server", allow(dead_code))]
+#[cfg_attr(feature = "text-editor-server", allow(dead_code))]
 pub enum SvnStatus {
     #[default]
     #[cfg_attr(not(feature = "diagnostics"), serde(rename = "A"))]
@@ -42,7 +42,7 @@ pub enum SvnStatus {
     serialize = "R: Default + serde::Serialize",
     deserialize = "R: Default + serde::Deserialize<'de>"
 ))]
-#[cfg_attr(feature = "server", allow(dead_code))]
+#[cfg_attr(feature = "text-editor-server", allow(dead_code))]
 pub enum SvnItem<R = opaque::OpaqueNotifyRegistration> {
     #[cfg_attr(not(feature = "diagnostics"), serde(rename = "D"))]
     Folder {
@@ -60,21 +60,21 @@ pub enum SvnItem<R = opaque::OpaqueNotifyRegistration> {
 }
 
 pub mod opaque {
-    #[cfg(feature = "client")]
+    #[cfg(feature = "text-editor-client")]
     use std::any::Any;
-    #[cfg(feature = "client")]
+    #[cfg(feature = "text-editor-client")]
     use std::rc::Rc;
 
     #[derive(Clone, serde::Serialize, serde::Deserialize)]
-    #[cfg_attr(any(feature = "server", test), derive(Default))]
+    #[cfg_attr(any(feature = "text-editor-server", test), derive(Default))]
     pub struct OpaqueNotifyRegistration {
-        #[cfg(feature = "client")]
+        #[cfg(feature = "text-editor-client")]
         #[serde(skip)]
         #[expect(unused)]
         registration: Option<Rc<dyn Any>>,
     }
 
-    #[cfg(feature = "client")]
+    #[cfg(feature = "text-editor-client")]
     mod convert {
         use terrazzo::prelude::Ptr;
 
@@ -90,9 +90,9 @@ pub mod opaque {
         }
     }
 
-    #[cfg(feature = "client")]
+    #[cfg(feature = "text-editor-client")]
     unsafe impl Send for OpaqueNotifyRegistration {}
-    #[cfg(feature = "client")]
+    #[cfg(feature = "text-editor-client")]
     unsafe impl Sync for OpaqueNotifyRegistration {}
 }
 

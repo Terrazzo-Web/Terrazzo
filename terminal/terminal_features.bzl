@@ -1,12 +1,15 @@
 """Generated feature dependency constants."""
 
 load("//bazel/feature_deps:feature_deps_rules.bzl", "base_compute_srcs")
-_ALL_FEATURES = ["bazel","client","client-all","client-prod","concise-traces","converter","converter-client","converter-server","debug","diagnostics","logs-panel","logs-panel-client","logs-panel-server","max-level-debug","max-level-info","metrics","metrics-client","metrics-server","no_wasm_build","port-forward","port-forward-client","port-forward-server","prod","rdp","rdp-client","rdp-server","remote-fn","remote-fn-streaming","remote-fn-unary","remotes-ui","rustdoc","server","server-all","terminal","terminal-client","terminal-server","text-editor","text-editor-client","text-editor-server","tiles-state","tiles-state-client","tiles-state-server"]
+
+_ALL_FEATURES = ["bazel", "client", "client-all", "client-prod", "concise-traces", "converter", "converter-client", "converter-server", "debug", "diagnostics", "logs-panel", "logs-panel-client", "logs-panel-server", "max-level-debug", "max-level-info", "metrics", "metrics-client", "metrics-server", "no_wasm_build", "port-forward", "port-forward-client", "port-forward-server", "prod", "rdp", "rdp-client", "rdp-server", "remote-fn", "remote-fn-streaming", "remote-fn-unary", "remotes-ui", "rustdoc", "server", "server-all", "terminal", "terminal-client", "terminal-server", "text-editor", "text-editor-client", "text-editor-server", "tiles-state", "tiles-state-client", "tiles-state-server"]
 BAZEL_DEPS = []
 BAZEL_FEATURES = ["bazel"]
-CLIENT_DEPS = ["//utils/css/css",
-"@crates//:wasm-bindgen",
-"@crates//:wasm-bindgen-futures"]
+CLIENT_DEPS = [
+    "//utils/css/css",
+    "@crates//:wasm-bindgen",
+    "@crates//:wasm-bindgen-futures",
+]
 CLIENT_FEATURES = ["client"]
 CONVERTER_DEPS = []
 CONVERTER_FEATURES = ["converter"]
@@ -20,44 +23,56 @@ CONVERTER_CLIENT_DEPS = CLIENT_DEPS + CONVERTER_DEPS + REMOTES_UI_DEPS + TILES_S
 CONVERTER_CLIENT_FEATURES = CLIENT_FEATURES + CONVERTER_FEATURES + REMOTES_UI_FEATURES + TILES_STATE_CLIENT_FEATURES + ["converter-client"]
 LOGS_PANEL_DEPS = []
 LOGS_PANEL_FEATURES = ["logs-panel"]
-LOGS_PANEL_CLIENT_DEPS = CLIENT_DEPS + LOGS_PANEL_DEPS + ["@crates//:futures",
-"@crates//:scopeguard"]
+LOGS_PANEL_CLIENT_DEPS = CLIENT_DEPS + LOGS_PANEL_DEPS + [
+    "@crates//:futures",
+    "@crates//:scopeguard",
+]
 LOGS_PANEL_CLIENT_FEATURES = CLIENT_FEATURES + LOGS_PANEL_FEATURES + ["logs-panel-client"]
 METRICS_DEPS = []
 METRICS_FEATURES = ["metrics"]
-METRICS_CLIENT_DEPS = CLIENT_DEPS + METRICS_DEPS + REMOTES_UI_DEPS + ["@crates//:futures",
-"@crates//:scopeguard",
-"@crates//:web-sys"]
+METRICS_CLIENT_DEPS = CLIENT_DEPS + METRICS_DEPS + REMOTES_UI_DEPS + [
+    "@crates//:futures",
+    "@crates//:scopeguard",
+    "@crates//:web-sys",
+]
 METRICS_CLIENT_FEATURES = CLIENT_FEATURES + METRICS_FEATURES + REMOTES_UI_FEATURES + ["metrics-client"]
 PORT_FORWARD_DEPS = []
 PORT_FORWARD_FEATURES = ["port-forward"]
-PORT_FORWARD_CLIENT_DEPS = CLIENT_DEPS + PORT_FORWARD_DEPS + REMOTES_UI_DEPS + ["@crates//:bitflags",
-"@crates//:scopeguard",
-"@crates//:web-sys"]
+PORT_FORWARD_CLIENT_DEPS = CLIENT_DEPS + PORT_FORWARD_DEPS + REMOTES_UI_DEPS + [
+    "@crates//:bitflags",
+    "@crates//:scopeguard",
+    "@crates//:web-sys",
+]
 PORT_FORWARD_CLIENT_FEATURES = CLIENT_FEATURES + PORT_FORWARD_FEATURES + REMOTES_UI_FEATURES + ["port-forward-client"]
 RDP_DEPS = []
 RDP_FEATURES = ["rdp"]
-RDP_CLIENT_DEPS = CLIENT_DEPS + RDP_DEPS + REMOTES_UI_DEPS + ["@crates//:base64",
-"@crates//:futures",
-"@crates//:getrandom",
-"@crates//:ironrdp",
-"@crates//:scopeguard",
-"@crates//:web-sys"]
+RDP_CLIENT_DEPS = CLIENT_DEPS + RDP_DEPS + REMOTES_UI_DEPS + [
+    "@crates//:base64",
+    "@crates//:futures",
+    "@crates//:getrandom",
+    "@crates//:ironrdp",
+    "@crates//:scopeguard",
+    "@crates//:web-sys",
+]
 RDP_CLIENT_FEATURES = CLIENT_FEATURES + RDP_FEATURES + REMOTES_UI_FEATURES + ["rdp-client"]
 TERMINAL_DEPS = []
 TERMINAL_FEATURES = ["terminal"]
-TERMINAL_CLIENT_DEPS = CLIENT_DEPS + TERMINAL_DEPS + TILES_STATE_CLIENT_DEPS + ["@crates//:base64",
-"@crates//:futures",
-"@crates//:scopeguard",
-"@crates//:web-sys"]
+TERMINAL_CLIENT_DEPS = CLIENT_DEPS + TERMINAL_DEPS + TILES_STATE_CLIENT_DEPS + [
+    "@crates//:base64",
+    "@crates//:futures",
+    "@crates//:scopeguard",
+    "@crates//:web-sys",
+]
 TERMINAL_CLIENT_FEATURES = CLIENT_FEATURES + TERMINAL_FEATURES + TILES_STATE_CLIENT_FEATURES + ["terminal-client"]
 TEXT_EDITOR_DEPS = []
 TEXT_EDITOR_FEATURES = ["text-editor"]
-TEXT_EDITOR_CLIENT_DEPS = CLIENT_DEPS + REMOTES_UI_DEPS + TEXT_EDITOR_DEPS + TILES_STATE_CLIENT_DEPS + ["@crates//:base64",
-"@crates//:futures",
-"@crates//:scopeguard",
-"@crates//:serde-wasm-bindgen",
-"@crates//:web-sys"]
+TEXT_EDITOR_CLIENT_DEPS = CLIENT_DEPS + REMOTES_UI_DEPS + TEXT_EDITOR_DEPS + TILES_STATE_CLIENT_DEPS + [
+    "@crates//:base64",
+    "@crates//:futures",
+    "@crates//:scopeguard",
+    "@crates//:serde-wasm-bindgen",
+    "@crates//:web-sys",
+]
 TEXT_EDITOR_CLIENT_FEATURES = CLIENT_FEATURES + REMOTES_UI_FEATURES + TEXT_EDITOR_FEATURES + TILES_STATE_CLIENT_FEATURES + ["text-editor-client"]
 CLIENT_ALL_DEPS = CONVERTER_CLIENT_DEPS + LOGS_PANEL_CLIENT_DEPS + METRICS_CLIENT_DEPS + PORT_FORWARD_CLIENT_DEPS + RDP_CLIENT_DEPS + TERMINAL_CLIENT_DEPS + TEXT_EDITOR_CLIENT_DEPS
 CLIENT_ALL_FEATURES = CONVERTER_CLIENT_FEATURES + LOGS_PANEL_CLIENT_FEATURES + METRICS_CLIENT_FEATURES + PORT_FORWARD_CLIENT_FEATURES + RDP_CLIENT_FEATURES + TERMINAL_CLIENT_FEATURES + TEXT_EDITOR_CLIENT_FEATURES + ["client-all"]
@@ -71,61 +86,67 @@ REMOTE_FN_DEPS = []
 REMOTE_FN_FEATURES = ["remote-fn"]
 REMOTE_FN_UNARY_DEPS = REMOTE_FN_DEPS + ["@crates//:inventory"]
 REMOTE_FN_UNARY_FEATURES = REMOTE_FN_FEATURES + ["remote-fn-unary"]
-SERVER_DEPS = ["//remote/client",
-"//remote/common",
-"@crates//:axum-extra",
-"@crates//:base64",
-"@crates//:clap",
-"@crates//:flate2",
-"@crates//:futures",
-"@crates//:humantime",
-"@crates//:jsonwebtoken",
-"@crates//:lzma-rust2",
-"@crates//:mimalloc",
-"@crates//:nix",
-"@crates//:notify",
-"@crates//:openssl",
-"@crates//:pbkdf2",
-"@crates//:pin-project",
-"@crates//:prost",
-"@crates//:prost-types",
-"@crates//:reqwest",
-"@crates//:rpassword",
-"@crates//:scopeguard",
-"@crates//:semver",
-"@crates//:sha2",
-"@crates//:tar",
-"@crates//:tempfile",
-"@crates//:tokio",
-"@crates//:toml",
-"@crates//:tonic",
-"@crates//:tonic-prost",
-"@crates//:tower",
-"@crates//:tower-http",
-"@crates//:tracing",
-"@crates//:url",
-"@crates//:uuid"]
+SERVER_DEPS = [
+    "//remote/client",
+    "//remote/common",
+    "@crates//:axum-extra",
+    "@crates//:base64",
+    "@crates//:clap",
+    "@crates//:flate2",
+    "@crates//:futures",
+    "@crates//:humantime",
+    "@crates//:jsonwebtoken",
+    "@crates//:lzma-rust2",
+    "@crates//:mimalloc",
+    "@crates//:nix",
+    "@crates//:notify",
+    "@crates//:openssl",
+    "@crates//:pbkdf2",
+    "@crates//:pin-project",
+    "@crates//:prost",
+    "@crates//:prost-types",
+    "@crates//:reqwest",
+    "@crates//:rpassword",
+    "@crates//:scopeguard",
+    "@crates//:semver",
+    "@crates//:sha2",
+    "@crates//:tar",
+    "@crates//:tempfile",
+    "@crates//:tokio",
+    "@crates//:toml",
+    "@crates//:tonic",
+    "@crates//:tonic-prost",
+    "@crates//:tower",
+    "@crates//:tower-http",
+    "@crates//:tracing",
+    "@crates//:url",
+    "@crates//:uuid",
+]
 SERVER_FEATURES = ["server"]
 TILES_STATE_SERVER_DEPS = TILES_STATE_DEPS + ["@crates//:const_format"]
 TILES_STATE_SERVER_FEATURES = TILES_STATE_FEATURES + ["tiles-state-server"]
-CONVERTER_SERVER_DEPS = CONVERTER_DEPS + REMOTE_FN_UNARY_DEPS + SERVER_DEPS + TILES_STATE_SERVER_DEPS + ["@crates//:cms",
-"@crates//:hickory-client",
-"@crates//:oid-registry",
-"@crates//:regex",
-"@crates//:rustls-native-certs",
-"@crates//:serde-saphyr",
-"@crates//:simple_asn1",
-"@crates//:tls-parser",
-"@crates//:tokio-rustls",
-"@crates//:unescaper",
-"@crates//:x509-parser"]
+CONVERTER_SERVER_DEPS = CONVERTER_DEPS + REMOTE_FN_UNARY_DEPS + SERVER_DEPS + TILES_STATE_SERVER_DEPS + [
+    "@crates//:cms",
+    "@crates//:hickory-client",
+    "@crates//:oid-registry",
+    "@crates//:regex",
+    "@crates//:rustls-native-certs",
+    "@crates//:serde-saphyr",
+    "@crates//:simple_asn1",
+    "@crates//:tls-parser",
+    "@crates//:tokio-rustls",
+    "@crates//:unescaper",
+    "@crates//:x509-parser",
+]
 CONVERTER_SERVER_FEATURES = CONVERTER_FEATURES + REMOTE_FN_UNARY_FEATURES + SERVER_FEATURES + TILES_STATE_SERVER_FEATURES + ["converter-server"]
 DEBUG_DEPS = []
 DEBUG_FEATURES = ["debug"]
 DIAGNOSTICS_DEPS = []
 DIAGNOSTICS_FEATURES = ["diagnostics"]
-REMOTE_FN_STREAMING_DEPS = REMOTE_FN_DEPS + ["@crates//:inventory",
-"@crates//:tracing-futures"]
+REMOTE_FN_STREAMING_DEPS = REMOTE_FN_DEPS + [
+    "@crates//:inventory",
+    "@crates//:tracing-futures",
+]
 REMOTE_FN_STREAMING_FEATURES = REMOTE_FN_FEATURES + ["remote-fn-streaming"]
 LOGS_PANEL_SERVER_DEPS = LOGS_PANEL_DEPS + REMOTE_FN_STREAMING_DEPS + SERVER_DEPS + ["@crates//:tracing-subscriber"]
 LOGS_PANEL_SERVER_FEATURES = LOGS_PANEL_FEATURES + REMOTE_FN_STREAMING_FEATURES + SERVER_FEATURES + ["logs-panel-server"]
@@ -135,25 +156,33 @@ METRICS_SERVER_DEPS = METRICS_DEPS + REMOTE_FN_STREAMING_DEPS + SERVER_DEPS
 METRICS_SERVER_FEATURES = METRICS_FEATURES + REMOTE_FN_STREAMING_FEATURES + SERVER_FEATURES + ["metrics-server"]
 NO_WASM_BUILD_DEPS = []
 NO_WASM_BUILD_FEATURES = ["no_wasm_build"]
-PORT_FORWARD_SERVER_DEPS = PORT_FORWARD_DEPS + REMOTE_FN_UNARY_DEPS + SERVER_DEPS + ["@crates//:netstat2",
-"@crates//:sysinfo"]
+PORT_FORWARD_SERVER_DEPS = PORT_FORWARD_DEPS + REMOTE_FN_UNARY_DEPS + SERVER_DEPS + [
+    "@crates//:netstat2",
+    "@crates//:sysinfo",
+]
 PORT_FORWARD_SERVER_FEATURES = PORT_FORWARD_FEATURES + REMOTE_FN_UNARY_FEATURES + SERVER_FEATURES + ["port-forward-server"]
-RDP_SERVER_DEPS = RDP_DEPS + REMOTE_FN_STREAMING_DEPS + REMOTE_FN_UNARY_DEPS + SERVER_DEPS + ["@crates//:rustls-native-certs",
-"@crates//:tokio-rustls"]
+RDP_SERVER_DEPS = RDP_DEPS + REMOTE_FN_STREAMING_DEPS + REMOTE_FN_UNARY_DEPS + SERVER_DEPS + [
+    "@crates//:rustls-native-certs",
+    "@crates//:tokio-rustls",
+]
 RDP_SERVER_FEATURES = RDP_FEATURES + REMOTE_FN_STREAMING_FEATURES + REMOTE_FN_UNARY_FEATURES + SERVER_FEATURES + ["rdp-server"]
-TERMINAL_SERVER_DEPS = REMOTE_FN_STREAMING_DEPS + REMOTE_FN_UNARY_DEPS + SERVER_DEPS + TERMINAL_DEPS + TILES_STATE_SERVER_DEPS + ["//pty",
-"@crates//:dashmap",
-"@crates//:pin-project",
-"@crates//:tracing-futures"]
+TERMINAL_SERVER_DEPS = REMOTE_FN_STREAMING_DEPS + REMOTE_FN_UNARY_DEPS + SERVER_DEPS + TERMINAL_DEPS + TILES_STATE_SERVER_DEPS + [
+    "//pty",
+    "@crates//:dashmap",
+    "@crates//:pin-project",
+    "@crates//:tracing-futures",
+]
 TERMINAL_SERVER_FEATURES = REMOTE_FN_STREAMING_FEATURES + REMOTE_FN_UNARY_FEATURES + SERVER_FEATURES + TERMINAL_FEATURES + TILES_STATE_SERVER_FEATURES + ["terminal-server"]
-TEXT_EDITOR_SERVER_DEPS = REMOTE_FN_STREAMING_DEPS + REMOTE_FN_UNARY_DEPS + SERVER_DEPS + TEXT_EDITOR_DEPS + TILES_STATE_SERVER_DEPS + ["@crates//:jiff",
-"@crates//:libc",
-"@crates//:lru",
-"@crates//:notify",
-"@crates//:quick_cache",
-"@crates//:regex",
-"@crates//:tantivy",
-"@crates//:tokio-stream"]
+TEXT_EDITOR_SERVER_DEPS = REMOTE_FN_STREAMING_DEPS + REMOTE_FN_UNARY_DEPS + SERVER_DEPS + TEXT_EDITOR_DEPS + TILES_STATE_SERVER_DEPS + [
+    "@crates//:jiff",
+    "@crates//:libc",
+    "@crates//:lru",
+    "@crates//:notify",
+    "@crates//:quick_cache",
+    "@crates//:regex",
+    "@crates//:tantivy",
+    "@crates//:tokio-stream",
+]
 TEXT_EDITOR_SERVER_FEATURES = REMOTE_FN_STREAMING_FEATURES + REMOTE_FN_UNARY_FEATURES + SERVER_FEATURES + TEXT_EDITOR_FEATURES + TILES_STATE_SERVER_FEATURES + ["text-editor-server"]
 SERVER_ALL_DEPS = CONVERTER_SERVER_DEPS + LOGS_PANEL_SERVER_DEPS + METRICS_SERVER_DEPS + PORT_FORWARD_SERVER_DEPS + RDP_SERVER_DEPS + TERMINAL_SERVER_DEPS + TEXT_EDITOR_SERVER_DEPS
 SERVER_ALL_FEATURES = CONVERTER_SERVER_FEATURES + LOGS_PANEL_SERVER_FEATURES + METRICS_SERVER_FEATURES + PORT_FORWARD_SERVER_FEATURES + RDP_SERVER_FEATURES + TERMINAL_SERVER_FEATURES + TEXT_EDITOR_SERVER_FEATURES + ["server-all"]
@@ -161,50 +190,50 @@ PROD_DEPS = MAX_LEVEL_INFO_DEPS + SERVER_ALL_DEPS
 PROD_FEATURES = MAX_LEVEL_INFO_FEATURES + SERVER_ALL_FEATURES + ["prod"]
 RUSTDOC_DEPS = []
 RUSTDOC_FEATURES = ["rustdoc"]
-_EXCLUSION_MAP = [  { "feature":"bazel", "delta":[] },
-  { "feature":"client-all", "delta":[] },
-  { "feature":"client-prod", "delta":[] },
-  { "feature":"concise-traces", "delta":[] },
-  { "feature":"converter-client", "delta":[] },
-  { "feature":"converter-server", "delta":[] },
-  { "feature":"debug", "delta":[] },
-  { "feature":"diagnostics", "delta":[] },
-  { "feature":"logs-panel-client", "delta":[] },
-  { "feature":"logs-panel-server", "delta":[] },
-  { "feature":"max-level-debug", "delta":[] },
-  { "feature":"max-level-info", "delta":[] },
-  { "feature":"metrics-client", "delta":[] },
-  { "feature":"metrics-server", "delta":[] },
-  { "feature":"no_wasm_build", "delta":[] },
-  { "feature":"port-forward-client", "delta":[] },
-  { "feature":"port-forward-server", "delta":[] },
-  { "feature":"prod", "delta":[] },
-  { "feature":"rdp-client", "delta":[] },
-  { "feature":"rdp-server", "delta":[] },
-  { "feature":"remotes-ui", "delta":[] },
-  { "feature":"rustdoc", "delta":[] },
-  { "feature":"server-all", "delta":[] },
-  { "feature":"terminal-client", "delta":[] },
-  { "feature":"terminal-server", "delta":[] },
-  { "feature":"text-editor-client", "delta":[] },
-  { "feature":"text-editor-server", "delta":[] },
-  { "feature":"tiles-state", "delta":[] },
-  { "feature":"tiles-state-client", "delta":[] },
-  { "feature":"tiles-state-server", "delta":[] },
-  { "feature":"metrics", "delta":[261] },
-  { "feature":"rdp", "delta":[-259,306,16] },
-  { "feature":"remote-fn-streaming", "delta":[-336,16,90,9] },
-  { "feature":"remote-fn", "delta":[89,108,7,605] },
-  { "feature":"remote-fn-unary", "delta":[-603,-119,-106,10] },
-  { "feature":"converter", "delta":[-118,6,176,2,182,15] },
-  { "feature":"logs-panel", "delta":[-210,15,-178,2,240,4,250,5] },
-  { "feature":"port-forward", "delta":[-258,5,-246,4,74,7,270,4,280,4] },
-  { "feature":"terminal", "delta":[-286,4,-276,4,-86,7,288,2,294,6,340,4,350,22,547,607] },
-  { "feature":"text-editor", "delta":[-605,-392,22,-346,4,-304,6,-290,2,52,11,128,3,232,3,396,21,440,16,476,35] },
-  { "feature":"server", "delta":[-546,27,-480,3,-470,16,-436,2,-430,2,-421,-413,-410,3,-402,4,-236,3,16,3,34,9,74,27,134,12,160,8,184,13,263,273,288,2,294,6,329,350,12,383,603] },
-  { "feature":"client", "delta":[-601,-492,6,-431,-426,2,-420,3,-411,-403,-381,-372,12,-327,-304,6,-290,2,-271,-261,-208,13,-174,8,-156,62,-20,3,3,6,2,212,3,220,9,241,245,308,9,330,4,342,3,374,3,384,5,415,429,435,479,494,3,504,5,522,13,577,581,589,601,607] },
+_EXCLUSION_MAP = [
+    {"feature": "bazel", "delta": []},
+    {"feature": "client-all", "delta": []},
+    {"feature": "client-prod", "delta": []},
+    {"feature": "concise-traces", "delta": []},
+    {"feature": "converter-client", "delta": []},
+    {"feature": "converter-server", "delta": []},
+    {"feature": "debug", "delta": []},
+    {"feature": "diagnostics", "delta": []},
+    {"feature": "logs-panel-client", "delta": []},
+    {"feature": "logs-panel-server", "delta": []},
+    {"feature": "max-level-debug", "delta": []},
+    {"feature": "max-level-info", "delta": []},
+    {"feature": "metrics-client", "delta": []},
+    {"feature": "metrics-server", "delta": []},
+    {"feature": "no_wasm_build", "delta": []},
+    {"feature": "port-forward-client", "delta": []},
+    {"feature": "port-forward-server", "delta": []},
+    {"feature": "prod", "delta": []},
+    {"feature": "rdp-client", "delta": []},
+    {"feature": "rdp-server", "delta": []},
+    {"feature": "remotes-ui", "delta": []},
+    {"feature": "rustdoc", "delta": []},
+    {"feature": "server-all", "delta": []},
+    {"feature": "terminal-client", "delta": []},
+    {"feature": "terminal-server", "delta": []},
+    {"feature": "text-editor-client", "delta": []},
+    {"feature": "text-editor-server", "delta": []},
+    {"feature": "tiles-state", "delta": []},
+    {"feature": "tiles-state-client", "delta": []},
+    {"feature": "tiles-state-server", "delta": []},
+    {"feature": "metrics", "delta": [261]},
+    {"feature": "rdp", "delta": [-259, 306, 16]},
+    {"feature": "remote-fn-streaming", "delta": [-336, 16, 90, 9]},
+    {"feature": "remote-fn", "delta": [89, 108, 7, 605]},
+    {"feature": "remote-fn-unary", "delta": [-603, -119, -106, 10]},
+    {"feature": "converter", "delta": [-118, 6, 176, 2, 182, 15]},
+    {"feature": "logs-panel", "delta": [-210, 15, -178, 2, 240, 4, 250, 5]},
+    {"feature": "port-forward", "delta": [-258, 5, -246, 4, 74, 7, 270, 4, 280, 4]},
+    {"feature": "terminal", "delta": [-286, 4, -276, 4, -86, 7, 288, 2, 294, 6, 340, 4, 350, 22, 547, 607]},
+    {"feature": "text-editor", "delta": [-605, -392, 22, -346, 4, -304, 6, -290, 2, 52, 11, 128, 3, 232, 3, 396, 21, 440, 16, 476, 35]},
+    {"feature": "server", "delta": [-546, 27, -480, 3, -470, 16, -436, 2, -430, 2, -421, -413, -410, 3, -402, 4, -236, 3, 16, 3, 34, 9, 74, 27, 134, 12, 160, 8, 184, 13, 263, 273, 288, 2, 294, 6, 329, 350, 12, 383, 603]},
+    {"feature": "client", "delta": [-601, -492, 6, -431, -426, 2, -420, 3, -411, -403, -381, -372, 12, -327, -304, 6, -290, 2, -271, -261, -208, 13, -174, 8, -156, 62, -20, 3, 3, 6, 2, 212, 3, 220, 9, 241, 245, 308, 9, 330, 4, 342, 3, 374, 3, 384, 5, 415, 429, 435, 479, 494, 3, 504, 5, 522, 13, 577, 581, 589, 601, 607]},
 ]
 
 def compute_srcs(features):
     return base_compute_srcs(features, _ALL_FEATURES, _EXCLUSION_MAP)
-            

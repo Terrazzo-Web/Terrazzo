@@ -341,6 +341,12 @@ pub struct PeekStream {
     header: Cursor<StreamHeader>,
 }
 
+impl PeekStream {
+    pub(crate) fn peer_addr(&self) -> std::io::Result<std::net::SocketAddr> {
+        self.read.peer_addr()
+    }
+}
+
 impl tokio::io::AsyncRead for PeekStream {
     fn poll_read(
         self: Pin<&mut Self>,

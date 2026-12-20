@@ -28,7 +28,7 @@ pub struct ServerConfig<T: ConfigTypes = RuntimeTypes> {
     /// The TCP ports to listen to.
     pub ports: T::Ports,
 
-    /// Client CN and SHA-256 allowlists by DNS hostname. Supports live updates.
+    /// Client CN, SHA-256, and optional source IP allowlists by DNS hostname. Supports live updates.
     /// An empty map disables mTLS; an empty client list rejects all clients on that host.
     #[serde(default)]
     pub mtls: BTreeMap<String, Vec<MtlsClient>>,

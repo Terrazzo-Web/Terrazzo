@@ -77,6 +77,7 @@ trz-gateway-server = { version = "0.3.1", path = "remote/server" }
 # The transitive crates are resolved automatically; this only unifies the missing feature.
 getrandom = { version = "0.4", features = ["wasm_js"] }
 ironrdp = { version = "0.17.0", git = "https://github.com/Devolutions/IronRDP", rev = "0db28d5d2925fc6c4b2fbdb81d6d067d5f5a164f", default-features = false, features = [
+  "cliprdr",
   "connector",
   "core",
   "displaycontrol",

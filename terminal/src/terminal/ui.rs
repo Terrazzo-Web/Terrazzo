@@ -313,6 +313,7 @@ fn set_terminal_defs(
 }
 
 async fn load_selected_terminal_tab(state: TerminalsState) {
+    let current = state.selected_tab.get_value_untracked();
     let Ok(selected_tab) = selected_tab::get(state.tile.id.into(), Default::default()).await else {
         warn!("Failed to load selected terminal tab");
         return;
@@ -320,6 +321,15 @@ async fn load_selected_terminal_tab(state: TerminalsState) {
     let Some(selected_tab) = selected_tab else {
         return;
     };
+    if state.selected_tab.get_value_untracked() != current
+        || state
+            .terminal_tabs
+            .get_value_untracked()
+            .lookup_tab(&selected_tab)
+            .is_none()
+    {
+        return;
+    }
     state.selected_tab.set(selected_tab);
 }
 

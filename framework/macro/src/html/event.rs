@@ -18,7 +18,7 @@ fn get_event_type(event_name: &str) -> Option<proc_macro2::TokenStream> {
         "click" | "dblclick" | "mousedown" | "mouseup" | "mousemove" | "mouseover" | "mouseout"
         | "mouseenter" | "mouseleave" | "contextmenu" => quote!(web_sys::MouseEvent),
         "keydown" | "keypress" | "keyup" => quote!(web_sys::KeyboardEvent),
-        "focus" | "blur" => quote!(web_sys::FocusEvent),
+        "focus" | "blur" | "focusin" | "focusout" => quote!(web_sys::FocusEvent),
         "change" | "submit" => quote!(web_sys::Event),
         "input" => quote!(web_sys::InputEvent),
         "scroll" | "resize" => quote!(web_sys::Event),

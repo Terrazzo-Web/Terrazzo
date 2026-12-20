@@ -79,21 +79,12 @@ fn git_button_impl(
         click = move |_| {
             let batch = Batch::use_batch("Toggle Git side view");
             match manager.side_view_mode.get_value_untracked() {
-                SideViewMode::Files => {
-                    manager
-                        .files_side_view
-                        .force(manager.side_view.get_value_untracked());
+                SideViewMode::Files | SideViewMode::Search => {
                     manager.side_view_mode.set(SideViewMode::Git);
-                    manager
-                        .side_view
-                        .force(manager.git_side_view.get_value_untracked());
                     refresh(&manager);
                 }
                 SideViewMode::Git => {
                     manager.side_view_mode.set(SideViewMode::Files);
-                    manager
-                        .side_view
-                        .force(manager.files_side_view.get_value_untracked());
                 }
             }
             drop(batch);
@@ -137,20 +128,14 @@ async fn refresh_impl(manager: &Ptr<TextEditorManager>) {
         Ok(Some(files)) => {
             let side_view = side_view::side_view(manager, &base, &files);
             manager.git_changes.force(Some(std::sync::Arc::new(files)));
-            manager.git_side_view.force(Some(side_view.clone()));
+            manager.git_side_view.force(Some(side_view));
             manager.is_git_repo.set(true);
-            if manager.side_view_mode.get_value_untracked() == SideViewMode::Git {
-                manager.side_view.force(Some(side_view));
-            }
         }
         Ok(None) => {
             manager.is_git_repo.set(false);
             manager.git_side_view.force(None);
             manager.git_changes.force(None);
             if manager.side_view_mode.get_value_untracked() == SideViewMode::Git {
-                manager
-                    .side_view
-                    .force(manager.files_side_view.get_value_untracked());
                 manager.side_view_mode.set(SideViewMode::Files);
             }
         }

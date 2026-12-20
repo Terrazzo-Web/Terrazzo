@@ -12,7 +12,6 @@ use super::SvnProperties;
 use super::SvnStatus;
 use crate::text_editor::file_path::FilePath;
 use crate::text_editor::fsio::ROOT_FILE_PATH;
-use crate::text_editor::manager::SideViewMode;
 use crate::text_editor::manager::TextEditorManager;
 use crate::text_editor::ui::RemoveBehavior;
 
@@ -25,11 +24,7 @@ impl TextEditorManager {
         path: &FilePath<Arc<Path>>,
         make: impl FnOnce(Option<&SideViewNode>) -> Option<SideViewNode>,
     ) {
-        let side_view = match self.side_view_mode.get_value_untracked() {
-            SideViewMode::Files => &self.side_view,
-            SideViewMode::Git => &self.files_side_view,
-        };
-        side_view.update(|side_view| {
+        self.files_side_view.update(|side_view| {
             let new_node = super::add_node(self, side_view.as_deref(), path, make);
             new_node.map(|new_node| Some(Arc::new(new_node)))
         });
@@ -42,28 +37,40 @@ impl TextEditorManager {
         behavior: RemoveBehavior,
     ) {
         let file_path = path.file.as_ref();
-        self.side_view.update(|side_view| {
-            let new_node = match behavior {
-                RemoveBehavior::Hard => super::remove_node(side_view.as_deref(), file_path),
-                RemoveBehavior::Soft => super::add_node(self, side_view.as_deref(), path, |old| {
-                    old.map(|old| SideViewNode {
-                        properties: SvnProperties {
-                            status: SvnStatus::Show,
-                        },
-                        item: match &old.item {
-                            SvnItem::Folder { folder: _, notify } => SvnItem::Folder {
-                                folder: Default::default(),
-                                notify: notify.clone(),
-                            },
-                            file @ (SvnItem::File { .. } | SvnItem::SearchFile { .. }) => {
-                                file.clone()
-                            }
-                        },
-                    })
-                }),
-            };
-            new_node.map(|new_node| Some(Arc::new(new_node)))
-        });
+        let views = match behavior {
+            RemoveBehavior::Hard => vec![
+                &self.files_side_view,
+                &self.search_side_view,
+                &self.git_side_view,
+            ],
+            RemoveBehavior::Soft => vec![self.active_side_view()],
+        };
+        for side_view in views {
+            side_view.update(|side_view| {
+                let new_node = match behavior {
+                    RemoveBehavior::Hard => super::remove_node(side_view.as_deref(), file_path),
+                    RemoveBehavior::Soft => {
+                        super::add_node(self, side_view.as_deref(), path, |old| {
+                            old.map(|old| SideViewNode {
+                                properties: SvnProperties {
+                                    status: SvnStatus::Show,
+                                },
+                                item: match &old.item {
+                                    SvnItem::Folder { folder: _, notify } => SvnItem::Folder {
+                                        folder: Default::default(),
+                                        notify: notify.clone(),
+                                    },
+                                    file @ (SvnItem::File { .. } | SvnItem::SearchFile { .. }) => {
+                                        file.clone()
+                                    }
+                                },
+                            })
+                        })
+                    }
+                };
+                new_node.map(|new_node| Some(Arc::new(new_node)))
+            });
+        }
         self.path.file.update(|old| {
             if old.as_ref() == file_path {
                 let parent = file_path.parent().unwrap_or_else(|| &ROOT_FILE_PATH);

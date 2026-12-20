@@ -26,6 +26,7 @@ use super::state::EditorSearchState;
 use crate::api::client_address::ClientAddress;
 use crate::assets::icons;
 use crate::text_editor::manager::EditorState;
+use crate::text_editor::manager::SideViewMode;
 use crate::text_editor::manager::TextEditorManager;
 use crate::text_editor::style;
 use crate::text_editor::ui::side_view;
@@ -113,12 +114,6 @@ fn start_search(manager: &Ptr<TextEditorManager>, do_search: &Ptr<impl Fn()>) {
         if let EditorState::Search { .. } = editor_state {
             return None;
         }
-        manager.search.prev_side_view.update(|prev_side_view| {
-            if prev_side_view.is_some() {
-                return None;
-            }
-            Some(manager.side_view.get_value_untracked())
-        });
         started = true;
         Some(EditorState::Search(EditorSearchState {
             prev: Box::new(editor_state.clone()),
@@ -126,12 +121,13 @@ fn start_search(manager: &Ptr<TextEditorManager>, do_search: &Ptr<impl Fn()>) {
         }))
     });
     if started {
-        manager.side_view.force(Some(side_view::side_view(
+        manager.search_side_view.force(Some(side_view::side_view(
             manager,
             &manager.path.base.get_value_untracked(),
             &[],
         )));
     }
+    manager.side_view_mode.set(SideViewMode::Search);
     drop(batch);
     do_search()
 }
@@ -145,9 +141,8 @@ fn close_search(manager: &TextEditorManager) {
         };
         Some(prev.as_ref().clone())
     });
-    if let Some(prev_side_view) = manager.search.prev_side_view.get_value_untracked() {
-        manager.side_view.force(prev_side_view);
-        manager.search.prev_side_view.force(None);
+    if manager.side_view_mode.get_value_untracked() == SideViewMode::Search {
+        manager.side_view_mode.set(SideViewMode::Files);
     }
     manager.search.is_active.set(false);
 }
@@ -226,7 +221,7 @@ async fn do_search_impl(
             manager.editor_state.get_value_untracked(),
             EditorState::Search(_)
         ) {
-            manager.side_view.force(Some(side_view));
+            manager.search_side_view.force(Some(side_view));
         }
         drop(batch);
     }

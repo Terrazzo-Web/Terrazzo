@@ -28,6 +28,7 @@ use crate::text_editor::fsio::ROOT_BASE_PATH;
 use crate::text_editor::fsio::ROOT_FILE_PATH;
 use crate::text_editor::fsio::client::list_folder;
 use crate::text_editor::git::ui::refresh_on_mouse_activity;
+use crate::text_editor::manager::SideViewMode;
 use crate::text_editor::manager::TextEditorManager;
 use crate::text_editor::ui::RemoveBehavior;
 use crate::text_editor::ui::drag::on_move_dragover;
@@ -44,7 +45,10 @@ impl TextEditorManager {
         show_side_view(
             self.clone(),
             self.path.base.clone(),
-            self.side_view.clone(),
+            self.side_view_mode.clone(),
+            self.files_side_view.clone(),
+            self.search_side_view.clone(),
+            self.git_side_view.clone(),
             Ptr::new(refresh_on_mouse_activity(self.clone())),
         )
     }
@@ -55,9 +59,17 @@ impl TextEditorManager {
 fn show_side_view(
     manager: Ptr<TextEditorManager>,
     #[signal] base: Arc<Path>,
-    #[signal] side_view: Option<Arc<SideViewNode>>,
+    #[signal] mode: SideViewMode,
+    #[signal] files: Option<Arc<SideViewNode>>,
+    #[signal] search: Option<Arc<SideViewNode>>,
+    #[signal] git: Option<Arc<SideViewNode>>,
     refresh_on_mouse_activity: Ptr<dyn Fn(MouseEvent)>,
 ) -> XElement {
+    let side_view = match mode {
+        SideViewMode::Files => files,
+        SideViewMode::Search => search,
+        SideViewMode::Git => git,
+    };
     debug!(?base, "Loading side view");
     let root = base
         .file_name()
@@ -358,6 +370,7 @@ fn expand_folder(
 ) -> impl Fn(MouseEvent) + 'static {
     move |_| {
         autoclone!(manager, path);
+        let side_view = manager.active_side_view().clone();
         spawn_local(async move {
             autoclone!(manager, path);
             debug!(?path, "Expand folder view");
@@ -369,7 +382,7 @@ fn expand_folder(
                 return;
             };
             debug!(?path, "Found {} items", content.len());
-            manager.side_view.update(|side_view| {
+            side_view.update(|side_view| {
                 let new_node =
                     show_folder_content(&manager, side_view.as_deref(), &path, content.as_ref());
                 new_node.map(|new_node| Some(Arc::new(new_node)))
@@ -385,7 +398,7 @@ fn collapse_folder(
 ) -> impl Fn(MouseEvent) + 'static {
     move |_| {
         autoclone!(manager, path);
-        manager.side_view.update(|side_view| {
+        manager.active_side_view().update(|side_view| {
             debug!(?path, "Collapse folder view");
             let new_node = filter_active_folder_content(&manager, side_view.as_deref(), &path);
             new_node.map(|new_node| Some(Arc::new(new_node)))

@@ -111,9 +111,9 @@ fn text_editor_impl(tile: TilePtr, #[signal] remote: Remote) -> XElement {
         collapse_unchanged: XSignal::new("collapse-unchanged", true),
         show_html_preview: XSignal::new("show-html-preview", PreviewMode::default()),
         synchronized_state: XSignal::new("synchronized-state", SynchronizedState::Sync),
-        side_view: XSignal::new("side-view", None),
         side_view_mode: XSignal::new("side-view-mode", SideViewMode::Files),
         files_side_view: XSignal::new("files-side-view", None),
+        search_side_view: XSignal::new("search-side-view", None),
         git_side_view: XSignal::new("git-side-view", None),
         is_git_repo: XSignal::new("is-git-repo", false),
         notify_service: Ptr::new(NotifyService::new(remote)),
@@ -469,7 +469,9 @@ fn editor_container(
                 let list = list.clone();
                 match side_view_mode {
                     SideViewMode::Git => folder_diff::folder_diff(manager, editor_state.path),
-                    SideViewMode::Files => folder(manager, Some(editor_state), list),
+                    SideViewMode::Files | SideViewMode::Search => {
+                        folder(manager, Some(editor_state), list)
+                    }
                 }
             }
             fsio::File::Error(error) => {
@@ -549,12 +551,14 @@ impl TextEditorManager {
                         autoclone!(this);
                         let batch = Batch::use_batch("Update base path");
                         this.side_view_mode.set(SideViewMode::Files);
-                        this.files_side_view.force(None);
+                        this.search_side_view.force(None);
+                        this.git_side_view.force(None);
                         this.git_changes.force(None);
                         this.viewed_paths.borrow_mut().clear();
                         this.file_history.set(vec![]);
                         this.path.file.force(ROOT_FILE_PATH.clone());
-                        this.side_view.force(Some(this.empty_side_view(base_path)));
+                        this.files_side_view
+                            .force(Some(this.empty_side_view(base_path)));
                         drop(batch);
                         super::git::ui::refresh(&this);
                     }))
@@ -614,11 +618,11 @@ impl TextEditorManager {
                 this.path.file.force(p);
             }
             if let Some((base_path, side_view)) = side_view {
-                this.side_view
+                this.files_side_view
                     .force(this.live_side_view(&base_path, side_view));
             }
             // A new tile has no saved tree, but still needs a root folder to expand.
-            this.side_view.update(|side_view| {
+            this.files_side_view.update(|side_view| {
                 side_view
                     .is_none()
                     .then(|| Some(this.empty_side_view(this.path.base.get_value_untracked())))
@@ -754,29 +758,15 @@ impl TextEditorManager {
     fn save_side_view_on_change(self: &Ptr<Self>) -> Consumers {
         let tile_id = self.tile.id;
         let remote = self.remote.clone();
-        let mut consumers = Consumers::default();
-        for (side_view, mode) in [
-            (self.side_view.clone(), SideViewMode::Files),
-            (self.files_side_view.clone(), SideViewMode::Git),
-        ] {
-            let this = self.clone();
-            let remote = remote.clone();
-            consumers = consumers.append(side_view.add_subscriber(move |side_view| {
-                if this.search.is_active.get_value_untracked()
-                    || this.side_view_mode.get_value_untracked() != mode
-                {
-                    return;
-                }
-                spawn_local(async move {
-                    autoclone!(remote);
-                    let side_view = Self::stored_side_view(side_view);
-                    let () = state::side_view::set(Some(tile_id), remote, side_view)
-                        .await
-                        .unwrap_or_else(|error| warn!("Failed to save: {error}"));
-                })
-            }));
-        }
-        consumers
+        self.files_side_view.add_subscriber(move |side_view| {
+            spawn_local(async move {
+                autoclone!(remote);
+                let side_view = Self::stored_side_view(side_view);
+                let () = state::side_view::set(Some(tile_id), remote, side_view)
+                    .await
+                    .unwrap_or_else(|error| warn!("Failed to save: {error}"));
+            })
+        })
     }
 
     fn save_editor_path_on_change(self: &Ptr<Self>) -> Consumers {

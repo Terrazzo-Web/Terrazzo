@@ -152,6 +152,7 @@ pub fn tile_controls(
 ) -> XElement {
     div(
         class = style::TILE_CONTROLS,
+        favorite_control(tile.clone(), tile.favorite.clone(), tile.app.clone()),
         div(img(
             class = style::SPLIT_ICON,
             #[cfg(not(feature = "client-prod"))]
@@ -223,6 +224,7 @@ impl App {
     pub fn icon(&self) -> icons::Icon {
         match self {
             App::Default => icons::menu(),
+            App::Favorites => icons::favorites(),
             #[cfg(feature = "terminal-client")]
             App::Terminal => icons::terminal(),
             #[cfg(feature = "text-editor-client")]
@@ -237,4 +239,41 @@ impl App {
             App::Rdp => icons::rdp(),
         }
     }
+}
+
+#[html]
+#[template(tag = div)]
+fn favorite_control(tile: TilePtr, #[signal] favorite: bool, #[signal] app: App) -> XElement {
+    if app == App::Favorites {
+        return tag();
+    }
+    tag(button(
+        class = style::FAVORITE_TOGGLE,
+        #[cfg(not(feature = "client-prod"))]
+        class = "favorite-toggle",
+        r#type = "button",
+        title = if favorite {
+            "Remove from Favorites"
+        } else {
+            "Add to Favorites"
+        },
+        aria_pressed = if favorite { "true" } else { "false" },
+        img(
+            class = style::SPLIT_ICON,
+            src = if favorite {
+                icons::favorite_on()
+            } else {
+                icons::favorite_off()
+            },
+            alt = "Favorite",
+        ),
+        click = move |_| {
+            let id = tile.id;
+            wasm_bindgen_futures::spawn_local(async move {
+                crate::tiles::ui::RootTree::update(
+                    crate::tiles::api::set_favorite(id, !favorite).await,
+                );
+            });
+        },
+    ))
 }

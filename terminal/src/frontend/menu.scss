@@ -87,3 +87,12 @@ div.tile-controls {
         justify-content: center;
     }
 }
+
+button.favorite-toggle {
+    border: 0;
+    padding: 0;
+    display: flex;
+    background: white;
+    border-radius: 3px;
+    cursor: pointer;
+}

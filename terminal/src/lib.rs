@@ -9,6 +9,8 @@ mod api;
 mod assets;
 mod backend;
 mod converter;
+#[cfg(feature = "client")]
+mod favorites;
 mod frontend;
 mod logs;
 mod metrics;

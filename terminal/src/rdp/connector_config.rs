@@ -20,11 +20,12 @@ use super::RdpConfig;
     deprecated,
     reason = "IronRDP Config literals must initialize the legacy audio field"
 )]
-pub fn create_connector_config(config: &RdpConfig) -> ConnectorConfig {
+pub fn create_connector_config(config: &RdpConfig, password: String) -> ConnectorConfig {
+    let autologon = !password.is_empty();
     ConnectorConfig {
         credentials: Credentials::UsernamePassword {
             username: config.username.clone(),
-            password: config.password.clone(),
+            password,
         },
         domain: None,
         enable_tls: true,
@@ -55,7 +56,7 @@ pub fn create_connector_config(config: &RdpConfig) -> ConnectorConfig {
         platform: MajorPlatformType::UNIX,
         enable_server_pointer: false, // Use the browser cursor until custom cursors are supported.
         request_data: None,
-        autologon: !config.password.is_empty(),
+        autologon,
         enable_audio_playback: false,
         enable_audio_capture: false,
         audio_playback_mode: Some(AudioPlaybackMode::Disabled),

@@ -36,9 +36,9 @@ pub(super) struct TextEditorManager {
     pub collapse_unchanged: XSignal<bool>,
     pub show_html_preview: XSignal<PreviewMode>,
     pub synchronized_state: XSignal<SynchronizedState>,
-    pub side_view: XSignal<Option<Arc<SideViewNode>>>,
     pub side_view_mode: XSignal<SideViewMode>,
     pub files_side_view: XSignal<Option<Arc<SideViewNode>>>,
+    pub search_side_view: XSignal<Option<Arc<SideViewNode>>>,
     pub git_side_view: XSignal<Option<Arc<SideViewNode>>>,
     pub is_git_repo: XSignal<bool>,
     pub notify_service: Ptr<NotifyService>,
@@ -50,6 +50,7 @@ pub(super) struct TextEditorManager {
 pub(super) enum SideViewMode {
     #[default]
     Files,
+    Search,
     Git,
 }
 
@@ -62,6 +63,15 @@ pub(super) enum EditorState {
 }
 
 impl TextEditorManager {
+    /// Each view owns its tree independently; changing modes only selects a tree.
+    pub(super) fn active_side_view(&self) -> &XSignal<Option<Arc<SideViewNode>>> {
+        match self.side_view_mode.get_value_untracked() {
+            SideViewMode::Files => &self.files_side_view,
+            SideViewMode::Search => &self.search_side_view,
+            SideViewMode::Git => &self.git_side_view,
+        }
+    }
+
     pub(super) fn track_file_history(self: &Ptr<Self>) -> Consumers {
         let previous = RefCell::new(self.path.as_ref().map(|path| path.get_value_untracked()));
         let manager = self.clone();

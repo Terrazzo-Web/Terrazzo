@@ -99,7 +99,7 @@ impl GatewayConfig for TerminalBackendServer {
     }
 
     fn enable_tracing(&self) -> bool {
-        !cfg!(feature = "logs-panel")
+        !cfg!(feature = "logs-panel-server")
     }
 
     fn host(&self) -> String {

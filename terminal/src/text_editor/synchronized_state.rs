@@ -1,4 +1,4 @@
-#![cfg(feature = "client")]
+#![cfg(feature = "text-editor-client")]
 
 use std::num::NonZero;
 use std::sync::Arc;

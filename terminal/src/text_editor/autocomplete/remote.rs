@@ -1,4 +1,4 @@
-#![cfg(feature = "server")]
+#![cfg(feature = "text-editor-server")]
 
 use std::path::Path;
 use std::sync::Arc;

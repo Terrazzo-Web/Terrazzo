@@ -1,4 +1,4 @@
-#![cfg(feature = "client")]
+#![cfg(feature = "converter-client")]
 
 use std::collections::HashMap;
 use std::sync::Arc;

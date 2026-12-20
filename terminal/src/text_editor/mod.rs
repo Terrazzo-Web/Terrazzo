@@ -14,5 +14,5 @@ mod state;
 mod synchronized_state;
 pub mod ui;
 
-#[cfg(feature = "client")]
+#[cfg(feature = "text-editor-client")]
 terrazzo_css::import_style!(style, "text_editor.scss");

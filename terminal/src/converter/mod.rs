@@ -11,5 +11,5 @@ pub mod ui;
 
 make_state!(content_state, Arc<str>);
 
-#[cfg(all(feature = "server", feature = "text-editor"))]
+#[cfg(all(feature = "converter-server", feature = "text-editor-server"))]
 pub(crate) use service::certificate_text_for_export as certificate_text;

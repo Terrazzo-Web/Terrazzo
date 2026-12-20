@@ -12,7 +12,7 @@ pub async fn stream(remote: ClientAddress) -> Result<TextStream, ServerFnError> 
     imp::stream_logs(remote).await
 }
 
-#[cfg(feature = "server")]
+#[cfg(feature = "logs-panel-server")]
 mod imp {
     use futures::Stream;
     use futures::StreamExt as _;
@@ -76,7 +76,7 @@ mod imp {
 }
 
 #[cfg(test)]
-#[cfg(feature = "server")]
+#[cfg(feature = "logs-panel-server")]
 mod tests {
     use futures::StreamExt as _;
     use tracing::info;

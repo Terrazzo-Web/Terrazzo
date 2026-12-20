@@ -179,7 +179,7 @@ impl Drop for TilesLockGuard<'_> {
         if self
             .original
             .as_ref()
-            .is_some_and(|original| Arc::ptr_eq(original, tree))
+            .is_some_and(|original| Arc::ptr_eq(original, tree) || original == tree)
         {
             return;
         }
@@ -333,6 +333,25 @@ mod tests {
         assert!(
             !tokio::fs::try_exists(&path).await.unwrap(),
             "unchanged trees should not be saved"
+        );
+        {
+            let guard = tree.lock().unwrap();
+            let mut guard = TilesLockGuard {
+                original: guard.clone(),
+                guard,
+                save_queue: Some(save_queue.clone()),
+            };
+            // Setters allocate a new tree even when the requested value is unchanged.
+            let copy =
+                serde_json::from_slice(&serde_json::to_vec(guard.as_ref().unwrap()).unwrap())
+                    .unwrap();
+            assert!(!Arc::ptr_eq(guard.as_ref().unwrap(), &copy));
+            *guard = Some(copy);
+        }
+        wait_for_queued_saves(&save_queue).await;
+        assert!(
+            !tokio::fs::try_exists(&path).await.unwrap(),
+            "equal trees with different allocations should not be saved"
         );
     }
 

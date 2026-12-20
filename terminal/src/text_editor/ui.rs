@@ -793,6 +793,11 @@ impl TextEditorManager {
                     file: this.path.file.get_value_untracked(),
                 };
                 let mut config = this.tile.app_config.get_value_untracked();
+                // File notifications force the path signal to reload the document.
+                // Reloading the same path must not write tiles.json again.
+                if config.editor_path.as_ref() == Some(&path) {
+                    return;
+                }
                 config.editor_path = Some(path.clone());
                 this.tile.app_config.set(config);
                 let saving = save(path);

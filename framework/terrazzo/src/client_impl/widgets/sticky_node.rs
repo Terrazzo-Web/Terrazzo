@@ -1,8 +1,10 @@
 //! DOM nodes whose globally unique keys survive moves between different subtrees.
 
-use crate::prelude::*;
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
+use std::cell::RefCell;
 use std::collections::HashMap;
+
+use crate::prelude::*;
 
 thread_local! {
     // Rendering and browser DOM access are confined to the JavaScript UI thread.
@@ -105,10 +107,12 @@ fn release_unattached_nodes() {
 
 #[cfg(test)]
 mod tests {
-    use super::{STICKY_SCOPE_DEPTH, StickyScope};
-    use crate::prelude::*;
     use std::cell::Cell;
     use std::rc::Rc;
+
+    use super::STICKY_SCOPE_DEPTH;
+    use super::StickyScope;
+    use crate::prelude::*;
 
     #[test]
     fn scopes_flush_updates_before_releasing_nodes_and_preserve_nesting() {

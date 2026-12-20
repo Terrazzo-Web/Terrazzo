@@ -122,8 +122,9 @@ fn region_pixels(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use ironrdp::graphics::image_processing::PixelFormat;
+
+    use super::*;
 
     #[test]
     fn damage_coordinates_are_inclusive_and_clipped() {

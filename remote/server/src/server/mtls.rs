@@ -27,6 +27,7 @@ use tower::Service;
 use tracing::warn;
 use trz_gateway_common::crypto_provider::crypto_provider;
 
+use super::gateway_config::mtls::MtlsClient;
 use super::gateway_config::mtls::MtlsConfigPtr;
 use super::http_or_https::PeekStream;
 
@@ -39,8 +40,7 @@ fn certificate_sha256(der: &[u8]) -> String {
 
 #[derive(Debug)]
 struct PinnedClientVerifier {
-    sha256: Arc<str>,
-    client_cn: Arc<str>,
+    clients: Vec<MtlsClient>,
 }
 
 impl ClientCertVerifier for PinnedClientVerifier {
@@ -58,19 +58,7 @@ impl ClientCertVerifier for PinnedClientVerifier {
         // is applied; TLS signature verification below still proves key ownership.
         let rejected =
             || Error::InvalidCertificate(rustls::CertificateError::ApplicationVerificationFailure);
-        if self.client_cn.is_empty() {
-            warn!("Missing expected client CN");
-            return Err(rejected());
-        }
         let client_certificate_sha256 = certificate_sha256(end_entity.as_ref());
-        if client_certificate_sha256 != self.sha256.as_ref() {
-            warn!(
-                expected_sha256 = self.sha256.as_ref(),
-                actual_sha256 = client_certificate_sha256,
-                "Invalid client certificate"
-            );
-            return Err(rejected());
-        }
         let cert = openssl::x509::X509::from_der(end_entity.as_ref())
             .map_err(|_| Error::InvalidCertificate(rustls::CertificateError::BadEncoding))?;
         let mut common_names = cert
@@ -78,14 +66,15 @@ impl ClientCertVerifier for PinnedClientVerifier {
             .entries_by_nid(openssl::nid::Nid::COMMONNAME);
         let cn = common_names.next().ok_or_else(rejected)?;
         // Require exactly one CN and an exact, case-sensitive match.
+        let cn = cn.data().to_string().map_err(|_| rejected())?;
         if common_names.next().is_some()
-            || cn.data().to_string().map_err(|_| rejected())? != self.client_cn.as_ref()
+            || !self.clients.iter().any(|client| {
+                !client.cn.is_empty()
+                    && client.cn == cn
+                    && client.sha256 == client_certificate_sha256
+            })
         {
-            warn!(
-                expected_CN = self.client_cn.as_ref(),
-                actual_CN = cn.data().to_string().map_err(|_| rejected())?,
-                "Invalid client certificate"
-            );
+            warn!("Invalid client certificate");
             return Err(rejected());
         }
         Ok(ClientCertVerified::assertion())
@@ -152,11 +141,14 @@ impl<S: Send + 'static> Accept<PeekStream, S> for HostnameTlsAcceptor {
                     stream,
                 )
                 .await?;
-                let policy = policy.filter(|policy| {
-                    start
-                        .client_hello()
-                        .server_name()
-                        .is_some_and(|host| policy.requires_mtls(host))
+                let hostname = start.client_hello().server_name().map(str::to_owned);
+                let policy = policy.and_then(|policy| {
+                    let host = hostname.as_deref()?;
+                    let clients = policy.clients(host)?.clone();
+                    MtlsConfigPtr::from_hosts(&std::collections::BTreeMap::from([(
+                        host.to_owned(),
+                        clients,
+                    )]))
                 });
                 let mtls = policy.clone();
                 let config = if let Some(policy) = policy {
@@ -164,8 +156,10 @@ impl<S: Send + 'static> Accept<PeekStream, S> for HostnameTlsAcceptor {
                         .with_safe_default_protocol_versions()
                         .map_err(std::io::Error::other)?
                         .with_client_cert_verifier(Arc::new(PinnedClientVerifier {
-                            sha256: policy.mtls_client_sha256.clone(),
-                            client_cn: policy.mtls_client_cn.clone(),
+                            clients: policy
+                                .clients(hostname.as_deref().unwrap())
+                                .unwrap()
+                                .clone(),
                         }))
                         .with_cert_resolver(public_config.cert_resolver.clone());
                     config.alpn_protocols = public_config.alpn_protocols.clone();
@@ -224,9 +218,17 @@ pub(super) async fn enforce_hostname(
     let Some(policy) = policy.borrow().clone() else {
         return Ok(next.run(request).await);
     };
-    let requires_mtls = |host: &str| policy.requires_mtls(host);
-    // Check both HTTP/2 :authority and HTTP/1 Host, even if they disagree.
-    let protected = request.uri().host().is_some_and(requires_mtls)
+    let authenticated = request
+        .extensions()
+        .get::<MtlsAuthenticated>()
+        .and_then(|info| info.0.as_ref());
+    let allowed = |host: &str| {
+        !policy.requires_mtls(host)
+            || authenticated
+                .is_some_and(|authenticated| authenticated.clients(host) == policy.clients(host))
+    };
+    // Check both HTTP/2 :authority and every HTTP/1 Host, even if they disagree.
+    if request.uri().host().is_some_and(|host| !allowed(host))
         || request
             .headers()
             .get_all(axum::http::header::HOST)
@@ -235,17 +237,7 @@ pub(super) async fn enforce_hostname(
                 host.to_str()
                     .ok()
                     .and_then(|host| host.parse::<Authority>().ok())
-                    .is_some_and(|authority| requires_mtls(authority.host()))
-            });
-    if protected
-        && !request
-            .extensions()
-            .get::<MtlsAuthenticated>()
-            .and_then(|info| info.0.as_ref())
-            .is_some_and(|authenticated| {
-                authenticated.host == policy.host
-                    && authenticated.mtls_client_cn == policy.mtls_client_cn
-                    && authenticated.mtls_client_sha256 == policy.mtls_client_sha256
+                    .is_some_and(|authority| !allowed(authority.host()))
             })
     {
         return Err(StatusCode::FORBIDDEN);
@@ -307,6 +299,37 @@ mod tests {
                     .extensions_mut()
                     .insert(MtlsAuthenticated(policy.clone()));
             }
+            assert_eq!(
+                app.clone().oneshot(request).await.unwrap().status(),
+                expected
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn authentication_is_scoped_to_the_tls_hostname() {
+        let first =
+            MtlsConfigPtr::from_settings(Some(MTLS_HOSTNAME), "client", &"ab".repeat(32)).unwrap();
+        let mut hosts = first.hosts.clone();
+        hosts.insert("second.example".into(), hosts[MTLS_HOSTNAME].clone());
+        hosts.insert("locked.example".into(), vec![]);
+        let policy = MtlsConfigPtr::from_hosts(&hosts);
+        let app = Router::new().route("/", get(|| async { "OK" })).layer(
+            axum::middleware::from_fn_with_state(watch::channel(policy).1, enforce_hostname),
+        );
+        for (host, expected) in [
+            (MTLS_HOSTNAME, StatusCode::OK),
+            ("second.example", StatusCode::FORBIDDEN),
+            ("locked.example", StatusCode::FORBIDDEN),
+            ("public.example", StatusCode::OK),
+        ] {
+            let mut request = Request::builder()
+                .header("host", host)
+                .body(Body::empty())
+                .unwrap();
+            request
+                .extensions_mut()
+                .insert(MtlsAuthenticated(Some(first.clone())));
             assert_eq!(
                 app.clone().oneshot(request).await.unwrap().status(),
                 expected
@@ -403,6 +426,40 @@ mod tests {
         // Exercise both the configured fingerprint and CN on real TLS handshakes.
         let sha256 = certificate_sha256(cert.as_ref());
         let wrong_sha256 = "00".repeat(32);
+        // CN and fingerprint from separate entries must never combine into a match.
+        let mut verifier = PinnedClientVerifier {
+            clients: vec![
+                MtlsClient {
+                    cn: "localhost".into(),
+                    sha256: wrong_sha256.clone(),
+                },
+                MtlsClient {
+                    cn: "wrong-client".into(),
+                    sha256: sha256.clone(),
+                },
+            ],
+        };
+        assert!(
+            verifier
+                .verify_client_cert(&cert, &[], UnixTime::now())
+                .is_err()
+        );
+        verifier.clients.push(MtlsClient {
+            cn: "localhost".into(),
+            sha256: sha256.clone(),
+        });
+        assert!(
+            verifier
+                .verify_client_cert(&cert, &[], UnixTime::now())
+                .is_ok()
+        );
+        verifier.clients.clear();
+        assert!(
+            verifier
+                .verify_client_cert(&cert, &[], UnixTime::now())
+                .is_err()
+        );
+
         for version in [&rustls::version::TLS12, &rustls::version::TLS13] {
             for (pin, client_cn, present_certificate, succeeds) in [
                 (sha256.as_str(), "localhost", true, true),
@@ -414,8 +471,10 @@ mod tests {
                 (sha256.as_str(), "", true, false),
             ] {
                 let verifier = PinnedClientVerifier {
-                    client_cn: client_cn.into(),
-                    sha256: pin.into(),
+                    clients: vec![MtlsClient {
+                        cn: client_cn.into(),
+                        sha256: pin.into(),
+                    }],
                 };
                 let config = ServerConfig::builder_with_provider(crypto_provider().clone())
                     .with_safe_default_protocol_versions()

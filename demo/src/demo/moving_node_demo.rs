@@ -2,7 +2,8 @@ use terrazzo::autoclone;
 use terrazzo::html;
 use terrazzo::prelude::*;
 use terrazzo::template;
-use terrazzo::widgets::sticky_node::{StickyScope, sticky_node};
+use terrazzo::widgets::sticky_node::StickyScope;
+use terrazzo::widgets::sticky_node::sticky_node;
 
 terrazzo_css::import_style!(style, "moving_node_demo.scss");
 

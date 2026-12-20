@@ -18,6 +18,7 @@ use self::types::ConfigFileTypes;
 use self::types::ConfigTypes;
 use self::types::RuntimeTypes;
 
+mod config_format;
 mod into_dyn;
 pub(in crate::backend) mod io;
 pub(in crate::backend) mod kill;

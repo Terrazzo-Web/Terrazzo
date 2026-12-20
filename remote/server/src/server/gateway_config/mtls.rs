@@ -1,41 +1,63 @@
 //! Hostname-specific client certificate authentication settings.
 
-use std::sync::Arc;
+use std::collections::BTreeMap;
 
 use autoclone::envelope;
+use serde::Deserialize;
+use serde::Serialize;
 
-/// The exact client certificate and subject CN accepted on one TLS hostname.
+/// One accepted certificate identity. Both fields must match the same certificate.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MtlsClient {
+    pub cn: String,
+    /// Hexadecimal SHA-256 of the entire DER-encoded leaf certificate.
+    pub sha256: String,
+}
+
+/// Client certificate allowlists indexed by TLS hostname.
 #[envelope]
 #[derive(Debug)]
 pub struct MtlsConfig {
-    pub host: Arc<str>,
-    pub mtls_client_cn: Arc<str>,
-    /// Hexadecimal SHA-256 of the entire DER-encoded leaf certificate.
-    pub mtls_client_sha256: Arc<str>,
+    pub hosts: BTreeMap<String, Vec<MtlsClient>>,
 }
 
 impl MtlsConfigPtr {
-    /// An empty host disables mTLS. Empty client settings reject every certificate.
-    pub fn from_settings(
-        mtls_host: Option<&str>,
-        mtls_client_cn: &str,
-        mtls_client_sha256: &str,
-    ) -> Option<Self> {
-        Some(
-            MtlsConfig {
-                host: mtls_host?.trim_end_matches('.').to_ascii_lowercase().into(),
-                mtls_client_cn: mtls_client_cn.into(),
-                mtls_client_sha256: mtls_client_sha256
-                    .replace(':', "")
-                    .to_ascii_lowercase()
-                    .into(),
-            }
-            .into(),
-        )
+    /// An empty map disables mTLS. An empty client list rejects every certificate.
+    pub fn from_hosts(hosts: &BTreeMap<String, Vec<MtlsClient>>) -> Option<Self> {
+        if hosts.is_empty() {
+            return None;
+        }
+        let mut normalized = BTreeMap::<String, Vec<MtlsClient>>::new();
+        for (host, clients) in hosts {
+            normalized
+                .entry(host.trim_end_matches('.').to_ascii_lowercase())
+                .or_default()
+                .extend(clients.iter().map(|client| MtlsClient {
+                    cn: client.cn.clone(),
+                    sha256: client.sha256.replace(':', "").to_ascii_lowercase(),
+                }));
+        }
+        Some(MtlsConfig { hosts: normalized }.into())
+    }
+
+    #[cfg(test)]
+    pub fn from_settings(host: Option<&str>, cn: &str, sha256: &str) -> Option<Self> {
+        Self::from_hosts(&BTreeMap::from([(
+            host?.to_owned(),
+            vec![MtlsClient {
+                cn: cn.into(),
+                sha256: sha256.into(),
+            }],
+        )]))
+    }
+
+    pub(crate) fn clients(&self, host: &str) -> Option<&Vec<MtlsClient>> {
+        self.hosts
+            .get(&host.trim_end_matches('.').to_ascii_lowercase())
     }
 
     pub(crate) fn requires_mtls(&self, host: &str) -> bool {
-        host.trim_end_matches('.').eq_ignore_ascii_case(&self.host)
+        self.clients(host).is_some()
     }
 }
 
@@ -44,17 +66,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_an_empty_host_disables_mtls() {
-        assert!(MtlsConfigPtr::from_settings(None, "", "").is_none());
-        let config = MtlsConfigPtr::from_settings("secure.example".into(), "", "").unwrap();
-        assert!(config.mtls_client_cn.is_empty());
-        assert!(config.mtls_client_sha256.is_empty());
-        let config =
-            MtlsConfigPtr::from_settings("Secure.Example.".into(), "client", &["AB"; 32].join(":"))
-                .unwrap();
-        assert_eq!("ab".repeat(32), config.mtls_client_sha256.as_ref());
-        assert_eq!("client", config.mtls_client_cn.as_ref());
-        assert!(config.requires_mtls("SECURE.EXAMPLE."));
+    fn hosts_and_fingerprints_are_normalized() {
+        assert!(MtlsConfigPtr::from_hosts(&BTreeMap::new()).is_none());
+        let config = MtlsConfigPtr::from_hosts(&BTreeMap::from([
+            (
+                "Secure.Example.".into(),
+                vec![MtlsClient {
+                    cn: "client".into(),
+                    sha256: ["AB"; 32].join(":"),
+                }],
+            ),
+            ("other.example".into(), vec![]),
+        ]))
+        .unwrap();
+        assert_eq!(
+            config.clients("SECURE.EXAMPLE.").unwrap()[0].sha256,
+            "ab".repeat(32)
+        );
+        assert_eq!(config.clients("secure.example").unwrap()[0].cn, "client");
+        assert!(config.requires_mtls("other.example"));
         assert!(!config.requires_mtls("secure.example.attacker.example"));
     }
 }

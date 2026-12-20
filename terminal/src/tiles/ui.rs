@@ -55,12 +55,12 @@ impl RootTree {
                 let _sticky_scope = StickyScope::new();
                 let _batch = Batch::use_batch("Update tiles");
                 ROOT_TREE.update_ne(|old| Some(TilesCmp::new(Rc::new(old.update(&new)))));
+                crate::favorites::refresh();
             }
             Err(error) => warn!("Failed to update tiles: {error}"),
         }
     }
 
-    #[cfg_attr(not(feature = "terminal"), expect(unused))]
     pub fn foreach(mut f: impl FnMut(&TilePtr) -> ControlFlow<()>) -> ControlFlow<()> {
         fn aux(tiles: &Tiles, f: &mut impl FnMut(&TilePtr) -> ControlFlow<()>) -> ControlFlow<()> {
             match tiles {
@@ -195,7 +195,7 @@ pub(crate) fn show_tiles_rec(
                     parent_direction,
                     previous_resize_managers,
                 ),
-                show_app(tile.clone(), tile.app.clone()),
+                show_app(tile.clone(), tile.app.clone(), crate::favorites::signal()),
                 #[cfg(feature = "logs-panel")]
                 crate::logs::panel(tile.clone()),
             )
@@ -294,10 +294,21 @@ pub fn direction_class(#[signal] direction: Direction) -> XAttributeValue {
 
 #[html]
 #[template(tag = div)]
-fn show_app(tile: TilePtr, #[signal] app: App) -> XElement {
+fn show_app(tile: TilePtr, #[signal] app: App, #[signal] view: crate::favorites::View) -> XElement {
+    let content = if crate::favorites::borrowed(&tile, &view) {
+        crate::favorites::home_placeholder(tile, view.host.or_throw("Favorites owner"))
+    } else {
+        app_node(tile, app)
+    };
+    tag(class = style::APP_CONTENT, content)
+}
+
+#[html]
+pub(crate) fn app_node(tile: TilePtr, app: App) -> XElement {
     let key = format!("tile-app-{}-{app}", tile.id);
     let mut node = match app {
         App::Default => super::default::default_app(tile),
+        App::Favorites => crate::favorites::ui(tile, crate::favorites::signal()),
 
         #[cfg(feature = "terminal")]
         App::Terminal => div(move |t| crate::terminal::ui::terminals(t, tile.clone())),
@@ -318,7 +329,7 @@ fn show_app(tile: TilePtr, #[signal] app: App) -> XElement {
         App::Rdp => crate::rdp::ui::rdp(tile),
     };
     node.key = XKey::Named(key.into());
-    tag(class = style::APP_CONTENT, sticky_node(node))
+    sticky_node(node)
 }
 
 #[template(wrap = true)]

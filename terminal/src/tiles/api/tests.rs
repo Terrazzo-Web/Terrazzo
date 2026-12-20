@@ -10,6 +10,7 @@ use super::*;
 fn add_remove() {
     let tree = Arc::new(Tiles::Tile(Tile {
         id: TileId::for_test(1),
+        favorite: false,
         app: Default::default(),
         app_config: Default::default(),
         remote: Default::default(),
@@ -51,6 +52,7 @@ fn add_remove() {
 fn split_preserves_app() {
     let apps = [
         App::Default,
+        App::Favorites,
         #[cfg(feature = "terminal")]
         App::Terminal,
         #[cfg(feature = "text-editor")]
@@ -73,6 +75,7 @@ fn split_preserves_app() {
             for side in [Side::Before, Side::After] {
                 let tree = Arc::new(Tiles::Tile(Tile {
                     id: TileId::for_test(1),
+                    favorite: false,
                     app,
                     app_config: Default::default(),
                     remote: Default::default(),
@@ -115,6 +118,7 @@ fn missing_remote_defaults_to_local() {
     .unwrap();
 
     assert!(tile.remote.is_empty());
+    assert!(!tile.favorite);
     assert_eq!("", tile.title.as_ref());
 }
 
@@ -135,4 +139,36 @@ fn assert_tree(tree: &Tiles, expected_direction: Direction, expected_tile_ids: &
             .collect::<Vec<_>>(),
         tile_ids
     );
+}
+
+#[test]
+fn favorite_flag_survives_layout_changes_and_serialization() {
+    let original = Arc::new(Tiles::Tile(Tile {
+        id: TileId::for_test(1),
+        favorite: true,
+        app: App::Default,
+        app_config: Default::default(),
+        remote: Default::default(),
+        title: "Favorite".into(),
+    }));
+    let split = add_node_for_tests(
+        original,
+        Direction::Horizontal,
+        TileId::for_test(1),
+        Side::After,
+        &mut Some(TileId::for_test(2)),
+    )
+    .unwrap();
+    let restored: Tiles = serde_json::from_slice(&serde_json::to_vec(&split).unwrap()).unwrap();
+    let Tiles::Array { nodes, .. } = restored else {
+        panic!("expected split");
+    };
+    let Tiles::Tile(original) = &*nodes[0] else {
+        panic!("expected original");
+    };
+    let Tiles::Tile(new) = &*nodes[1] else {
+        panic!("expected new tile");
+    };
+    assert!(original.favorite);
+    assert!(!new.favorite);
 }

@@ -89,6 +89,7 @@ mod tests {
             Ok((tile.id == TileId::for_test(2)).then(|| {
                 Arc::new(Tiles::Tile(Tile {
                     id: tile.id,
+                    favorite: tile.favorite,
                     app: tile.app,
                     app_config: Default::default(),
                     remote: tile.remote.clone(),
@@ -122,6 +123,7 @@ mod tests {
     fn tile(id: i64) -> Arc<Tiles> {
         Arc::new(Tiles::Tile(Tile {
             id: TileId::for_test(id),
+            favorite: false,
             app: App::Default,
             app_config: Default::default(),
             remote: Default::default(),

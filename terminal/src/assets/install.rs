@@ -33,6 +33,9 @@ fn install_icons() {
     install_icon(super::icons::close_tab());
     install_icon(super::icons::key_icon());
     install_icon(super::icons::menu());
+    install_icon(super::icons::favorite_off());
+    install_icon(super::icons::favorite_on());
+    install_icon(super::icons::favorites());
 
     install_icon(super::icons::add_tab());
 

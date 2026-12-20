@@ -38,6 +38,9 @@ declare_icon!(chevron_double_right, "/icons/chevron-double-right.svg"; feature =
 declare_icon!(close_app, "/icons/trash3-fill.svg");
 declare_icon!(close_tab, "/icons/x-lg.svg");
 declare_icon!(collapse_vert, "/icons/arrows-collapse.svg"; feature = "text-editor");
+declare_icon!(favorite_off, "/icons/favorite-off.svg");
+declare_icon!(favorite_on, "/icons/favorite-on.svg");
+declare_icon!(favorites, "/icons/favorites.svg");
 declare_icon!(collection, "/icons/collection.svg");
 declare_icon!(converter, "/icons/regex.svg"; feature = "converter");
 declare_icon!(copy, "/icons/copy.svg"; any(feature = "converter", feature = "text-editor"));

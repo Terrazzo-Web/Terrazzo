@@ -232,6 +232,7 @@ mod tests {
         };
         let tree = Tiles::Tile(super::super::Tile {
             id: TileId::new(),
+            favorite: false,
             app: App::Rdp,
             remote: Default::default(),
             title: "RDP".into(),
@@ -270,6 +271,7 @@ mod tests {
         };
         let tree = Tiles::Tile(super::super::Tile {
             id: TileId::new(),
+            favorite: false,
             app: crate::tiles::app::App::TextEditor,
             remote: Default::default(),
             title: "Editor".into(),

@@ -35,6 +35,7 @@ pub fn add_tab(
         }
         let new = Arc::new(Tiles::Tile(Tile {
             id: new_id,
+            favorite: false,
             app: App::Default,
             app_config: Default::default(),
             remote: Default::default(),

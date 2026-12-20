@@ -4,7 +4,7 @@ pub mod app;
 mod default;
 pub mod id;
 #[cfg(feature = "client")]
-mod maximize;
+pub(crate) mod maximize;
 pub mod signals;
 pub mod state;
 #[cfg(feature = "client")]

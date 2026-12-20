@@ -126,7 +126,20 @@ pub async fn set_floating_collapsed(
 pub async fn set_app(id: TileId, app: App) -> Result<Arc<Tiles>, ServerFnError> {
     Ok(mutate::mutate_node(id, |tile| Tile {
         id: tile.id,
+        favorite: tile.favorite && app != App::Favorites,
         app,
+        app_config: tile.app_config.clone(),
+        remote: tile.remote.clone(),
+        title: tile.title.clone(),
+    })?)
+}
+
+#[server]
+pub async fn set_favorite(id: TileId, favorite: bool) -> Result<Arc<Tiles>, ServerFnError> {
+    Ok(mutate::mutate_node(id, |tile| Tile {
+        id: tile.id,
+        favorite: favorite && tile.app != App::Favorites,
+        app: tile.app,
         app_config: tile.app_config.clone(),
         remote: tile.remote.clone(),
         title: tile.title.clone(),
@@ -137,6 +150,7 @@ pub async fn set_app(id: TileId, app: App) -> Result<Arc<Tiles>, ServerFnError> 
 pub async fn set_title(id: TileId, title: Arc<str>) -> Result<Arc<Tiles>, ServerFnError> {
     Ok(mutate::mutate_node(id, |tile| Tile {
         id: tile.id,
+        favorite: tile.favorite,
         app: tile.app,
         app_config: tile.app_config.clone(),
         remote: tile.remote.clone(),
@@ -148,6 +162,7 @@ pub async fn set_title(id: TileId, title: Arc<str>) -> Result<Arc<Tiles>, Server
 pub async fn set_remote(id: TileId, remote: ClientAddress) -> Result<Arc<Tiles>, ServerFnError> {
     Ok(mutate::mutate_node(id, |tile| Tile {
         id: tile.id,
+        favorite: tile.favorite,
         app: tile.app,
         app_config: if remote == tile.remote {
             tile.app_config.clone()
@@ -168,6 +183,7 @@ pub async fn set_editor_path(
 ) -> Result<(), ServerFnError> {
     mutate::mutate_node(id, |tile| Tile {
         id: tile.id,
+        favorite: tile.favorite,
         app: tile.app,
         remote: tile.remote.clone(),
         title: tile.title.clone(),
@@ -211,6 +227,7 @@ pub async fn set_rdp_config(
         }
         Tile {
             id: tile.id,
+            favorite: tile.favorite,
             app: tile.app,
             app_config,
             remote: tile.remote.clone(),
@@ -281,6 +298,8 @@ pub struct Tile {
     pub id: TileId,
     pub app: App,
     #[serde(default)]
+    pub favorite: bool,
+    #[serde(default)]
     pub app_config: super::app::AppConfig,
     #[serde(default)]
     pub remote: ClientAddress,
@@ -306,6 +325,7 @@ impl Default for Tiles {
     fn default() -> Self {
         Tile {
             id: TileId::first_tile_id(),
+            favorite: false,
             app: Default::default(),
             app_config: Default::default(),
             remote: Default::default(),

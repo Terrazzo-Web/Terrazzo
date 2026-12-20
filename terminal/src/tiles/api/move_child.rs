@@ -369,6 +369,7 @@ mod tests {
     fn tile(id: i64) -> Arc<Tiles> {
         Arc::new(Tiles::Tile(Tile {
             id: TileId::for_test(id),
+            favorite: false,
             app: App::Default,
             app_config: Default::default(),
             remote: Default::default(),

@@ -3,6 +3,9 @@ pub enum App {
     #[cfg_attr(not(feature = "diagnostics"), serde(rename = "Z"))]
     Default,
 
+    #[cfg_attr(not(feature = "diagnostics"), serde(rename = "F"))]
+    Favorites,
+
     #[cfg(feature = "terminal")]
     #[default]
     #[cfg_attr(not(feature = "diagnostics"), serde(rename = "T"))]
@@ -57,6 +60,7 @@ pub enum App {
 impl App {
     /// Apps available for selection, excluding the Default app picker.
     pub const APPS: &'static [Self] = &[
+        Self::Favorites,
         #[cfg(feature = "terminal")]
         Self::Terminal,
         #[cfg(feature = "text-editor")]
@@ -76,6 +80,7 @@ impl std::fmt::Display for App {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             App::Default => "Default",
+            App::Favorites => "Favorites",
             #[cfg(feature = "terminal")]
             App::Terminal => "Terminal",
             #[cfg(feature = "text-editor")]

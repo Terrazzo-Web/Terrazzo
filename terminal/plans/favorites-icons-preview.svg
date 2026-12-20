@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="300" viewBox="0 0 720 300"><rect width="720" height="300" fill="white"/><g font-family="Arial,sans-serif" fill="#121c29" text-anchor="middle"><text x="120" y="32" font-size="18">favorite-off</text><g transform="translate(72.0,55) scale(4.8)" fill="none" stroke="#121c29" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="m10 2 2.45 4.96 5.48.8-3.97 3.87.94 5.46L10 14.51l-4.9 2.58.94-5.46L2.07 7.76l5.48-.8Z" fill="white"/><path d="m15.7 2 .55 1.35 1.45.15-1.08.98.3 1.42-1.22-.74-1.25.74.3-1.42-1.08-.98 1.45-.15Z" fill="#ffc857" stroke="none"/>
+</g><g transform="translate(108.0,184) scale(1.2)" fill="none" stroke="#121c29" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="m10 2 2.45 4.96 5.48.8-3.97 3.87.94 5.46L10 14.51l-4.9 2.58.94-5.46L2.07 7.76l5.48-.8Z" fill="white"/><path d="m15.7 2 .55 1.35 1.45.15-1.08.98.3 1.42-1.22-.74-1.25.74.3-1.42-1.08-.98 1.45-.15Z" fill="#ffc857" stroke="none"/>
+</g><g transform="translate(112.0,245) scale(0.8)" fill="none" stroke="#121c29" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="m10 2 2.45 4.96 5.48.8-3.97 3.87.94 5.46L10 14.51l-4.9 2.58.94-5.46L2.07 7.76l5.48-.8Z" fill="white"/><path d="m15.7 2 .55 1.35 1.45.15-1.08.98.3 1.42-1.22-.74-1.25.74.3-1.42-1.08-.98 1.45-.15Z" fill="#ffc857" stroke="none"/>
+</g><text x="162" y="202" font-size="12">24px</text><text x="162" y="258" font-size="12">16px</text><text x="360" y="32" font-size="18">favorite-on</text><g transform="translate(312.0,55) scale(4.8)" fill="none" stroke="#121c29" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="m10 2 2.45 4.96 5.48.8-3.97 3.87.94 5.46L10 14.51l-4.9 2.58.94-5.46L2.07 7.76l5.48-.8Z" fill="#ffc857"/>
+</g><g transform="translate(348.0,184) scale(1.2)" fill="none" stroke="#121c29" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="m10 2 2.45 4.96 5.48.8-3.97 3.87.94 5.46L10 14.51l-4.9 2.58.94-5.46L2.07 7.76l5.48-.8Z" fill="#ffc857"/>
+</g><g transform="translate(352.0,245) scale(0.8)" fill="none" stroke="#121c29" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="m10 2 2.45 4.96 5.48.8-3.97 3.87.94 5.46L10 14.51l-4.9 2.58.94-5.46L2.07 7.76l5.48-.8Z" fill="#ffc857"/>
+</g><text x="402" y="202" font-size="12">24px</text><text x="402" y="258" font-size="12">16px</text><text x="600" y="32" font-size="18">favorites</text><g transform="translate(552.0,55) scale(4.8)" fill="none" stroke="#121c29" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="1.5" y="2.5" width="17" height="15" rx="2" fill="white"/><path d="M6 3v14M3.3 6h.1m-.1 4h.1m-.1 4h.1"/><path d="m12.2 5 1.48 3 3.32.48-2.4 2.34.57 3.3-2.97-1.56-2.97 1.56.57-3.3L7.4 8.48 10.72 8Z" fill="#ffc857"/>
+</g><g transform="translate(588.0,184) scale(1.2)" fill="none" stroke="#121c29" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="1.5" y="2.5" width="17" height="15" rx="2" fill="white"/><path d="M6 3v14M3.3 6h.1m-.1 4h.1m-.1 4h.1"/><path d="m12.2 5 1.48 3 3.32.48-2.4 2.34.57 3.3-2.97-1.56-2.97 1.56.57-3.3L7.4 8.48 10.72 8Z" fill="#ffc857"/>
+</g><g transform="translate(592.0,245) scale(0.8)" fill="none" stroke="#121c29" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="1.5" y="2.5" width="17" height="15" rx="2" fill="white"/><path d="M6 3v14M3.3 6h.1m-.1 4h.1m-.1 4h.1"/><path d="m12.2 5 1.48 3 3.32.48-2.4 2.34.57 3.3-2.97-1.56-2.97 1.56.57-3.3L7.4 8.48 10.72 8Z" fill="#ffc857"/>
+</g><text x="642" y="202" font-size="12">24px</text><text x="642" y="258" font-size="12">16px</text></g></svg>

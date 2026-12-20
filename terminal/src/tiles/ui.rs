@@ -110,10 +110,12 @@ fn show_tiles_tree(
     #[signal] tiles: TilesCmp<Rc<Tiles>>,
     session: Rc<maximize::Session>,
 ) -> XElement {
+    let browser_metadata = super::browser::watch(tiles.clone());
     let tile_tab_dragging = XSignal::new("tile-tab-dragging", false);
     tag(
         before_render = move |_| {
             let _ = &session;
+            let _ = &browser_metadata;
             maximize::before_render();
         },
         after_render = move |_| maximize::after_render(),

@@ -272,6 +272,62 @@ test.describe('Text editor basic', () => {
         await expect.poll(async () => readFile(secondPath, 'utf8'), { timeout: 10 * SECOND }).toBe('Second file');
     });
 
+    for (const order of ['search', 'git', 'git-search', 'search-git']) {
+        test(`preserves the files side view through ${order}`, async ({ page }) => {
+            test.setTimeout(60 * SECOND);
+            const { baseDir } = await createCommittedReadme('original.txt', 'original content');
+            await writeFile(path.join(baseDir, 'changed.txt'), 'needle content');
+            await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+            await setBasePath(page, baseDir, 'original.txt');
+            await openFolderFile(page, 'original.txt');
+            await expect(getCodeMirrorContent(page)).toContainText('original content');
+            await expect(getSideViewFile(page, 'original.txt')).toBeVisible();
+
+            const git = page.locator('.toggle-git-side-view');
+            const search = page.locator('.text-editor-search-input');
+            for (const mode of order.split('-')) {
+                if (mode === 'git') {
+                    await git.click();
+                    await expect(git).toHaveAttribute('title', 'Show files');
+                    await expect(getSideViewFile(page, 'changed.txt')).toBeVisible();
+                } else {
+                    await page.locator('.text-editor-search-toggle').click();
+                    await search.fill('needle');
+                    await search.press('Enter');
+                    await expect(page.locator('.side-view-search-file').filter({ hasText: 'changed.txt' })).toBeVisible();
+                }
+            }
+
+            // Open a file while the files tree is hidden.
+            const filePath = page.locator('.file-path-selector-field');
+            await filePath.fill('changed.txt');
+            const savedFiles = page.waitForResponse((response) => {
+                const request = response.request();
+                const body = request.postData() ?? '';
+                return request.method() === 'POST' && response.ok()
+                    && body.includes('"original.txt"') && body.includes('"changed.txt"');
+            });
+            await filePath.blur();
+            await savedFiles;
+            await expect(getCodeMirrorContent(page)).toContainText('needle content');
+
+            if (order.endsWith('git')) {
+                await git.click();
+            }
+            if (order.includes('search')) {
+                await page.locator('.text-editor-search-toggle').click();
+            }
+            await expect(getSideViewFile(page, 'original.txt')).toBeVisible();
+            await expect(getSideViewFile(page, 'changed.txt')).toBeVisible();
+            await expect(page.locator('.side-view-search-file')).toHaveCount(0);
+
+            // Saving while hidden must also persist the file tree, never the temporary tree.
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            await expect(getSideViewFile(page, 'original.txt')).toBeVisible();
+            await expect(getSideViewFile(page, 'changed.txt')).toBeVisible();
+        });
+    }
+
     test('shows Tantivy file results with exact matching rows and hover context', async ({ page }) => {
         test.setTimeout(60 * SECOND);
         const baseDir = await createTempDir();

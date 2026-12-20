@@ -83,7 +83,7 @@ fn on_child_change(
         }
 
         if !folder_has_shown_children(
-            manager.side_view.get_value_untracked().as_deref(),
+            manager.files_side_view.get_value_untracked().as_deref(),
             &folder_path.file,
         ) {
             return;
@@ -139,7 +139,7 @@ fn on_folder_change(manager: &Ptr<TextEditorManager>, folder_path: &FilePath<Arc
         }
 
         let side_view =
-            TextEditorManager::stored_side_view(manager.side_view.get_value_untracked());
+            TextEditorManager::stored_side_view(manager.files_side_view.get_value_untracked());
         let Ok(pruned_side_view) = fsio::client::prune_side_view(
             manager.remote.clone(),
             folder_path.base.clone(),
@@ -150,7 +150,7 @@ fn on_folder_change(manager: &Ptr<TextEditorManager>, folder_path: &FilePath<Arc
             return;
         };
         manager
-            .side_view
+            .files_side_view
             .force(manager.live_side_view(&folder_path.base, pruned_side_view));
     });
 }

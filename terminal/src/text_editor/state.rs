@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-#[cfg(feature = "server")]
+#[cfg(feature = "text-editor-server")]
 use super::fsio::ROOT_FILE_PATH;
 use crate::text_editor::side::SideViewNode;
 use crate::tiles::state::make_state;

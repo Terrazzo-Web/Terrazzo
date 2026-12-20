@@ -22,7 +22,7 @@ pub fn is_localhost(host: &str) -> bool {
 
 /// Query the destination relative to the node that owns this forwarding rule.
 #[server(protocol = Http<Json, Json>)]
-#[cfg_attr(feature = "server", nameth::nameth)]
+#[cfg_attr(feature = "port-forward-server", nameth::nameth)]
 pub async fn listening_ports(
     remote: ClientAddress,
     destination: ClientAddress,
@@ -39,7 +39,7 @@ pub async fn listening_ports(
         .await?)
 }
 
-#[cfg(feature = "server")]
+#[cfg(feature = "port-forward-server")]
 mod backend {
     use std::collections::BTreeMap;
     use std::collections::BTreeSet;

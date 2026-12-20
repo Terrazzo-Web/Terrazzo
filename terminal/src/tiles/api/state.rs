@@ -212,7 +212,7 @@ async fn write_tree(path: &std::path::Path, tree: &Tiles) -> Result<(), TilesSta
 mod tests {
     use super::*;
 
-    #[cfg(feature = "rdp")]
+    #[cfg(feature = "rdp-server")]
     #[tokio::test]
     async fn rdp_config_survives_disk_round_trip() {
         use crate::rdp::RdpConfig;

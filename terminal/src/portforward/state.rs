@@ -10,7 +10,7 @@ use crate::portforward::schema::PortForward;
 
 /// Stores the [PortForward]s on the designated remote terrazzo server.
 #[server(protocol = Http<Json, Json>)]
-#[cfg_attr(feature = "server", nameth::nameth)]
+#[cfg_attr(feature = "port-forward-server", nameth::nameth)]
 pub async fn store_port_forwards(
     remote: ClientAddress,
     port_forwards: Arc<Vec<PortForward>>,
@@ -24,14 +24,14 @@ pub async fn store_port_forwards(
 
 /// Loads the [PortForward]s from the designated remote terrazzo server.
 #[server(protocol = Http<Json, Json>)]
-#[cfg_attr(feature = "server", nameth::nameth)]
+#[cfg_attr(feature = "port-forward-server", nameth::nameth)]
 pub async fn load_port_forwards(
     remote: ClientAddress,
 ) -> Result<Box<Vec<PortForward>>, ServerFnError> {
     Ok(backend::LOAD_PORT_FORWARDS_FN.call(remote, ()).await?)
 }
 
-#[cfg(feature = "server")]
+#[cfg(feature = "port-forward-server")]
 mod backend {
     use std::future::ready;
     use std::sync::Arc;

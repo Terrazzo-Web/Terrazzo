@@ -4,13 +4,13 @@ use super::fsio::CursorPosition;
 use super::fsio::FileMetadata;
 
 pub mod api;
-#[cfg(feature = "client")]
+#[cfg(feature = "text-editor-client")]
 pub mod client;
-#[cfg(feature = "server")]
+#[cfg(feature = "text-editor-server")]
 pub mod service;
-#[cfg(feature = "client")]
+#[cfg(feature = "text-editor-client")]
 pub mod state;
-#[cfg(feature = "client")]
+#[cfg(feature = "text-editor-client")]
 pub mod ui;
 
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]

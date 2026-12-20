@@ -1,5 +1,4 @@
-#![cfg(feature = "server")]
-#![cfg(feature = "terminal")]
+#![cfg(feature = "terminal-server")]
 
 use std::sync::Arc;
 use std::sync::OnceLock;

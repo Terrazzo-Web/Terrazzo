@@ -3,7 +3,7 @@ use prost_types as _;
 
 #[allow(dead_code)]
 pub mod terrazzo {
-    #[cfg(feature = "text-editor")]
+    #[cfg(feature = "text-editor-server")]
     pub mod notify {
         include!(concat!(env!("OUT_DIR"), "/terrazzo.notify.rs"));
     }
@@ -23,12 +23,12 @@ pub mod terrazzo {
         }
     }
 
-    #[cfg(feature = "text-editor")]
+    #[cfg(feature = "text-editor-server")]
     pub mod texteditor {
         include!(concat!(env!("OUT_DIR"), "/terrazzo.texteditor.rs"));
     }
 
-    #[cfg(feature = "port-forward")]
+    #[cfg(feature = "port-forward-server")]
     pub mod portforward {
         include!(concat!(env!("OUT_DIR"), "/terrazzo.portforward.rs"));
     }

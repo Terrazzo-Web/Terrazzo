@@ -1,4 +1,4 @@
-#![cfg(feature = "client")]
+#![cfg(feature = "text-editor-client")]
 
 use std::path::Path;
 use std::path::PathBuf;

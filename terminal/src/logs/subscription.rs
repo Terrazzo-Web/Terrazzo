@@ -1,4 +1,4 @@
-#![cfg(feature = "server")]
+#![cfg(feature = "logs-panel-server")]
 
 use std::collections::VecDeque;
 use std::sync::Arc;

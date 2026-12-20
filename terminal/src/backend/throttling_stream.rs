@@ -1,4 +1,4 @@
-#![cfg(feature = "terminal")]
+#![cfg(feature = "terminal-server")]
 
 use std::collections::HashMap;
 use std::io::ErrorKind;

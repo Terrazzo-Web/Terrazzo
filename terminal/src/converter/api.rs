@@ -43,7 +43,7 @@ pub struct ConversionImpl {
 pub struct Conversion(Arc<ConversionImpl>);
 
 impl Conversion {
-    #[cfg(feature = "server")]
+    #[cfg(feature = "converter-server")]
     pub fn new(language: Language, content: String) -> Self {
         Self(Arc::new(ConversionImpl { language, content }))
     }
@@ -74,7 +74,7 @@ pub struct Language {
 }
 
 impl Language {
-    #[cfg(feature = "server")]
+    #[cfg(feature = "converter-server")]
     pub fn new(name: impl Into<Arc<str>>) -> Self {
         Self { name: name.into() }
     }

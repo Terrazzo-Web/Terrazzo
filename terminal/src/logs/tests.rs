@@ -1,5 +1,5 @@
 #![cfg(test)]
-#![cfg(feature = "server")]
+#![cfg(feature = "logs-panel-server")]
 
 use std::mem::MaybeUninit;
 use std::sync::Arc;

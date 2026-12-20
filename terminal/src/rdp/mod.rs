@@ -1,15 +1,15 @@
 use terrazzo::envelope;
 
 mod api;
-#[cfg(feature = "client")]
+#[cfg(feature = "rdp-client")]
 mod client;
-#[cfg(feature = "client")]
+#[cfg(feature = "rdp-client")]
 mod connector_config;
-#[cfg(feature = "server")]
+#[cfg(feature = "rdp-server")]
 pub(crate) mod password;
-#[cfg(feature = "server")]
+#[cfg(feature = "rdp-server")]
 mod service;
-#[cfg(feature = "client")]
+#[cfg(feature = "rdp-client")]
 pub mod ui;
 
 pub(crate) const OBFUSCATED_PREFIX: &str = "OBFUSCATED:";

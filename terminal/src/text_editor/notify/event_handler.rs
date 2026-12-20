@@ -1,4 +1,4 @@
-#![cfg(feature = "server")]
+#![cfg(feature = "text-editor-server")]
 
 use server_fn::ServerFnError;
 use tokio::sync::mpsc;

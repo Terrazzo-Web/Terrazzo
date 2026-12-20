@@ -21,6 +21,7 @@ path = "src/server.rs"
 required-features = ["server"]
 
 [dependencies]
+aes-gcm = { workspace = true, optional = true }
 axum-extra = { workspace = true, optional = true, features = ["cookie"] }
 base64 = { workspace = true, optional = true }
 bitflags = { workspace = true, optional = true }
@@ -285,6 +286,8 @@ rdp-client = [
   "web-sys/WheelEvent",
 ]
 rdp-server = [
+  "dep:aes-gcm",
+  "dep:getrandom",
   "dep:rustls-native-certs",
   "dep:tokio-rustls",
   "rdp",

@@ -25,6 +25,22 @@ editing, conversion tools, and port-forward management.
 - **Remotes and persisted state**: selected remotes, tile state, editor paths,
   converter input, and related UI state are kept through the app's state layer.
 
+## Saved RDP passwords
+
+RDP passwords are saved in the tile layout as `OBFUSCATED:<base64>` and returned
+in that form to the settings UI. Encryption uses AES-256-GCM with a random nonce
+and `SHA256` of the decoded server login hash as the key. Obfuscation happens on
+save; existing plaintext values are left unchanged until saved. Values beginning
+with `OBFUSCATED:` are preserved on save, so that prefix cannot be used for a
+literal password.
+
+The authenticated connection API resolves saved passwords only for the browser's
+RDP connector; plaintext is not put back into tile state. Invalid saved values,
+a changed login hash, or a missing server password resolve to empty without a
+password error message. Without a configured server password, newly saved RDP
+passwords also become empty. Anyone with both the server login hash and tile
+layout can recover the saved passwords.
+
 ## Text editor terminal
 
 The terminal button in the editor header opens a terminal in the current base

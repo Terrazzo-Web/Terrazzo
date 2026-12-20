@@ -52,9 +52,7 @@ impl Config {
                 ),
                 host: Some(server.host.clone()),
                 ports: server.ports.clone(),
-                mtls_host: server.mtls_host.clone(),
-                mtls_client_cn: server.mtls_client_cn.clone(),
-                mtls_client_sha256: server.mtls_client_sha256.clone(),
+                mtls: server.mtls.clone(),
                 terminal_shell: server.terminal_shell.clone(),
                 terminal_cd: server.terminal_cd.clone(),
                 terminal_disconnect_timeout: Some(
@@ -184,9 +182,7 @@ fn merge_server_config(
             host.unwrap_or(HOST).to_owned()
         },
         ports,
-        mtls_host: server.mtls_host.clone(),
-        mtls_client_cn: server.mtls_client_cn.clone(),
-        mtls_client_sha256: server.mtls_client_sha256.clone(),
+        mtls: server.mtls.clone(),
         terminal_shell: server.terminal_shell.clone(),
         terminal_cd: server.terminal_cd.clone(),
         terminal_disconnect_timeout: parse_duration(server.terminal_disconnect_timeout.as_deref())
@@ -357,30 +353,23 @@ mod tests {
     use crate::backend::terrazzo_home;
 
     #[test]
-    fn mtls_host_enables_policy_even_with_empty_client_settings() {
-        let parse = |settings: &str| {
-            toml::from_str::<ConfigFile>(&format!("[server]\nports = []\n{settings}"))
-                .unwrap()
-                .merge(&Default::default())
-        };
-        let disabled = parse("");
+    fn mtls_hosts_and_client_lists_round_trip() {
+        let config = toml::from_str::<ConfigFile>(&format!(
+            "[server]\nports = []\n[server.mtls]\n'secure.example' = [{{ cn = 'client', sha256 = '{}' }}, {{ cn = 'other', sha256 = '{}' }}]\n'locked.example' = []",
+            "ab".repeat(32), "cd".repeat(32),
+        )).unwrap().merge(&Default::default());
+        let mtls = config.server.mtls().unwrap();
+        assert_eq!(mtls.hosts["secure.example"].len(), 2);
+        assert!(mtls.hosts["locked.example"].is_empty());
+        let serialized = toml::to_string(&config.to_config_file()).unwrap();
+        let round_trip = toml::from_str::<ConfigFile>(&serialized)
+            .unwrap()
+            .merge(&Default::default());
+        assert_eq!(round_trip.server.mtls, config.server.mtls);
+        let disabled = toml::from_str::<ConfigFile>("[server]\nports = []")
+            .unwrap()
+            .merge(&Default::default());
         assert!(disabled.server.mtls().is_none());
-        let round_trip = disabled.to_config_file().merge(&Default::default());
-        assert!(round_trip.server.mtls_host.is_none());
-        assert!(round_trip.server.mtls_client_cn.is_none());
-        assert!(round_trip.server.mtls_client_sha256.is_none());
-        let config = parse("mtls_host = 'secure.example'");
-        let mtls = config.server.mtls().unwrap();
-        assert_eq!("secure.example", mtls.host.as_ref());
-        assert!(mtls.mtls_client_cn.is_empty());
-        assert!(mtls.mtls_client_sha256.is_empty());
-        let config = parse(&format!(
-            "mtls_host = 'secure.example'\nmtls_client_cn = 'client'\nmtls_client_sha256 = '{}'",
-            "ab".repeat(32)
-        ));
-        let mtls = config.server.mtls().unwrap();
-        assert_eq!("client", mtls.mtls_client_cn.as_ref());
-        assert_eq!("ab".repeat(32), mtls.mtls_client_sha256.as_ref());
     }
 
     #[test]
@@ -462,9 +451,7 @@ certificate = "PUBLIC CERTIFICATE"
                 tiles_file: None,
                 host: "localhost".into(),
                 ports: vec![3000],
-                mtls_host: Some("mtls.example".into()),
-                mtls_client_cn: Some("client".into()),
-                mtls_client_sha256: Some("ab".repeat(32)),
+                mtls: Default::default(),
                 terminal_shell: Some("echo test; exec /bin/bash -i".into()),
                 terminal_cd: Some("cd -- {path}".into()),
                 trash: terrazzo_home().join("trash").into(),
@@ -493,15 +480,7 @@ certificate = "PUBLIC CERTIFICATE"
             round_trip.server.terminals_directory,
             config.server.terminals_directory
         );
-        assert_eq!(round_trip.server.mtls_host, config.server.mtls_host);
-        assert_eq!(
-            round_trip.server.mtls_client_cn,
-            config.server.mtls_client_cn
-        );
-        assert_eq!(
-            round_trip.server.mtls_client_sha256,
-            config.server.mtls_client_sha256
-        );
+        assert_eq!(round_trip.server.mtls, config.server.mtls);
 
         assert_eq!(
             round_trip.server.terminal_shell.as_deref(),

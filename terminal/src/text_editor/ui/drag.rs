@@ -141,7 +141,7 @@ pub(in crate::text_editor) fn on_move_drop(
                     continue;
                 };
                 spawn_local(
-                    upload_dropped_file(manager.clone(), destination_folder.clone(), file)
+                    upload_file(manager.clone(), destination_folder.clone(), file)
                         .in_current_span(),
                 );
             }
@@ -162,21 +162,21 @@ async fn move_side_view_node(
     debug!("Moved!")
 }
 
-async fn upload_dropped_file(
+pub(super) async fn upload_file(
     manager: Ptr<TextEditorManager>,
     destination_folder: FilePath<Arc<Path>>,
     file: File,
 ) {
     let file_name = file.name();
     if file_name.is_empty() {
-        debug!("Dropped file has no name; skipping upload");
+        debug!("File has no name; skipping upload");
         return;
     }
     let destination_file = FilePath {
         base: destination_folder.base.clone(),
         file: Arc::from(destination_folder.file.as_ref().join(&file_name)),
     };
-    debug!("Uploading dropped file to {destination_file:?}");
+    debug!("Uploading file to {destination_file:?}");
 
     let Some(url) = upload_url(&manager, &destination_file) else {
         return;
@@ -186,10 +186,10 @@ async fn upload_dropped_file(
     })
     .await;
     if let Err(error) = result {
-        error!("Failed to upload dropped file: {error}");
+        error!("Failed to upload file: {error}");
         return;
     }
-    debug!("Uploaded dropped file");
+    debug!("Uploaded file");
     if manager.path.file.get_value_untracked() == destination_folder.file {
         manager.path.file.force(destination_folder.file);
     }

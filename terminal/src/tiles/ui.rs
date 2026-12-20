@@ -174,6 +174,8 @@ pub(crate) fn show_tiles_rec(
             });
             div(
                 key = tile.id.to_string(),
+                pointerdown = move |_| super::browser::activate(tile_id),
+                focusin = move |_| super::browser::activate(tile_id),
                 before_render = move |_| {
                     let _ = &update_app;
                     let _ = &update_remote;

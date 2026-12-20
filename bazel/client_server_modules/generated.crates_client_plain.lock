@@ -1046,6 +1046,7 @@ dependencies = [
 name = "crate_universe_deps"
 version = "0.3.1"
 dependencies = [
+ "aes-gcm",
  "axum-extra",
  "base64 0.23.1",
  "bitflags 2.13.2",
@@ -6775,6 +6776,7 @@ dependencies = [
 name = "terrazzo-terminal"
 version = "0.3.1"
 dependencies = [
+ "aes-gcm",
  "axum-extra",
  "base64 0.23.1",
  "bitflags 2.13.2",

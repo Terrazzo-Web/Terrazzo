@@ -153,6 +153,8 @@ impl ExtendedWatcher {
                 entry.get_mut().count -= 1;
             }
         }
+        // Unwatching may wait for an in-flight event handler, which also locks this map.
+        drop(cargo_workspaces);
         let full_path = path.full_path();
         debug!("Stop watching {full_path:?}");
         self.inotify.unwatch(full_path)

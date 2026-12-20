@@ -524,7 +524,11 @@ fn tile_title(
         },
     );
 
-    div([title_link, close_button]..)
+    div(
+        pointerdown = move |_| super::browser::activate(tile_id),
+        focusin = move |_| super::browser::activate(tile_id),
+        [title_link, close_button]..,
+    )
 }
 
 #[html]

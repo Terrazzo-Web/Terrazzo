@@ -61,7 +61,6 @@ impl RootTree {
         }
     }
 
-    #[cfg_attr(not(feature = "terminal"), expect(unused))]
     pub fn foreach(mut f: impl FnMut(&TilePtr) -> ControlFlow<()>) -> ControlFlow<()> {
         fn aux(tiles: &Tiles, f: &mut impl FnMut(&TilePtr) -> ControlFlow<()>) -> ControlFlow<()> {
             match tiles {

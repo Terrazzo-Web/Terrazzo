@@ -18,8 +18,34 @@ pub(super) fn input_events(
         Input::Mouse { x, y, button } => mouse_events(x, y, button),
         Input::Wheel { x, y, delta } => wheel_events(x, y, delta),
         Input::Release => release_keys(held),
-        Input::Resize => Vec::new(),
+        Input::Resize | Input::Paste { .. } => Vec::new(),
+        Input::ClipboardShortcut { code, shift } => clipboard_shortcut(code, shift, held),
     }
+}
+
+/// Temporarily normalizes modifiers, then restores physically held keys.
+fn clipboard_shortcut(
+    code: &str,
+    shift: bool,
+    held: &mut BTreeSet<(u8, bool)>,
+) -> Vec<FastPathInputEvent> {
+    let saved = held.clone();
+    let mut events = release_keys(held);
+    events.extend(keyboard_events("ControlLeft", "", true, held));
+    if shift {
+        events.extend(keyboard_events("ShiftLeft", "", true, held));
+    }
+    events.extend(keyboard_events(code, "", true, held));
+    events.extend(keyboard_events(code, "", false, held));
+    events.extend(release_keys(held));
+    for &(code, extended) in &saved {
+        events.push(FastPathInputEvent::KeyboardEvent(
+            keyboard_flags(true, extended),
+            code,
+        ));
+    }
+    *held = saved;
+    events
 }
 
 fn keyboard_events(
@@ -102,4 +128,45 @@ fn keyboard_flags(pressed: bool, extended: bool) -> KeyboardFlags {
         flags |= KeyboardFlags::EXTENDED;
     }
     flags
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clipboard_shortcut_restores_held_modifiers_and_releases_the_letter() {
+        let mut held = BTreeSet::new();
+        keyboard_events("ControlRight", "", true, &mut held);
+        keyboard_events("ShiftRight", "", true, &mut held);
+        let saved = held.clone();
+        let events = input_events(
+            Input::ClipboardShortcut {
+                code: "KeyV",
+                shift: true,
+            },
+            &mut held,
+        );
+        let mut remote_held = saved.clone();
+        let mut pasted = false;
+        for event in events {
+            let FastPathInputEvent::KeyboardEvent(flags, code) = event else {
+                panic!("expected scan codes")
+            };
+            let key = (code, flags.contains(KeyboardFlags::EXTENDED));
+            if flags.contains(KeyboardFlags::RELEASE) {
+                remote_held.remove(&key);
+            } else {
+                remote_held.insert(key);
+                if key == scancode("KeyV").unwrap() {
+                    assert!(remote_held.contains(&scancode("ControlLeft").unwrap()));
+                    assert!(remote_held.contains(&scancode("ShiftLeft").unwrap()));
+                    pasted = true;
+                }
+            }
+        }
+        assert!(pasted);
+        assert_eq!(remote_held, saved);
+        assert_eq!(held, saved);
+    }
 }

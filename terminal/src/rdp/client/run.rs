@@ -34,6 +34,7 @@ use super::Input;
 use super::RdpClientPtr;
 use super::RdpConnectionStatus;
 use super::animation_frame::AnimationFrame;
+use super::clipboard::Clipboard;
 use super::draw::CanvasRenderer;
 use super::draw::canvas_error;
 use super::input_events::input_events;
@@ -56,8 +57,9 @@ pub(super) async fn run(
     if let Some((width, height)) = viewport.size() {
         connector_config.desktop_size = DesktopSize { width, height };
     }
-    let connection_result = activate_connection(&mut transport, connector_config).await?;
-    let mut desktop_session = DesktopSession::new(transport, connection_result, canvas)?;
+    let (clipboard, channel) = Clipboard::new(canvas.clone(), client.clone());
+    let connection_result = activate_connection(&mut transport, connector_config, channel).await?;
+    let mut desktop_session = DesktopSession::new(transport, connection_result, canvas, clipboard)?;
     client.connected.set(true);
     client.busy.set(false);
     client.status.set(RdpConnectionStatus::Connected);
@@ -67,12 +69,14 @@ pub(super) async fn run(
 async fn activate_connection(
     transport: &mut Transport,
     connector_config: ConnectorConfig,
+    clipboard: ironrdp::cliprdr::CliprdrClient,
 ) -> Result<ConnectionResult, String> {
     // The configuration is moved once; upstream owns any activation-factory copies.
     let mut connector = ClientConnector::new(connector_config, "0.0.0.0:0".parse().unwrap());
     connector.attach_static_channel(
         DrdynvcClient::new().with_dynamic_channel(DisplayControlClient::new(|_| Ok(Vec::new()))),
     );
+    connector.attach_static_channel(clipboard);
     while !connector.state.is_terminal() {
         if connector.should_perform_security_upgrade() {
             transport.upgrade_tls().await?;
@@ -98,6 +102,7 @@ struct DesktopSession {
     requested_size: (u16, u16),
     pending_mouse: Option<Input>,
     animation_frame: Option<AnimationFrame>,
+    clipboard: Clipboard,
 }
 
 impl DesktopSession {
@@ -105,6 +110,7 @@ impl DesktopSession {
         transport: Transport,
         result: ConnectionResult,
         canvas: HtmlCanvasElement,
+        clipboard: Clipboard,
     ) -> Result<Self, String> {
         let mut active_stage = ActiveStageBuilder {
             static_channels: result.static_channels,
@@ -139,6 +145,7 @@ impl DesktopSession {
             requested_size: (result.desktop_size.width, result.desktop_size.height),
             pending_mouse: None,
             animation_frame: None,
+            clipboard,
         })
     }
 
@@ -158,6 +165,13 @@ impl DesktopSession {
                 event = input.next().fuse() => {
                     let Some(event) = event else { return Ok(()); };
                     self.queue_input(event)?
+                },
+                event = self.clipboard.next().fuse() => {
+                    let (mut outputs, shortcut) = self.clipboard.process(&mut self.stage, event)?;
+                    if let Some(shift) = shortcut {
+                        outputs.extend(self.process_input(Input::ClipboardShortcut { code: "KeyV", shift })?);
+                    }
+                    outputs
                 },
                 () = async {
                     match &mut self.animation_frame {
@@ -196,7 +210,11 @@ impl DesktopSession {
             .into_iter()
             .flatten()
         {
-            outputs.extend(self.process_input(input)?);
+            if let Input::Paste { text, shift } = input {
+                outputs.extend(self.clipboard.paste(&mut self.stage, text, shift)?);
+            } else {
+                outputs.extend(self.process_input(input)?);
+            }
         }
         Ok(outputs)
     }

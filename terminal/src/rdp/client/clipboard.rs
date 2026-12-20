@@ -27,15 +27,15 @@ pub(super) struct Clipboard {
     local_text: String,
     pending: VecDeque<(String, bool)>,
     current: Option<Paste>,
-    offers: VecDeque<bool>,
+    offers: VecDeque<Option<usize>>,
+    next_paste_id: usize,
     canvas: HtmlCanvasElement,
     client: RdpClientPtr,
 }
 
 struct Paste {
+    id: usize,
     shift: bool,
-    accepted: bool,
-    served: bool,
 }
 
 pub(super) enum Event {
@@ -63,6 +63,7 @@ impl Clipboard {
                 pending: VecDeque::new(),
                 current: None,
                 offers: VecDeque::new(),
+                next_paste_id: 0,
                 canvas,
                 client,
             },
@@ -110,7 +111,7 @@ impl Clipboard {
         let mut shortcut = None;
         let messages = match event {
             Event::Initialize => {
-                self.offers.push_back(false);
+                self.offers.push_back(None);
                 Some(channel.initiate_copy(&[]))
             }
             Event::Ready => {
@@ -118,41 +119,41 @@ impl Clipboard {
                 let _ = self.sender.unbounded_send(Event::NextPaste);
                 None
             }
-            Event::Formats(true) if self.current.is_none() => {
+            Event::Formats(has_text) => {
+                // A new remote owner supersedes any local paste, including one whose
+                // shortcut the application ignored without requesting clipboard data.
+                self.current = None;
+                self.pending.clear();
                 self.client.clipboard_text.set(None);
-                Some(channel.initiate_paste(ClipboardFormatId::CF_UNICODETEXT))
-            }
-            Event::Formats(_) => {
-                self.client.clipboard_text.set(None);
-                None
+                if has_text {
+                    Some(channel.initiate_paste(ClipboardFormatId::CF_UNICODETEXT))
+                } else {
+                    None
+                }
             }
             Event::Accepted(ok) => {
-                if self.offers.pop_front() == Some(true) {
-                    if let Some(paste) = self.current.as_mut() {
-                        if ok {
-                            paste.accepted = true;
-                            shortcut = Some(paste.shift);
-                        } else {
-                            self.client
-                                .clipboard_error
-                                .set(Some("The server rejected the clipboard text.".into()));
-                            self.current = None;
-                        }
+                if let Some(Some(id)) = self.offers.pop_front()
+                    && let Some(paste) = self.current.take_if(|paste| paste.id == id)
+                {
+                    if ok {
+                        shortcut = Some(paste.shift);
+                    } else {
+                        self.client
+                            .clipboard_error
+                            .set(Some("The server rejected the clipboard text.".into()));
                     }
-                    self.finish_paste();
+                    // The peer may cache data or ignore the shortcut entirely. A data
+                    // request is not a completion acknowledgement for a paste action.
+                    let _ = self.sender.unbounded_send(Event::NextPaste);
                 }
                 None
             }
             Event::Request(format) => {
                 let response = if format == ClipboardFormatId::CF_UNICODETEXT {
-                    if let Some(paste) = self.current.as_mut() {
-                        paste.served = true;
-                    }
                     FormatDataResponse::new_unicode_string(&windows_newlines(&self.local_text))
                 } else {
                     FormatDataResponse::new_error()
                 };
-                self.finish_paste();
                 Some(
                     stage
                         .get_svc_processor_mut::<CliprdrClient>()
@@ -203,12 +204,10 @@ impl Clipboard {
             return Ok(Vec::new());
         };
         self.local_text = text;
-        self.current = Some(Paste {
-            shift,
-            accepted: false,
-            served: false,
-        });
-        self.offers.push_back(true);
+        let id = self.next_paste_id;
+        self.next_paste_id += 1;
+        self.current = Some(Paste { id, shift });
+        self.offers.push_back(Some(id));
         let messages = channel
             .initiate_copy(&[ClipboardFormat::new(ClipboardFormatId::CF_UNICODETEXT)])
             .map_err(|error| error.to_string())?;
@@ -217,19 +216,6 @@ impl Clipboard {
                 .process_svc_processor_messages(messages)
                 .map_err(|error| error.to_string())?,
         )])
-    }
-
-    fn finish_paste(&mut self) {
-        if self
-            .current
-            .as_ref()
-            .is_some_and(|paste| paste.accepted && paste.served)
-        {
-            self.current = None;
-        }
-        if self.current.is_none() {
-            let _ = self.sender.unbounded_send(Event::NextPaste);
-        }
     }
 }
 

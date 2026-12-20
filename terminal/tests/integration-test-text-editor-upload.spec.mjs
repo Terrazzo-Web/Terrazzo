@@ -93,6 +93,42 @@ test.describe('Text editor upload', () => {
         expect(await readFile(downloadedPath)).toEqual(content);
     });
 
+    test('pastes files into the hovered folder without intercepting text paste', async ({ page }) => {
+        test.setTimeout(60 * SECOND);
+        const baseDir = await createTempDir();
+        await writeFile(path.join(baseDir, 'seed.txt'), 'seed');
+        await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+        await setBasePath(page, baseDir, 'seed.txt');
+
+        // The paste target is deliberately outside the hovered folder, as it
+        // would be when keyboard focus remains in another editor.
+        await getFolderFile(page, 'seed.txt').hover();
+        const paste = (files) => page.evaluate((files) => {
+            const clipboardData = new DataTransfer();
+            for (const { name, content } of files) {
+                clipboardData.items.add(new File([content], name));
+            }
+            if (!files.length) clipboardData.setData('text/plain', 'ordinary text');
+            return document.body.dispatchEvent(new ClipboardEvent('paste', {
+                clipboardData, bubbles: true, cancelable: true,
+            }));
+        }, files);
+
+        expect(await paste([])).toBe(true);
+        expect(await paste([
+            { name: 'pasted one.txt', content: 'first file' },
+            { name: 'pasted two.bin', content: 'second file' },
+        ])).toBe(false);
+        for (const [name, content] of [
+            ['pasted one.txt', 'first file'], ['pasted two.bin', 'second file'],
+        ]) {
+            await expect.poll(() => readFile(path.join(baseDir, name), 'utf8')).toBe(content);
+        }
+
+        await page.mouse.move(0, 0);
+        expect(await paste([{ name: 'outside.txt', content: 'ignore' }])).toBe(true);
+    });
+
     test('uploads a dropped file into a side-view folder', async ({ page }) => {
         test.setTimeout(60 * SECOND);
 

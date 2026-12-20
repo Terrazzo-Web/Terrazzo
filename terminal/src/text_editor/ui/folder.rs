@@ -1,5 +1,7 @@
+use std::cell::RefCell;
 use std::path::Path;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use terrazzo::autoclone;
@@ -18,6 +20,7 @@ use super::drag::encode_query_path;
 use super::drag::on_move_dragover;
 use super::drag::on_move_dragstart;
 use super::drag::on_move_drop;
+use super::folder_paste_listener::FolderPasteListener;
 use crate::assets::icons;
 use crate::frontend::timestamp;
 use crate::frontend::timestamp::datetime::DateTime;
@@ -146,6 +149,7 @@ pub fn folder(
         dragover_class
     }
     let on_move_drop = on_move_drop(&manager, &destination_folder);
+    let paste_listener = Rc::new(RefCell::new(None));
 
     tag(
         class = style::FOLDER,
@@ -178,13 +182,20 @@ pub fn folder(
             )),
             tbody(
                 mouseover = move |_: MouseEvent| {
+                    autoclone!(manager);
                     manager.tile.menu.before.reset();
                 },
                 rows..,
             ),
         ),
-        after_render = move |_| {
+        after_render = move |element| {
+            autoclone!(manager, destination_folder, paste_listener);
             let _moved = &notify_registration;
+            *paste_listener.borrow_mut() = Some(FolderPasteListener::new(
+                manager.clone(),
+                destination_folder.clone(),
+                element.clone(),
+            ));
         },
     )
 }

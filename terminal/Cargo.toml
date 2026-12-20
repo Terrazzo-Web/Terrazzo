@@ -241,6 +241,7 @@ text-editor-client = [
   "remotes-ui",
   "text-editor",
   "tiles-state-client",
+  "web-sys/ClipboardEvent",
   "web-sys/File",
   "web-sys/FileList",
   "web-sys/HtmlTextAreaElement",

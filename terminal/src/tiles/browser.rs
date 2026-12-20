@@ -2,7 +2,6 @@
 use std::any::Any;
 use std::rc::Rc;
 
-
 use super::api::Direction;
 use super::signals::{Tiles, TilesCmp};
 
@@ -84,5 +83,32 @@ fn update(tree: &Tiles) {
     };
     if let Some(document) = web_sys::window().and_then(|window| window.document()) {
         document.set_title(&title);
+        fn selected_app(node: &Tiles) -> Option<super::app::App> {
+            match node {
+                Tiles::Tile(tile) => Some(tile.app.get_value_untracked()),
+                Tiles::Array {
+                    direction,
+                    selected,
+                    nodes,
+                    ..
+                } => {
+                    let child = if direction.get_value_untracked() == Direction::Tabbed {
+                        nodes
+                            .iter()
+                            .find(|node| Some(node.id()) == selected.get_value_untracked())
+                            .or_else(|| nodes.first())
+                    } else {
+                        nodes.first()
+                    };
+                    child.and_then(|child| selected_app(child))
+                }
+            }
+        }
+        if let Some(app) = selected_app(tree) {
+            if let Ok(Some(icon)) = document.query_selector("link[rel='icon']") {
+                let _ = icon.set_attribute("href", app.icon());
+                let _ = icon.set_attribute("type", "image/svg+xml");
+            }
+        }
     }
 }

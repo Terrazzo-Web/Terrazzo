@@ -147,11 +147,11 @@ fn update(tree: &Tiles) {
     };
     if let Some(document) = web_sys::window().and_then(|window| window.document()) {
         document.set_title(&title);
-        if let Tiles::Tile(tile) = node {
-            if let Ok(Some(icon)) = document.query_selector("link[rel='icon']") {
-                let _ = icon.set_attribute("href", tile.app.get_value_untracked().icon());
-                let _ = icon.set_attribute("type", "image/svg+xml");
-            }
+        if let Tiles::Tile(tile) = node
+            && let Ok(Some(icon)) = document.query_selector("link[rel='icon']")
+        {
+            let _ = icon.set_attribute("href", tile.app.get_value_untracked().icon());
+            let _ = icon.set_attribute("type", "image/svg+xml");
         }
     }
 }

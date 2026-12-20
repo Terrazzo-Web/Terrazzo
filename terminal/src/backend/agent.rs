@@ -187,17 +187,17 @@ impl TunnelConfig for AgentTunnelConfig {
                 use crate::backend::protos::terrazzo::remotefn::remote_streaming_fn_service_server::RemoteStreamingFnServiceServer;
                 server.add_service(RemoteStreamingFnServiceServer::new(client_service.clone()))
             };
-            #[cfg(feature = "text-editor")]
+            #[cfg(feature = "text-editor-server")]
             let server = {
                 use crate::backend::protos::terrazzo::notify::notify_service_server::NotifyServiceServer;
                 server.add_service(NotifyServiceServer::new(client_service.clone()))
             };
-            #[cfg(feature = "text-editor")]
+            #[cfg(feature = "text-editor-server")]
             let server = {
                 use crate::backend::protos::terrazzo::texteditor::text_editor_service_server::TextEditorServiceServer;
                 server.add_service(TextEditorServiceServer::new(client_service.clone()))
             };
-            #[cfg(feature = "port-forward")]
+            #[cfg(feature = "port-forward-server")]
             let server = {
                 use crate::backend::protos::terrazzo::portforward::port_forward_service_server::PortForwardServiceServer;
                 server.add_service(PortForwardServiceServer::new(client_service.clone()))

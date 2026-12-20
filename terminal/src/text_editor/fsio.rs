@@ -14,23 +14,23 @@ use super::file_path::FilePath;
 use super::side::SideViewNode;
 use crate::api::client_address::ClientAddress;
 
-#[cfg(feature = "server")]
+#[cfg(feature = "text-editor-server")]
 pub mod api;
-#[cfg(feature = "client")]
+#[cfg(feature = "text-editor-client")]
 pub mod client;
-#[cfg(feature = "server")]
+#[cfg(feature = "text-editor-server")]
 mod cursor_positions;
-#[cfg(feature = "server")]
+#[cfg(feature = "text-editor-server")]
 mod fsmetadata;
-#[cfg(feature = "server")]
+#[cfg(feature = "text-editor-server")]
 pub(super) mod git;
-#[cfg(all(feature = "server", feature = "converter"))]
+#[cfg(all(feature = "text-editor-server", feature = "converter-server"))]
 pub mod pfx;
-#[cfg(feature = "server")]
+#[cfg(feature = "text-editor-server")]
 mod remote;
-#[cfg(feature = "server")]
+#[cfg(feature = "text-editor-server")]
 mod service;
-#[cfg(feature = "client")]
+#[cfg(feature = "text-editor-client")]
 pub mod ux;
 
 pub static ROOT_BASE_PATH: LazyLock<Arc<Path>> = LazyLock::new(|| Path::new("/").into());
@@ -70,7 +70,7 @@ pub enum File {
     Error(String),
 }
 
-#[cfg(feature = "server")]
+#[cfg(feature = "text-editor-server")]
 pub(super) fn image_mime_type(path: &Path) -> Option<&'static str> {
     match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
         "gif" => Some("image/gif"),
@@ -89,7 +89,7 @@ fn is_false(value: &bool) -> bool {
 
 impl File {
     /// Restores an omitted clean Git baseline by sharing the content allocation.
-    #[cfg(any(feature = "client", test))]
+    #[cfg(any(feature = "text-editor-client", test))]
     pub(super) fn restore_original(&mut self) {
         if let Self::TextFile {
             content,
@@ -104,7 +104,7 @@ impl File {
         }
     }
 
-    #[cfg(any(feature = "client", test))]
+    #[cfg(any(feature = "text-editor-client", test))]
     pub(super) fn has_diff(&self, content: &str) -> bool {
         matches!(self, Self::TextFile { original: Some(original), .. } if original.as_ref() != content)
     }

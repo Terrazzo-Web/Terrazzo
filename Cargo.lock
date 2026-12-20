@@ -7475,6 +7475,7 @@ dependencies = [
  "humantime",
  "hyper-util",
  "instant-acme",
+ "ipnet",
  "jiff",
  "mime",
  "nameth",

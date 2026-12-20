@@ -1,4 +1,4 @@
-#[cfg(feature = "client")]
+#[cfg(feature = "terminal-client")]
 pub mod client;
-#[cfg(feature = "server")]
+#[cfg(feature = "terminal-server")]
 pub mod server;

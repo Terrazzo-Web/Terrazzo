@@ -66,7 +66,7 @@ Configure each protected hostname with a list of accepted client certificates:
 ```toml
 [server.mtls]
 "mtls.terrazzo.pavy.one" = [
-  { cn = "FIRST_CLIENT", sha256 = "8f3a7c92d4e6b105f8a2c9d37e4b601a5c8f2d93b7e164a0c6d9f3b825e71a4c" },
+  { cn = "FIRST_CLIENT", sha256 = "8f3a7c92d4e6b105f8a2c9d37e4b601a5c8f2d93b7e164a0c6d9f3b825e71a4c", source_ips = ["192.0.2.0/24", "2001:db8::1"] },
   { cn = "SECOND_CLIENT", sha256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
 ]
 "other.example" = []
@@ -74,6 +74,13 @@ Configure each protected hostname with a list of accepted client certificates:
 
 An omitted or empty `server.mtls` map disables mTLS. An empty list rejects every
 client on that hostname. Both the CN and SHA-256 must match the same entry.
+Each entry can include `source_ips`, a list of individual IPv4/IPv6 addresses or
+CIDR ranges. An omitted or empty list accepts all source IPs. A nonempty list
+requires the TCP peer address to match at least one address or range in the same
+entry as the CN and SHA-256. Invalid addresses or ranges reject the configuration.
+Forwarded headers do not affect this check; behind a proxy, the peer is the proxy's
+address. Source restrictions apply during the TLS handshake, and changes apply live.
+
 The SHA-256 is computed over the entire DER-encoded client certificate; hexadecimal
 digits may be uppercase or lowercase and optionally colon-separated. The subject
 CN must match exactly. The client must prove possession of the certificate's

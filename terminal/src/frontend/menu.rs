@@ -223,17 +223,17 @@ impl App {
     pub fn icon(&self) -> icons::Icon {
         match self {
             App::Default => icons::menu(),
-            #[cfg(feature = "terminal")]
+            #[cfg(feature = "terminal-client")]
             App::Terminal => icons::terminal(),
-            #[cfg(feature = "text-editor")]
+            #[cfg(feature = "text-editor-client")]
             App::TextEditor => icons::text_editor(),
-            #[cfg(feature = "converter")]
+            #[cfg(feature = "converter-client")]
             App::Converter => icons::converter(),
-            #[cfg(feature = "port-forward")]
+            #[cfg(feature = "port-forward-client")]
             App::PortForward => icons::hub(),
-            #[cfg(feature = "metrics")]
+            #[cfg(feature = "metrics-client")]
             App::Metrics => icons::bar_chart(),
-            #[cfg(feature = "rdp")]
+            #[cfg(feature = "rdp-client")]
             App::Rdp => icons::rdp(),
         }
     }

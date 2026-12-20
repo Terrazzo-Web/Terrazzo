@@ -19,7 +19,7 @@ use crate::tiles::state::make_state;
 make_state!(selected_tab, Option<TerminalId>);
 
 #[server(protocol = Http<Json, Json>)]
-#[cfg_attr(feature = "server", nameth::nameth)]
+#[cfg_attr(feature = "terminal-server", nameth::nameth)]
 pub async fn set_tile_id(
     remote: ClientAddress,
     terminal_id: TerminalId,
@@ -88,7 +88,7 @@ pub async fn ack(terminal: TerminalAddress, ack: usize) -> Result<(), ServerFnEr
     super::service::ack::ack(terminal, ack).await
 }
 
-#[cfg(feature = "client")]
+#[cfg(feature = "terminal-client")]
 pub async fn stream(
     mode: RegisterTerminalMode,
     terminal_def: TerminalDef,

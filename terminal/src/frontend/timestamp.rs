@@ -1,4 +1,4 @@
-#![cfg(feature = "text-editor")]
+#![cfg(feature = "text-editor-client")]
 
 use std::sync::Arc;
 use std::time::Duration;

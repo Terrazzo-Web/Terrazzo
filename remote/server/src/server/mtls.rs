@@ -1,5 +1,6 @@
 //! Certificate-pinned mTLS policy for a configured hostname.
 
+use std::net::IpAddr;
 use std::sync::Arc;
 use std::task::Context;
 use std::task::Poll;
@@ -41,6 +42,7 @@ fn certificate_sha256(der: &[u8]) -> String {
 #[derive(Debug)]
 struct PinnedClientVerifier {
     clients: Vec<MtlsClient>,
+    peer_ip: IpAddr,
 }
 
 impl ClientCertVerifier for PinnedClientVerifier {
@@ -72,6 +74,7 @@ impl ClientCertVerifier for PinnedClientVerifier {
                 !client.cn.is_empty()
                     && client.cn == cn
                     && client.sha256 == client_certificate_sha256
+                    && client.allows_source(self.peer_ip)
             })
         {
             warn!("Invalid client certificate");
@@ -135,6 +138,7 @@ impl<S: Send + 'static> Accept<PeekStream, S> for HostnameTlsAcceptor {
         let public_config = self.tls.get_inner();
         let policy = self.mtls.borrow().clone();
         Box::pin(async move {
+            let peer_ip = stream.peer_addr()?.ip();
             tokio::time::timeout(std::time::Duration::from_secs(10), async move {
                 let start = tokio_rustls::LazyConfigAcceptor::new(
                     rustls::server::Acceptor::default(),
@@ -152,14 +156,19 @@ impl<S: Send + 'static> Accept<PeekStream, S> for HostnameTlsAcceptor {
                 });
                 let mtls = policy.clone();
                 let config = if let Some(policy) = policy {
+                    let clients = policy.clients(hostname.as_deref().unwrap()).unwrap();
+                    if !clients.iter().any(|client| client.allows_source(peer_ip)) {
+                        return Err(std::io::Error::new(
+                            std::io::ErrorKind::PermissionDenied,
+                            "Source IP is not allowed for this mTLS hostname",
+                        ));
+                    }
                     let mut config = ServerConfig::builder_with_provider(crypto_provider().clone())
                         .with_safe_default_protocol_versions()
                         .map_err(std::io::Error::other)?
                         .with_client_cert_verifier(Arc::new(PinnedClientVerifier {
-                            clients: policy
-                                .clients(hostname.as_deref().unwrap())
-                                .unwrap()
-                                .clone(),
+                            peer_ip,
+                            clients: clients.clone(),
                         }))
                         .with_cert_resolver(public_config.cert_resolver.clone());
                     config.alpn_protocols = public_config.alpn_protocols.clone();
@@ -382,6 +391,13 @@ mod tests {
             assert_eq!(StatusCode::FORBIDDEN, status(initial.clone()).await);
             assert_eq!(StatusCode::OK, status(updated).await);
         }
+        let mut hosts = initial.as_ref().unwrap().hosts.clone();
+        hosts.get_mut(MTLS_HOSTNAME).unwrap()[0].source_ips =
+            vec!["192.0.2.0/24".to_owned().try_into().unwrap()];
+        let updated = MtlsConfigPtr::from_hosts(&hosts);
+        updates.send_replace(updated.clone());
+        assert_eq!(StatusCode::FORBIDDEN, status(initial.clone()).await);
+        assert_eq!(StatusCode::OK, status(updated).await);
         updates.send_replace(None);
         assert_eq!(StatusCode::OK, status(None).await);
     }
@@ -428,14 +444,17 @@ mod tests {
         let wrong_sha256 = "00".repeat(32);
         // CN and fingerprint from separate entries must never combine into a match.
         let mut verifier = PinnedClientVerifier {
+            peer_ip: "127.0.0.1".parse().unwrap(),
             clients: vec![
                 MtlsClient {
                     cn: "localhost".into(),
                     sha256: wrong_sha256.clone(),
+                    source_ips: vec![],
                 },
                 MtlsClient {
                     cn: "wrong-client".into(),
                     sha256: sha256.clone(),
+                    source_ips: vec![],
                 },
             ],
         };
@@ -447,7 +466,25 @@ mod tests {
         verifier.clients.push(MtlsClient {
             cn: "localhost".into(),
             sha256: sha256.clone(),
+            source_ips: vec![],
         });
+        assert!(
+            verifier
+                .verify_client_cert(&cert, &[], UnixTime::now())
+                .is_ok()
+        );
+        // A permitted source on a different certificate entry must not grant access.
+        for client in &mut verifier.clients {
+            client.source_ips = vec!["192.0.2.0/24".to_owned().try_into().unwrap()];
+        }
+        verifier.clients[0].source_ips.clear(); // Wrong fingerprint, unrestricted source.
+        assert!(
+            verifier
+                .verify_client_cert(&cert, &[], UnixTime::now())
+                .is_err()
+        );
+        verifier.clients.last_mut().unwrap().source_ips =
+            vec!["127.0.0.1".to_owned().try_into().unwrap()];
         assert!(
             verifier
                 .verify_client_cert(&cert, &[], UnixTime::now())
@@ -471,9 +508,11 @@ mod tests {
                 (sha256.as_str(), "", true, false),
             ] {
                 let verifier = PinnedClientVerifier {
+                    peer_ip: "127.0.0.1".parse().unwrap(),
                     clients: vec![MtlsClient {
                         cn: client_cn.into(),
                         sha256: pin.into(),
+                        source_ips: vec![],
                     }],
                 };
                 let config = ServerConfig::builder_with_provider(crypto_provider().clone())
@@ -511,6 +550,75 @@ mod tests {
                 let (server, client) = tokio::join!(server, client);
                 assert_eq!(server.is_ok(), succeeds);
                 assert_eq!(client.is_ok(), succeeds);
+            }
+        }
+
+        for version in [&rustls::version::TLS12, &rustls::version::TLS13] {
+            for (bind, sources, succeeds) in [
+                ("127.0.0.1:0", vec![], true),
+                ("127.0.0.1:0", vec!["127.0.0.1"], true),
+                ("127.0.0.1:0", vec!["127.0.0.0/8"], true),
+                ("127.0.0.1:0", vec!["192.0.2.1", "127.0.0.1"], true),
+                ("127.0.0.1:0", vec!["192.0.2.0/24"], false),
+                ("127.0.0.1:0", vec!["::1"], false),
+                ("[::1]:0", vec!["::1"], true),
+                ("[::1]:0", vec!["2001:db8::/32"], false),
+            ] {
+                let public_config = ServerConfig::builder_with_provider(crypto_provider().clone())
+                    .with_safe_default_protocol_versions()
+                    .unwrap()
+                    .with_no_client_auth()
+                    .with_single_cert(vec![cert.clone()], private_key())
+                    .unwrap();
+                let policy = MtlsConfigPtr::from_hosts(&std::collections::BTreeMap::from([(
+                    "localhost".into(),
+                    vec![MtlsClient {
+                        cn: "localhost".into(),
+                        sha256: sha256.clone(),
+                        source_ips: sources
+                            .iter()
+                            .map(|source| source.to_string().try_into().unwrap())
+                            .collect(),
+                    }],
+                )]));
+                let acceptor = super::super::http_or_https::HttpOrHttps::<(), _, _>::new(
+                    HostnameTlsAcceptor {
+                        tls: RustlsConfig::from_config(Arc::new(public_config)),
+                        mtls: watch::channel(policy).1,
+                    },
+                    axum_server::accept::DefaultAcceptor,
+                );
+                let listener = tokio::net::TcpListener::bind(bind).await.unwrap();
+                let address = listener.local_addr().unwrap();
+                let mut roots = rustls::RootCertStore::empty();
+                roots.add(cert.clone()).unwrap();
+                let client_config =
+                    rustls::ClientConfig::builder_with_provider(crypto_provider().clone())
+                        .with_protocol_versions(&[version])
+                        .unwrap()
+                        .with_root_certificates(roots)
+                        .with_client_auth_cert(vec![cert.clone()], private_key())
+                        .unwrap();
+                let server = async {
+                    let (stream, _) = listener.accept().await?;
+                    let (mut stream, _) = acceptor.accept(stream, ()).await?;
+                    stream.write_all(b"X").await
+                };
+                let client = async {
+                    let stream = tokio::net::TcpStream::connect(address).await?;
+                    let mut stream = tokio_rustls::TlsConnector::from(Arc::new(client_config))
+                        .connect(ServerName::try_from("localhost").unwrap(), stream)
+                        .await?;
+                    stream.read_u8().await
+                };
+                let (server, client) =
+                    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+                        tokio::join!(server, client)
+                    })
+                    .await
+                    .unwrap();
+                assert_eq!(server.is_ok(), succeeds, "{bind}: {sources:?}");
+                assert_eq!(client.is_ok(), succeeds, "{bind}: {sources:?}");
             }
         }
     }

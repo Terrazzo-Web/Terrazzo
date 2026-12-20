@@ -41,7 +41,7 @@ pub enum Applicability {
     Unspecified,
 }
 
-#[cfg(feature = "server")]
+#[cfg(feature = "text-editor-server")]
 mod convert {
     use std::borrow::Cow;
     use std::path::Path;

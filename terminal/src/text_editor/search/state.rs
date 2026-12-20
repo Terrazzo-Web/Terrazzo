@@ -9,7 +9,6 @@ use super::SearchResult;
 use crate::text_editor::file_path::FilePath;
 use crate::text_editor::fsio::CursorPosition;
 use crate::text_editor::manager::EditorState;
-use crate::text_editor::side::SideViewNode;
 
 #[derive(Clone)]
 #[nameth]
@@ -36,7 +35,6 @@ pub struct SearchState {
     pub selection: XSignal<Option<(FilePath<Arc<Path>>, CursorPosition)>>,
     pub query: XSignal<Arc<str>>,
     pub is_active: XSignal<bool>,
-    pub prev_side_view: XSignal<Option<Arc<SideViewNode>>>,
 }
 
 impl SearchState {
@@ -46,7 +44,6 @@ impl SearchState {
             selection: XSignal::new("search-selection", None),
             query: XSignal::new("search-query", Default::default()),
             is_active: XSignal::new("is-search-active", false),
-            prev_side_view: XSignal::new("prev-side-view", None),
         }
         .into()
     }

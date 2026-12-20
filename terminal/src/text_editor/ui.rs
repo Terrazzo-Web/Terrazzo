@@ -64,6 +64,7 @@ mod editor;
 mod editor_render;
 pub(super) mod folder;
 mod folder_diff;
+mod folder_paste_listener;
 mod html_viewer;
 mod image_viewer;
 mod milkdown;

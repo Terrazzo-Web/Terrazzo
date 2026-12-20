@@ -6,9 +6,13 @@ mod client;
 #[cfg(feature = "client")]
 mod connector_config;
 #[cfg(feature = "server")]
+pub(crate) mod password;
+#[cfg(feature = "server")]
 mod service;
 #[cfg(feature = "client")]
 pub mod ui;
+
+pub(crate) const OBFUSCATED_PREFIX: &str = "OBFUSCATED:";
 
 /// RDP connection settings persisted in tiles.json.
 #[envelope]

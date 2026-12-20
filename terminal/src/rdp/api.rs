@@ -58,3 +58,13 @@ pub async fn stream(remote: ClientAddress, session: String) -> Result<TextStream
         .and_then(|event| async move { serialize_line(&event).map_err(ServerFnError::from) });
     Ok(TextStream::new(stream))
 }
+
+/// Used only during connection setup; plaintext never enters saved tile state.
+#[server(protocol = Http<Json, Json>)]
+#[middleware(tower::util::MapResponseLayer::new(super::password::no_store))]
+pub async fn cleartext_password(password: String) -> Result<String, ServerFnError> {
+    Ok(super::password::cleartext(
+        &password,
+        super::password::server_hash().as_deref(),
+    ))
+}

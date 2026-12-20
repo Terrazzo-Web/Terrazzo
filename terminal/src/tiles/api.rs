@@ -195,6 +195,12 @@ pub async fn set_rdp_config(
             "Enter a host and a port between 1 and 65535",
         ));
     }
+    let mut config = config.as_ref().clone();
+    config.password = crate::rdp::password::obfuscate(
+        &config.password,
+        crate::rdp::password::server_hash().as_deref(),
+    );
+    let config = crate::rdp::RdpConfigPtr::from(config);
     let mut stale = false;
     let tree = mutate::mutate_node(id, |tile| {
         let mut app_config = tile.app_config.clone();

@@ -7,7 +7,6 @@ use serde::Deserialize;
 use serde::Serialize;
 use tokio::sync::watch;
 use trz_gateway_common::dynamic_config::DynamicConfig;
-use trz_gateway_server::server::acme::AcmeConfig;
 use trz_gateway_server::server::acme::DynamicAcmeConfig;
 
 use self::mesh::DynamicMeshConfig;
@@ -77,20 +76,11 @@ impl From<ConfigImpl<RuntimeTypes>> for Config {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ConfigImpl<T: ConfigTypes> {
     pub server: Arc<ServerConfig<T>>,
     pub mesh: Option<Arc<MeshConfig<T>>>,
-    pub letsencrypt: Option<Arc<AcmeConfig<T::Path>>>,
-}
-
-impl Default for ConfigImpl<ConfigFileTypes> {
-    fn default() -> Self {
-        Self {
-            server: Default::default(),
-            mesh: Default::default(),
-            letsencrypt: Default::default(),
-        }
-    }
+    #[serde(skip)]
+    pub set_current_endpoint: T::MaybePath,
 }

@@ -34,8 +34,8 @@ impl PrivateRootCa {
                 ..CertitficateName::default()
             },
             CertificateInfo {
-                certificate: server.tls.private_root_ca.with_added_extension("cert"),
-                private_key: server.tls.private_root_ca.with_added_extension("key"),
+                certificate: server.private_root_ca.with_added_extension("cert"),
+                private_key: server.private_root_ca.with_added_extension("key"),
             },
             Validity {
                 from: 0,

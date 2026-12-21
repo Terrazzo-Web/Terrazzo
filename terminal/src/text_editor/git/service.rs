@@ -110,7 +110,7 @@ mod git_diff_ls {
         base_from_root: &(Arc<Path>, PathBuf),
         config: Arc<DynConfig>,
     ) -> HashSet<PathBuf> {
-        let max_files_list = config.server.borrow().editor.max_entries;
+        let max_files_list = config.server.borrow().max_files_list;
 
         let (_, base_from_root) = base_from_root;
         // Porcelain v1 with `-z` emits unquoted, NUL-terminated records:
@@ -192,7 +192,7 @@ mod tests {
 
     fn config(max_files_list: usize) -> std::sync::Arc<DynConfig> {
         let config: ConfigFile = toml::from_str(&format!(
-            "[server]\nports = []\n[server.editor]\nmax_entries = {max_files_list}"
+            "[server]\nports = []\nmax_files_list = {max_files_list}"
         ))
         .unwrap();
         let cli = std::sync::Arc::default();

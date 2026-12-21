@@ -112,6 +112,7 @@ impl GatewayConfig for TerminalBackendServer {
 
     fn set_current_endpoint(&self) -> Option<PathBuf> {
         self.config
+            .server
             .borrow()
             .set_current_endpoint
             .as_ref()

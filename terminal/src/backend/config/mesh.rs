@@ -12,46 +12,32 @@ use super::types::RuntimeTypes;
 use crate::backend::config::p2p::IceServerConfig;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-#[serde(default)]
 pub struct MeshConfig<T: ConfigTypes = RuntimeTypes> {
     /// The Client name.
     pub client_name: T::String,
 
-    pub gateway: GatewayConfig<T>,
-
-    pub identity: ClientIdentityConfig<T>,
-
-    /// The strategy to retry connecting.
-    pub retry_strategy: T::RetryStrategy,
-
-    /// Optional WebRTC transport. When absent, connect directly to `gateway_url`.
-    pub web_rtc: Option<MeshWebRtcConfig<T>>,
-}
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct GatewayConfig<T: ConfigTypes = RuntimeTypes> {
     /// The Gateway endpoint.
-    pub url: T::String,
+    pub gateway_url: T::String,
 
     /// The TLS server name to validate when connecting to the Gateway endpoint.
-    pub sni_override: T::MaybeString,
+    pub gateway_sni_override: T::MaybeString,
 
     /// The Gateway CA.
     ///
     /// This is the Root CA of the Gateway server certificate.
-    pub root_ca: T::MaybePath,
-}
+    pub gateway_pki: T::MaybePath,
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct ClientIdentityConfig<T: ConfigTypes = RuntimeTypes> {
     /// The file to store the client certificate.
-    pub certificate: T::Path,
+    pub client_certificate: T::Path,
 
-    pub renewal_threshold: T::Duration,
+    /// The strategy to retry connecting.
+    pub retry_strategy: T::RetryStrategy,
+
+    pub client_certificate_renewal: T::Duration,
+
+    /// Optional WebRTC transport. When absent, connect directly to `gateway_url`.
+    pub web_rtc: Option<MeshWebRtcConfig<T>>,
 }
-
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct MeshWebRtcConfig<T: ConfigTypes = RuntimeTypes> {
@@ -95,6 +81,6 @@ impl MeshConfig {
         };
 
         CLIENT_CERTIFICATE_FILE_SUFFIX
-            .map(|suffix| self.identity.certificate.with_added_extension(suffix))
+            .map(|suffix| self.client_certificate.with_added_extension(suffix))
     }
 }

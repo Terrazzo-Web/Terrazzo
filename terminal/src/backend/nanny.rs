@@ -203,8 +203,8 @@ async fn supervise(
     let mut child = spawn(&binary, &args)?;
     // The explicit startup check covers t0; periodic checks start at t0 + interval.
     let mut checks = tokio::time::interval_at(
-        tokio::time::Instant::now() + config.nanny.interval,
-        config.nanny.interval,
+        tokio::time::Instant::now() + config.nanny_check_interval,
+        config.nanny_check_interval,
     );
     checks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     // Keep supervision responsive while networking or unpacking an update.
@@ -220,7 +220,7 @@ async fn supervise(
                 warn!(?status, "Terminal exited; restarting");
                 tokio::select! {
                     _ = &mut shutdown => return Ok(()),
-                    _ = tokio::time::sleep(config.nanny.restart_delay) => {}
+                    _ = tokio::time::sleep(config.nanny_restart_delay) => {}
                 }
                 child = spawn(&binary, &args)?;
             }

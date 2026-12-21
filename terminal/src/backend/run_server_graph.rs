@@ -178,7 +178,7 @@ mod graph {
                         dynamic_acme_config.clone(),
                         letsencrypt.clone(),
                         active_challenges.clone(),
-                        server_config.borrow().tls.renewal_threshold,
+                        server_config.borrow().certificate_renewal_threshold,
                     ),
                 })
             } else {

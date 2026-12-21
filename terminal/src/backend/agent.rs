@@ -86,11 +86,11 @@ impl AgentTunnelConfig {
     ) -> Result<Self, AgentTunnelConfigError> {
         async move {
             let client_name = mesh.client_name.as_str().into();
-            let gateway_url = Url::parse(&mesh.gateway.url)?;
-            let gateway_sni_override = mesh.gateway.sni_override.clone();
+            let gateway_url = Url::parse(&mesh.gateway_url)?;
+            let gateway_sni_override = mesh.gateway_sni_override.clone();
 
             let gateway_pki = mesh
-                .gateway.root_ca
+                .gateway_pki
                 .as_deref()
                 .map(LoadTrustedStore::File)
                 .unwrap_or(LoadTrustedStore::Native);

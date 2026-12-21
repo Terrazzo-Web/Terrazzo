@@ -26,7 +26,7 @@ static STATE_FILE_WRITE_LOCK: Mutex<()> = Mutex::new(());
 pub async fn initialize(cli: &Cli, config: &Config) {
     let terminals_directory = config
         .server
-        .terminal.state_directory
+        .terminals_directory
         .as_deref()
         .map(PathBuf::from)
         .unwrap_or_else(|| {
@@ -49,7 +49,7 @@ pub async fn initialize(cli: &Cli, config: &Config) {
     let settings = TERMINAL_PERSISTENCE_SETTINGS.get_or_init(|| TerminalPersistenceSettings {
         terminals_directory,
         state_file,
-        disconnect_timeout: config.server.terminal.disconnect_timeout,
+        disconnect_timeout: config.server.terminal_disconnect_timeout,
     });
     let terminals: Vec<TerminalDef> = std::fs::read(&settings.state_file)
         .ok()

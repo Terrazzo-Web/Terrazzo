@@ -77,10 +77,10 @@ remote_fn_service::streaming::declare_remote_fn!(
         let settings = {
             let server = server.config().server.borrow();
             IndexSettings {
-                cache_dir: server.editor.search.cache_directory.clone(),
-                refresh_interval: server.editor.search.refresh_interval,
-                stale_after: server.editor.search.stale_after,
-                preview_limit: server.editor.max_entries,
+                cache_dir: server.tantivy_cache.clone(),
+                refresh_interval: server.search_index_refresh,
+                stale_after: server.search_index_stale_after,
+                preview_limit: server.max_files_list,
             }
         };
         futures::stream::once(async move {

@@ -85,7 +85,7 @@ mod tests {
     fn config_formats_round_trip_through_files() {
         let directory = tempfile::tempdir().unwrap();
         let config: ConfigFile = toml::from_str(
-            "[server]\nports = [3000]\nhost = 'localhost'\n[server.auth.mtls]\n'secure.example' = [{ cn = 'client', sha256 = 'abcdef', source_ips = ['192.0.2.0/24', '2001:db8::1'] }]",
+            "[server]\nports = [3000]\nhost = 'localhost'\n[server.mtls]\n'secure.example' = [{ cn = 'client', sha256 = 'abcdef', source_ips = ['192.0.2.0/24', '2001:db8::1'] }]",
         ).unwrap();
         let expected = serde_json::to_value(&config).unwrap();
         for name in [

@@ -199,7 +199,7 @@ async fn run_server_async(cli: Cli, config: Config) -> Result<(), RunServerError
         return Ok(server_config.set_password(cli.password_stdin)?);
     }
 
-    crate::tiles::api::state::initialize(server_config.borrow().tiles.file.clone())
+    crate::tiles::api::state::initialize(server_config.borrow().tiles_file.clone())
         .await
         .map_err(RunServerError::Tiles)?;
 
@@ -317,7 +317,7 @@ async fn run_client_async(
                 let schedule_client_certificate_renewal_task = schedule_client_certificate_renewal(
                     abort_client_rx.clone(),
                     dynamic_mesh_config.clone(),
-                    mesh.identity.renewal_threshold,
+                    mesh.client_certificate_renewal,
                     agent_config.clone(),
                 );
                 tokio::spawn(

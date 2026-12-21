@@ -64,13 +64,14 @@ impl Transport {
         })
     }
 
-    /// Reads the next required PDU, advances the sequence, and sends its response.
+    /// Reads and normalizes the next required PDU, advances the sequence, and sends its response.
     pub(super) async fn advance_sequence(
         &mut self,
         sequence: &mut dyn ironrdp::connector::Sequence,
+        normalize: impl FnOnce(Vec<u8>) -> Result<Vec<u8>, String>,
     ) -> Result<(), String> {
         let frame = if let Some(hint) = sequence.next_pdu_hint() {
-            self.read_pdu(hint).await?
+            normalize(self.read_pdu(hint).await?)?
         } else {
             Vec::new()
         };

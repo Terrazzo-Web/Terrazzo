@@ -192,7 +192,7 @@ mod tests {
 
     fn config(max_files_list: usize) -> std::sync::Arc<DynConfig> {
         let config: ConfigFile = toml::from_str(&format!(
-            "[server]\nports = []\nmax_files_list = {max_files_list}"
+            "[server]\nports = []\n[server.editor]\nmax_entries = {max_files_list}"
         ))
         .unwrap();
         let cli = std::sync::Arc::default();

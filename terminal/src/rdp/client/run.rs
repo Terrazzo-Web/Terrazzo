@@ -256,7 +256,10 @@ impl DesktopSession {
     async fn reactivate_desktop(&mut self) -> Result<(), String> {
         let mut sequence = self.activation.create();
         while !sequence.state().is_terminal() {
-            self.transport.advance_sequence(&mut sequence).await?;
+            let stage = &mut self.stage;
+            self.transport
+                .advance_sequence_with(&mut sequence, |frame| reactivation_frame(stage, frame))
+                .await?;
         }
         let ConnectionActivationState::Finalized {
             desktop_size,
@@ -304,6 +307,50 @@ impl DesktopSession {
         }
         Ok(())
     }
+}
+
+/// The connector has no bulk decoder. Decompress reactivation messages with the
+/// active session's shared history, then give the connector an ordinary MCS PDU.
+fn reactivation_frame(stage: &mut ActiveStage, frame: Vec<u8>) -> Result<Vec<u8>, String> {
+    use std::borrow::Cow;
+
+    use ironrdp::core::encode_vec;
+    use ironrdp::pdu::mcs::{SendDataIndication, decode_send_data_indication};
+    use ironrdp::pdu::rdp::headers::{
+        CompressionFlags, ShareControlHeader, ShareControlPdu, ShareDataHeader, ShareDataPdu,
+        decode_share_control, decode_share_data,
+    };
+    use ironrdp::pdu::x224::X224;
+
+    let mcs = decode_send_data_indication(&frame).map_err(|error| error.to_string())?;
+    let control = decode_share_control(mcs).map_err(|error| error.to_string())?;
+    let ShareControlPdu::Data(header) = control.pdu else {
+        return Ok(frame);
+    };
+    if !matches!(header.share_data_pdu, ShareDataPdu::Compressed { .. }) {
+        return Ok(frame);
+    }
+    let ctx = decode_share_data(mcs).map_err(|error| error.to_string())?;
+    let ctx = stage
+        .decode_reactivation_share_data(ctx)
+        .map_err(|error| error.to_string())?;
+    let data = ShareControlHeader {
+        pdu_source: ctx.pdu_source,
+        share_id: ctx.share_id,
+        share_control_pdu: ShareControlPdu::Data(ShareDataHeader {
+            share_data_pdu: ctx.pdu,
+            stream_priority: header.stream_priority,
+            compression_flags: CompressionFlags::empty(),
+            compression_type: ctx.compression_type,
+        }),
+    };
+    let user_data = encode_vec(&data).map_err(|error| error.to_string())?;
+    encode_vec(&X224(SendDataIndication {
+        initiator_id: ctx.initiator_id,
+        channel_id: ctx.channel_id,
+        user_data: Cow::Owned(user_data),
+    }))
+    .map_err(|error| error.to_string())
 }
 
 /// Watches layout without treating a hidden tile as a request to resize or disconnect.
@@ -381,6 +428,69 @@ fn batch_input(pending: &mut Option<Input>, input: Input) -> [Option<Input>; 2] 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn resize_font_map_is_decompressed_before_connector_finalization() {
+        use std::borrow::Cow;
+
+        use ironrdp::connector::Sequence as _;
+        use ironrdp::connector::{ConnectionFinalizationSequence, ConnectionFinalizationState};
+        use ironrdp::core::{WriteBuf, encode_vec};
+        use ironrdp::pdu::mcs::SendDataIndication;
+        use ironrdp::pdu::rdp::client_info::CompressionType;
+        use ironrdp::pdu::rdp::headers::{
+            CompressionFlags, ShareControlHeader, ShareControlPdu, ShareDataHeader, ShareDataPdu,
+            ShareDataPduType, StreamPriority,
+        };
+        use ironrdp::pdu::x224::X224;
+
+        let pdu =
+            ShareDataPdu::decode_with_type(&[0, 0, 0, 0, 3, 0, 4, 0], ShareDataPduType::FontMap)
+                .unwrap();
+        let mut user_data = encode_vec(&ShareControlHeader {
+            share_control_pdu: ShareControlPdu::Data(ShareDataHeader {
+                share_data_pdu: pdu,
+                stream_priority: StreamPriority::Medium,
+                compression_flags: CompressionFlags::empty(),
+                compression_type: CompressionType::Rdp61,
+            }),
+            pdu_source: 1002,
+            share_id: 1,
+        })
+        .unwrap();
+        // XRDP sends this FontMap with PACKET_FLUSHED after resizing. IronRDP's
+        // encoder cannot emit compressed headers, so set the protocol's
+        // compression-control byte directly in this regression fixture.
+        user_data[15] = CompressionFlags::FLUSHED.bits() | CompressionType::Rdp61.as_u8();
+        let frame = encode_vec(&X224(SendDataIndication {
+            initiator_id: 1002,
+            channel_id: 1003,
+            user_data: Cow::Owned(user_data),
+        }))
+        .unwrap();
+        let waiting = || {
+            let mut sequence = ConnectionFinalizationSequence::new(1003, 1001, 1);
+            sequence.state = ConnectionFinalizationState::WaitForResponse;
+            sequence
+        };
+        assert!(waiting().step(&frame, None, &mut WriteBuf::new()).is_err());
+
+        let mut stage = ActiveStageBuilder {
+            static_channels: Default::default(),
+            user_channel_id: 1001,
+            io_channel_id: 1003,
+            message_channel_id: None,
+            share_id: 1,
+            compression_type: Some(CompressionType::Rdp61),
+            enable_server_pointer: false,
+            pointer_software_rendering: false,
+        }
+        .build();
+        let frame = reactivation_frame(&mut stage, frame).unwrap();
+        let mut sequence = waiting();
+        sequence.step(&frame, None, &mut WriteBuf::new()).unwrap();
+        assert!(sequence.state().is_terminal());
+    }
 
     #[test]
     fn mouse_moves_coalesce_without_crossing_clicks_or_keys() {

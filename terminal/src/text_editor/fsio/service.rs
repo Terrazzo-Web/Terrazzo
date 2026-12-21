@@ -92,7 +92,7 @@ pub async fn load_file(
                 content,
             }));
         }
-        let max_files_list = config.server.borrow().max_files_list;
+        let max_files_list = config.server.borrow().editor.max_entries;
         if metadata.is_dir() {
             debug!("Loading file {path:?}");
             let mut files = vec![];
@@ -829,14 +829,14 @@ mod tests {
             file: Arc::from("file.txt".as_ref()),
         };
 
-        super::delete_file(path, &fallback_trash, Some(Path::new(".trash")))
+        super::delete_file(path, &fallback_trash, Some(Path::new(".editor.trash")))
             .await
             .unwrap();
 
         assert!(!repo.join("file.txt").exists());
         assert!(!fallback_trash.exists());
         assert_eq!(
-            tokio::fs::read_to_string(repo.join(".trash/file.txt"))
+            tokio::fs::read_to_string(repo.join(".editor.trash/file.txt"))
                 .await
                 .unwrap(),
             "deleted"

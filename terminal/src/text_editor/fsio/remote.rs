@@ -183,7 +183,7 @@ remote_fn_service::unary::declare_remote_fn!(
         async move {
             let (trash, git_trash) = {
                 let config = server.config().server.borrow();
-                (config.trash.clone(), config.git_trash.clone())
+                (config.editor.trash.clone(), config.editor.git_trash.clone())
             };
             let result = super::service::delete_file(arg.path, trash, git_trash).await;
             result.map_err(GrpcError::from)

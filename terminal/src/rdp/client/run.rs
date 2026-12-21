@@ -352,6 +352,12 @@ impl Drop for DesktopViewport {
 
 // Display Control requires an even width and dimensions between 200 and 8192.
 fn viewport_size(viewport: &Element) -> Option<(u16, u16)> {
+    // Favorites previews are inert, scaled views of the live desktop. Preserve
+    // its full-size resolution instead of renegotiating RDP when it moves into
+    // the sidebar (and back). Hidden tiles likewise keep their last size.
+    if viewport.closest("[inert]").ok().flatten().is_some() {
+        return None;
+    }
     let width = viewport.client_width();
     let height = viewport.client_height();
     (width > 0 && height > 0).then(|| {

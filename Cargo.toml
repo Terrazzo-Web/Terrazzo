@@ -123,7 +123,7 @@ jiff = { version = "1.1.1" }
 jsonwebtoken = { version = "12.0.0", features = ["aws_lc_rs"] }
 libc = { version = "0.2.192" }
 lru = { version = "0.19.2" }
-lzma-rust2 = { version = "0.26.1", default-features = false, features = [
+lzma-rust2 = { version = "0.27.0", default-features = false, features = [
   "encoder",
   "std",
   "xz",
@@ -178,7 +178,7 @@ tar = { version = "0.4.47" }
 tempfile = { version = "3.27.0" }
 thiserror = { version = "2.0.21" }
 tls-parser = { version = "0.12.2" }
-tokio = { version = "1.54.2" }
+tokio = { version = "1.55.0" }
 tokio-rustls = { version = "0.26.6" }
 tokio-stream = { version = "0.1.19", features = ["io-util"] }
 tokio-tungstenite = { version = "0.30.0" }

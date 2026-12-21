@@ -91,7 +91,7 @@ async fn activate_connection(
             transport.upgrade_tls().await?;
             connector.mark_security_upgrade_as_done();
         } else {
-            transport.advance_sequence(&mut connector).await?;
+            transport.advance_sequence(&mut connector, Ok).await?;
         }
     }
     match connector.state {
@@ -258,7 +258,7 @@ impl DesktopSession {
         while !sequence.state().is_terminal() {
             let stage = &mut self.stage;
             self.transport
-                .advance_sequence_with(&mut sequence, |frame| reactivation_frame(stage, frame))
+                .advance_sequence(&mut sequence, |frame| reactivation_frame(stage, frame))
                 .await?;
         }
         let ConnectionActivationState::Finalized {

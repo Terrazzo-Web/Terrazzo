@@ -64,16 +64,8 @@ impl Transport {
         })
     }
 
-    /// Reads the next required PDU, advances the sequence, and sends its response.
+    /// Reads and normalizes the next required PDU, advances the sequence, and sends its response.
     pub(super) async fn advance_sequence(
-        &mut self,
-        sequence: &mut dyn ironrdp::connector::Sequence,
-    ) -> Result<(), String> {
-        self.advance_sequence_with(sequence, Ok).await
-    }
-
-    /// Normalizes incoming reactivation PDUs before the connector decodes them.
-    pub(super) async fn advance_sequence_with(
         &mut self,
         sequence: &mut dyn ironrdp::connector::Sequence,
         normalize: impl FnOnce(Vec<u8>) -> Result<Vec<u8>, String>,

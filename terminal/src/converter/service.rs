@@ -52,7 +52,9 @@ async fn add_conversions(input: &str, add: &mut impl AddConversionFn) {
         return;
     }
     if !self::json::add_json(input, add) {
-        self::json::add_yaml(input, add);
+        if !self::json::add_yaml(input, add) {
+            self::json::add_toml(input, add);
+        }
     }
     self::unescaped::add_unescape(input, add);
     if self::tls_info::add_tls_info(input, add).await {

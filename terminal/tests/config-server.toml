@@ -1,10 +1,15 @@
 [server]
+nanny_check_interval = "1h"
+nanny_restart_delay = "5s"
 host = "localhost"
 ports = [3100]
 terminal-shell = 'echo "Welcome to Test Environment"; exec /bin/bash -i'
+terminal_disconnect_timeout = "1m"
+tiles_file = "~/Documents/GitHub/Terrazzo/terminal/tests/tiles.json"
 trash = "~/.terrazzo/trash"
 git_trash = ".trash"
 tantivy_cache = ".tantivy-cache"
+max_files_list = 2000
 search_index_refresh = "1h"
 search_index_stale_after = "5m"
 pidfile = "~/.terrazzo/terminal-3001.pid"
@@ -13,6 +18,8 @@ token_lifetime = "5m"
 token_refresh = "4m 50s"
 config_file_watcher = true
 certificate_renewal_threshold = "30days"
+
+[server.mtls]
 
 [server.password]
 hash = "EmTj8N0K+IpeVVQjxCMh5ICqzoE"

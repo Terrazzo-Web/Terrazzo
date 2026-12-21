@@ -114,7 +114,7 @@ fn menu_items(
     hide_menu: Cancellable<Duration>,
 ) -> XElement {
     if show_menu {
-        let mut items: Vec<XElement> = App::APPS
+        let items: Vec<XElement> = App::APPS
             .iter()
             .copied()
             .map(|app| {
@@ -126,10 +126,6 @@ fn menu_items(
                 )
             })
             .collect();
-        items.push(li(
-            class = style::SPLITS,
-            tile_controls(tile.clone(), show_menu_mut.clone(), Some(hide_menu.clone())),
-        ));
         tag(
             class = style::MENU_ITEMS,
             mouseover = move |_: MouseEvent| {
@@ -137,6 +133,10 @@ fn menu_items(
                 hide_menu.cancel();
                 show_menu_mut.set(true);
             },
+            li(
+                class = style::SPLITS,
+                tile_controls(tile.clone(), show_menu_mut.clone(), Some(hide_menu.clone())),
+            ),
             items..,
         )
     } else {

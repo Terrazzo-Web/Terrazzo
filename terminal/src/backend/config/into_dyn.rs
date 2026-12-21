@@ -60,14 +60,16 @@ impl Config {
             },
         ));
         let letsencrypt = DynamicAcmeConfig::from(config.derive(
-            |config| config.letsencrypt.clone(),
+            |config| config.server.tls.letsencrypt.clone(),
             |config, letsencrypt| {
-                if config.letsencrypt.is_same(letsencrypt) {
+                if config.server.tls.letsencrypt.is_same(letsencrypt) {
                     return None;
                 }
                 debug!("Updated letsencrypt config");
+                let mut server = (*config.server).clone();
+                server.tls.letsencrypt = letsencrypt.clone();
                 Some(Arc::from(Config::from(ConfigImpl {
-                    letsencrypt: letsencrypt.clone(),
+                    server: Arc::new(server),
                     ..(**config).clone()
                 })))
             },
@@ -259,7 +261,7 @@ async fn reload_config_file(
     };
     let new = new_config_file.merge(cli);
     apply_server_config(config, &new.server);
-    apply_letsencrypt_config(config, &new.letsencrypt);
+    apply_letsencrypt_config(config, &new.server.tls.letsencrypt);
 }
 
 fn config_file_last_modified(config_file_path: &Path) -> Option<SystemTime> {
@@ -286,59 +288,60 @@ fn apply_server_config(config: &Arc<DynConfig>, new: &ServerConfig) {
         };
 
         if new.auth.password != value.auth.password {
-            info!("Changed: password");
+            info!("Changed: auth.password");
             modified.get().auth.password = new.auth.password.clone();
         }
         if new.auth.tokens.lifetime != value.auth.tokens.lifetime {
-            info!("Changed: token_lifetime");
+            info!("Changed: auth.tokens.lifetime");
             modified.get().auth.tokens.lifetime = new.auth.tokens.lifetime;
         }
         if new.auth.tokens.refresh_threshold != value.auth.tokens.refresh_threshold {
-            info!("Changed: token_refresh");
+            info!("Changed: auth.tokens.refresh_threshold");
             modified.get().auth.tokens.refresh_threshold = new.auth.tokens.refresh_threshold;
         }
         if new.reload.watch != value.reload.watch {
-            info!("Changed: config_file_watcher");
+            info!("Changed: reload.watch");
             modified.get().reload.watch = new.reload.watch;
         }
         if new.reload.poll_strategy != value.reload.poll_strategy {
-            info!("Changed: config_file_poll_strategy");
+            info!("Changed: reload.poll_strategy");
             modified.get().reload.poll_strategy = new.reload.poll_strategy.clone();
         }
         if new.terminal.shell != value.terminal.shell {
-            info!("Changed: terminal_shell");
+            info!("Changed: terminal.shell");
             modified.get().terminal.shell = new.terminal.shell.clone();
         }
         if new.terminal.cd_command != value.terminal.cd_command {
-            info!("Changed: terminal_cd");
+            info!("Changed: terminal.cd_command");
             modified.get().terminal.cd_command = new.terminal.cd_command.clone();
         }
         if new.editor.trash != value.editor.trash {
-            info!("Changed: trash");
+            info!("Changed: editor.trash");
             modified.get().editor.trash = new.editor.trash.clone();
         }
         if new.editor.git_trash != value.editor.git_trash {
-            info!("Changed: git_trash");
+            info!("Changed: editor.git_trash");
             modified.get().editor.git_trash = new.editor.git_trash.clone();
         }
         if new.editor.search.cache_directory != value.editor.search.cache_directory {
-            info!("Changed: tantivy_cache");
-            modified.get().editor.search.cache_directory = new.editor.search.cache_directory.clone();
+            info!("Changed: editor.search.cache_directory");
+            modified.get().editor.search.cache_directory =
+                new.editor.search.cache_directory.clone();
         }
         if new.editor.max_entries != value.editor.max_entries {
-            info!("Changed: max_files_list");
+            info!("Changed: editor.max_entries");
             modified.get().editor.max_entries = new.editor.max_entries;
         }
         if new.editor.search.refresh_interval != value.editor.search.refresh_interval {
-            info!("Changed: search_index_refresh");
+            info!("Changed: editor.search.refresh_interval");
             modified.get().editor.search.refresh_interval = new.editor.search.refresh_interval;
         }
         if new.editor.search.stale_after != value.editor.search.stale_after {
-            info!("Changed: search_index_stale_after");
+            info!("Changed: editor.search.stale_after");
             modified.get().editor.search.stale_after = new.editor.search.stale_after;
         }
         if new.auth.mtls != value.auth.mtls {
-            info!("Changed: mtls");
+            info!("Changed: auth.mtls");
             modified.get().auth.mtls = new.auth.mtls.clone();
         }
 

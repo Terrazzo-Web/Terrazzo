@@ -24,7 +24,7 @@ pub struct MeshConfig<T: ConfigTypes = RuntimeTypes> {
     /// The strategy to retry connecting.
     pub retry_strategy: T::RetryStrategy,
 
-    /// Optional WebRTC transport. When absent, connect directly to `gateway_url`.
+    /// Optional WebRTC transport. When absent, connect directly to `gateway.url`.
     pub web_rtc: Option<MeshWebRtcConfig<T>>,
 }
 
@@ -51,7 +51,6 @@ pub struct ClientIdentityConfig<T: ConfigTypes = RuntimeTypes> {
 
     pub renewal_threshold: T::Duration,
 }
-
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct MeshWebRtcConfig<T: ConfigTypes = RuntimeTypes> {

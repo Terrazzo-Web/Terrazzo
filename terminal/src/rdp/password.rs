@@ -23,7 +23,7 @@ pub(super) fn no_store(
 pub(crate) fn server_hash() -> Option<Vec<u8>> {
     let server = crate::backend::client_service::remote_fn_service::remote_fn_server().ok()?;
     let config = server.config().server.get();
-    Some(config.password.as_ref()?.hash.clone())
+    Some(config.auth.password.as_ref()?.hash.clone())
 }
 
 /// Already-prefixed values are opaque, including values encrypted with an old key.

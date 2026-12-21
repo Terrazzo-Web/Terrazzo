@@ -115,8 +115,8 @@ async fn run_config_reload_tasks(config_file_path: PathBuf, cli: Arc<Cli>, confi
         let state = Arc::new(ReloadState {
             last_modified: Mutex::new(config_file_last_modified(Path::new(&config_file_path))),
         });
-        let watcher_enabled = config.borrow().server.config_file_watcher;
-        let polling_enabled = config.borrow().server.config_file_poll_strategy.is_some();
+        let watcher_enabled = config.borrow().server.reload.watch;
+        let polling_enabled = config.borrow().server.reload.poll_strategy.is_some();
 
         if watcher_enabled {
             match spawn_config_file_watcher(
@@ -210,7 +210,7 @@ async fn poll_config_file(
     let span = info_span!("Polling config file", ?config_file_path);
     async move {
         loop {
-            let Some(mut retry_strategy) = config.borrow().server.config_file_poll_strategy.clone()
+            let Some(mut retry_strategy) = config.borrow().server.reload.poll_strategy.clone()
             else {
                 info!("Config file polling has been disabled");
                 return;
@@ -285,61 +285,61 @@ fn apply_server_config(config: &Arc<DynConfig>, new: &ServerConfig) {
             modified: None,
         };
 
-        if new.password != value.password {
+        if new.auth.password != value.auth.password {
             info!("Changed: password");
-            modified.get().password = new.password.clone();
+            modified.get().auth.password = new.auth.password.clone();
         }
-        if new.token_lifetime != value.token_lifetime {
+        if new.auth.tokens.lifetime != value.auth.tokens.lifetime {
             info!("Changed: token_lifetime");
-            modified.get().token_lifetime = new.token_lifetime;
+            modified.get().auth.tokens.lifetime = new.auth.tokens.lifetime;
         }
-        if new.token_refresh != value.token_refresh {
+        if new.auth.tokens.refresh_threshold != value.auth.tokens.refresh_threshold {
             info!("Changed: token_refresh");
-            modified.get().token_refresh = new.token_refresh;
+            modified.get().auth.tokens.refresh_threshold = new.auth.tokens.refresh_threshold;
         }
-        if new.config_file_watcher != value.config_file_watcher {
+        if new.reload.watch != value.reload.watch {
             info!("Changed: config_file_watcher");
-            modified.get().config_file_watcher = new.config_file_watcher;
+            modified.get().reload.watch = new.reload.watch;
         }
-        if new.config_file_poll_strategy != value.config_file_poll_strategy {
+        if new.reload.poll_strategy != value.reload.poll_strategy {
             info!("Changed: config_file_poll_strategy");
-            modified.get().config_file_poll_strategy = new.config_file_poll_strategy.clone();
+            modified.get().reload.poll_strategy = new.reload.poll_strategy.clone();
         }
-        if new.terminal_shell != value.terminal_shell {
+        if new.terminal.shell != value.terminal.shell {
             info!("Changed: terminal_shell");
-            modified.get().terminal_shell = new.terminal_shell.clone();
+            modified.get().terminal.shell = new.terminal.shell.clone();
         }
-        if new.terminal_cd != value.terminal_cd {
+        if new.terminal.cd_command != value.terminal.cd_command {
             info!("Changed: terminal_cd");
-            modified.get().terminal_cd = new.terminal_cd.clone();
+            modified.get().terminal.cd_command = new.terminal.cd_command.clone();
         }
-        if new.trash != value.trash {
+        if new.editor.trash != value.editor.trash {
             info!("Changed: trash");
-            modified.get().trash = new.trash.clone();
+            modified.get().editor.trash = new.editor.trash.clone();
         }
-        if new.git_trash != value.git_trash {
+        if new.editor.git_trash != value.editor.git_trash {
             info!("Changed: git_trash");
-            modified.get().git_trash = new.git_trash.clone();
+            modified.get().editor.git_trash = new.editor.git_trash.clone();
         }
-        if new.tantivy_cache != value.tantivy_cache {
+        if new.editor.search.cache_directory != value.editor.search.cache_directory {
             info!("Changed: tantivy_cache");
-            modified.get().tantivy_cache = new.tantivy_cache.clone();
+            modified.get().editor.search.cache_directory = new.editor.search.cache_directory.clone();
         }
-        if new.max_files_list != value.max_files_list {
+        if new.editor.max_entries != value.editor.max_entries {
             info!("Changed: max_files_list");
-            modified.get().max_files_list = new.max_files_list;
+            modified.get().editor.max_entries = new.editor.max_entries;
         }
-        if new.search_index_refresh != value.search_index_refresh {
+        if new.editor.search.refresh_interval != value.editor.search.refresh_interval {
             info!("Changed: search_index_refresh");
-            modified.get().search_index_refresh = new.search_index_refresh;
+            modified.get().editor.search.refresh_interval = new.editor.search.refresh_interval;
         }
-        if new.search_index_stale_after != value.search_index_stale_after {
+        if new.editor.search.stale_after != value.editor.search.stale_after {
             info!("Changed: search_index_stale_after");
-            modified.get().search_index_stale_after = new.search_index_stale_after;
+            modified.get().editor.search.stale_after = new.editor.search.stale_after;
         }
-        if new.mtls != value.mtls {
+        if new.auth.mtls != value.auth.mtls {
             info!("Changed: mtls");
-            modified.get().mtls = new.mtls.clone();
+            modified.get().auth.mtls = new.auth.mtls.clone();
         }
 
         modified

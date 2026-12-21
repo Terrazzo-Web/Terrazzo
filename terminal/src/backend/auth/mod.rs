@@ -55,9 +55,9 @@ pub struct Claims<T = Timestamp> {
 impl AuthConfig {
     pub fn new(server_config: &ServerConfig) -> Self {
         Self {
-            token_lifetime: server_config.token_lifetime,
-            token_refresh: server_config.token_refresh,
-            ..if let Some(password) = &server_config.password {
+            token_lifetime: server_config.auth.tokens.lifetime,
+            token_refresh: server_config.auth.tokens.refresh_threshold,
+            ..if let Some(password) = &server_config.auth.password {
                 Self::from_secret(&password.hash)
             } else {
                 Self::random()

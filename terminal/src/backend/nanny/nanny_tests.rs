@@ -12,8 +12,8 @@ fn config(check_interval: Duration) -> Arc<ServerConfig> {
     let config = crate::backend::config::ConfigFile::default().merge(&Default::default());
     let mut config = config.server.clone();
     let server = Arc::make_mut(&mut config);
-    server.nanny_check_interval = check_interval;
-    server.nanny_restart_delay = Duration::from_millis(20);
+    server.nanny.interval = check_interval;
+    server.nanny.restart_delay = Duration::from_millis(20);
     config
 }
 

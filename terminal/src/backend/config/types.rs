@@ -8,7 +8,7 @@ use serde::Deserialize;
 use serde::Serialize;
 use trz_gateway_common::retry_strategy::RetryStrategy;
 
-pub trait ConfigTypes: Clone {
+pub trait ConfigTypes: Clone + Default {
     type String: Serialize + for<'t> Deserialize<'t> + Debug + Default + Clone;
     type MaybeString: Serialize + for<'t> Deserialize<'t> + Debug + Default + Clone;
     type Path: Serialize + for<'t> Deserialize<'t> + Debug + Clone;

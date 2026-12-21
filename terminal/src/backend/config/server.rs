@@ -16,22 +16,17 @@ use crate::backend::config::p2p::IceServerConfig;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ServerConfig<T: ConfigTypes = RuntimeTypes> {
-    /// Time between nanny update checks; defaults to 1h. Read at nanny startup.
-    pub nanny_check_interval: T::Duration,
-
-    /// Delay before restarting an exited terminal; defaults to 5s. Read at nanny startup.
-    pub nanny_restart_delay: T::Duration,
-
     /// The TCP host to listen to.
     pub host: T::String,
 
     /// The TCP ports to listen to.
     pub ports: T::Ports,
 
-    /// Client CN, SHA-256, and optional source IP allowlists by DNS hostname. Supports live updates.
-    /// An empty map disables mTLS; an empty client list rejects all clients on that host.
-    #[serde(default)]
-    pub mtls: BTreeMap<String, Vec<MtlsClient>>,
+    /// Time between nanny update checks; defaults to 1h. Read at nanny startup.
+    pub nanny_check_interval: T::Duration,
+
+    /// Delay before restarting an exited terminal; defaults to 5s. Read at nanny startup.
+    pub nanny_restart_delay: T::Duration,
 
     /// The shell command to run for new terminals.
     #[serde(rename = "terminal-shell", alias = "terminal_shell")]
@@ -78,8 +73,6 @@ pub struct ServerConfig<T: ConfigTypes = RuntimeTypes> {
     /// How old a full reconciliation may be when a search finishes.
     pub search_index_stale_after: T::Duration,
 
-    pub set_current_endpoint: T::MaybePath,
-
     /// The file to store the pid of the daemon while it is running,
     pub pidfile: T::Path,
 
@@ -90,6 +83,11 @@ pub struct ServerConfig<T: ConfigTypes = RuntimeTypes> {
     pub password: Option<Password>,
     pub token_lifetime: T::Duration,
     pub token_refresh: T::Duration,
+
+    /// Client CN, SHA-256, and optional source IP allowlists by DNS hostname. Supports live updates.
+    /// An empty map disables mTLS; an empty client list rejects all clients on that host.
+    #[serde(default)]
+    pub mtls: BTreeMap<String, Vec<MtlsClient>>,
 
     /// Whether to watch the config file for live updates.
     pub config_file_watcher: T::MaybeBool,
@@ -102,6 +100,8 @@ pub struct ServerConfig<T: ConfigTypes = RuntimeTypes> {
 
     /// Optional outbound WebRTC registration for serving this gateway behind NAT.
     pub p2p_registration: Option<P2pRegistrationConfig<T>>,
+
+    pub set_current_endpoint: T::MaybePath,
 }
 
 impl ServerConfig {

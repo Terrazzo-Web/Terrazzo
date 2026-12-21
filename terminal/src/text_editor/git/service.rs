@@ -110,7 +110,7 @@ mod git_diff_ls {
         base_from_root: &(Arc<Path>, PathBuf),
         config: Arc<DynConfig>,
     ) -> HashSet<PathBuf> {
-        let max_files_list = config.server.borrow().max_files_list;
+        let max_files_list = config.server.borrow().editor.max_entries;
 
         let (_, base_from_root) = base_from_root;
         // Porcelain v1 with `-z` emits unquoted, NUL-terminated records:

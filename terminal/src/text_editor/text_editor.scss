@@ -14,7 +14,7 @@ div.text_editor {
         align-items: center;
         flex-shrink: 0;
 
-        > span {
+        >span {
             display: inline-flex;
             align-items: center;
         }
@@ -199,7 +199,7 @@ div.text_editor {
             width: 100%;
             min-height: 0;
             flex: 1 1 auto;
-            overflow-x: scroll;
+            overflow: hidden;
 
             div.editor {
                 position: relative;
@@ -235,6 +235,83 @@ div.text_editor {
 
                 :global(.cm-scroller) {
                     overflow: auto;
+                }
+
+                :global(.cm-panels) {
+                    color: var(--color);
+                    background: var(--background-color);
+                    border-color: color-mix(in srgb, var(--color) 35%, transparent);
+                }
+
+                :global(.cm-search) {
+                    @include trz-font;
+                    position: relative;
+                    display: block;
+                    padding: var(--padding);
+                    padding-right: 2rem;
+
+                    br {
+                        display: block;
+                    }
+
+                    :global(.cm-textfield),
+                    button {
+                        box-sizing: border-box;
+                        font: inherit;
+                        color: var(--color);
+                        background: var(--background-color);
+                        border: 1px solid color-mix(in srgb, var(--color) 35%, transparent);
+                        border-radius: 2px;
+                        padding: 3px 6px;
+                        margin: 2px var(--half-padding) 2px 0;
+                        vertical-align: middle;
+
+                        &:focus-visible {
+                            outline: 2px solid var(--selected-background-color);
+                            outline-offset: 1px;
+                        }
+                    }
+
+                    :global(.cm-textfield) {
+                        width: 14ch;
+                        max-width: 100%;
+                        min-width: 0;
+                    }
+
+                    button {
+                        cursor: pointer;
+                        @include trz-bg-transition;
+
+                        &:hover {
+                            background: var(--link-color);
+                            border-color: var(--link-color);
+                            color: white;
+                        }
+                    }
+
+                    label {
+                        display: inline-flex;
+                        align-items: center;
+                        font: inherit;
+                        gap: var(--half-padding);
+                        margin: 2px var(--half-padding) 2px 0;
+                        vertical-align: middle;
+                        white-space: nowrap;
+                        cursor: pointer;
+                    }
+
+                    input[type="checkbox"] {
+                        margin: 0;
+                        color-scheme: dark;
+                        accent-color: var(--selected-background-color);
+                    }
+
+                    button[name="close"] {
+                        position: absolute;
+                        top: var(--padding);
+                        right: var(--padding);
+                        border-color: transparent;
+                    }
                 }
             }
         }

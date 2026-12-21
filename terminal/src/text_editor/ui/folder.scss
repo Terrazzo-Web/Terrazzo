@@ -1,6 +1,7 @@
 div.folder {
     height: 100%;
-    overflow-y: auto;
+    overflow: auto;
+    @include no-scroll-bar;
 
     >table {
         border-collapse: collapse;

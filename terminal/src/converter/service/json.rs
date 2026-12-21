@@ -11,11 +11,30 @@ pub fn add_json(input: &str, add: &mut impl AddConversionFn) -> bool {
     if let Ok(yaml) = serde_saphyr::to_string(&json) {
         add(Language::new("YAML"), yaml);
     }
+    if let Ok(toml) = toml::to_string(&json) {
+        add(Language::new("TOML"), toml);
+    }
     return true;
 }
 
-pub fn add_yaml(input: &str, add: &mut impl AddConversionFn) {
+pub fn add_yaml(input: &str, add: &mut impl AddConversionFn) -> bool {
     let Ok(json) = serde_saphyr::from_str::<serde_json::Value>(input) else {
+        return false;
+    };
+    if let Ok(json) = serde_json::to_string_pretty(&json) {
+        add(Language::new("JSON"), json);
+    }
+    if let Ok(yaml) = serde_saphyr::to_string(&json) {
+        add(Language::new("YAML"), yaml);
+    }
+    if let Ok(toml) = toml::to_string(&json) {
+        add(Language::new("TOML"), toml);
+    }
+    return true;
+}
+
+pub fn add_toml(input: &str, add: &mut impl AddConversionFn) {
+    let Ok(json) = toml::from_str::<toml::Value>(input) else {
         return;
     };
     if let Ok(json) = serde_json::to_string_pretty(&json) {
@@ -23,6 +42,9 @@ pub fn add_yaml(input: &str, add: &mut impl AddConversionFn) {
     }
     if let Ok(yaml) = serde_saphyr::to_string(&json) {
         add(Language::new("YAML"), yaml);
+    }
+    if let Ok(toml) = toml::to_string(&json) {
+        add(Language::new("TOML"), toml);
     }
 }
 

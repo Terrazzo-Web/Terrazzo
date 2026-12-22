@@ -9,6 +9,7 @@ CLIENT_DEPS = [
     "//utils/css/css",
     "@crates//:wasm-bindgen",
     "@crates//:wasm-bindgen-futures",
+    "@crates//:web-sys",
 ]
 CLIENT_FEATURES = ["client"]
 CONVERTER_DEPS = []
@@ -224,18 +225,18 @@ _EXCLUSION_MAP = [
     {"feature": "rdp-client", "delta": [-334, 3, -309]},
     {"feature": "rdp-server", "delta": [-342, 4, -328, 9, 332, 2]},
     {"feature": "remote-fn-streaming", "delta": [-334, 2, 90, 9]},
-    {"feature": "remote-fn", "delta": [89, 108, 7, 615]},
-    {"feature": "remote-fn-unary", "delta": [-613, -119, -106, 10]},
+    {"feature": "remote-fn", "delta": [89, 108, 7, 617]},
+    {"feature": "remote-fn-unary", "delta": [-615, -119, -106, 10]},
     {"feature": "port-forward-server", "delta": [-118, 6, 74, 7, 277]},
     {"feature": "port-forward", "delta": [-86, 7, 275, 278, 2, 284, 4]},
-    {"feature": "terminal", "delta": [-290, 4, -280, 4, 346, 4, 356, 22, 555, 617]},
-    {"feature": "terminal-client", "delta": [-615, -553, -388, 2, -378, 12, -345]},
+    {"feature": "terminal", "delta": [-290, 4, -280, 4, 346, 4, 356, 22, 555, 619]},
+    {"feature": "terminal-client", "delta": [-617, -553, -388, 2, -378, 12, -345]},
     {"feature": "text-editor", "delta": [-398, 5, -384, 3, -352, 3, 402, 21, 446, 16, 482, 37]},
     {"feature": "terminal-server", "delta": [-554, 37, -476, 16, -442, 21, 292, 2, 298, 6, 356, 12, 389]},
-    {"feature": "server", "delta": [-387, -378, 12, -308, 6, -294, 2, 16, 3, 34, 63, 162, 8, 267, 613]},
-    {"feature": "text-editor-client", "delta": [-611, -265, -176, 8, -158, 63, -20, 3, 236, 3, 421, 435, 441, 485, 500, 3, 510, 5, 528, 14]},
-    {"feature": "client", "delta": [-554, 14, -518, 5, -504, 3, -483, -439, -433, -419, 3, 6, 2, 214, 4, 224, 6, 584, 2, 591, 599, 611, 617]},
-    {"feature": "text-editor-server", "delta": [-615, -609, -597, -589, -586, 2, -240, 9, -220, 4, -8, 2, -1, 52, 11, 128, 3, 411, 419, 422, 3, 430, 2, 439, 488, 6]},
+    {"feature": "server", "delta": [-387, -378, 12, -308, 6, -294, 2, 16, 3, 34, 63, 162, 8, 267, 615]},
+    {"feature": "text-editor-client", "delta": [-613, -265, -176, 8, -158, 63, -20, 3, 236, 3, 421, 435, 441, 485, 500, 3, 510, 5, 528, 14]},
+    {"feature": "client", "delta": [-554, 14, -518, 5, -504, 3, -483, -439, -433, -419, 3, 6, 2, 214, 4, 224, 6, 584, 2, 591, 598, 2, 613, 619]},
+    {"feature": "text-editor-server", "delta": [-617, -611, -600, 2, -589, -586, 2, -240, 9, -220, 4, -8, 2, -1, 52, 11, 128, 3, 411, 419, 422, 3, 430, 2, 439, 488, 6]},
 ]
 
 def compute_srcs(features):

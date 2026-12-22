@@ -25,6 +25,66 @@ test.describe('Tile tabs', () => {
         await expect(page.locator('.tabbed-tile')).toHaveCount(0);
     });
 
+    test('moves sticky content into a half-scale preview and returns it after hover', async ({ page }) => {
+        const pageErrors = [];
+        page.on('pageerror', (error) => pageErrors.push(error.message));
+        await page.locator('.app-tile').first().locator('.app-menu-trigger').hover();
+        await page.locator('.app-tile').first().locator('li .split-tabbed').click();
+        const titles = page.locator('.tile-tab-title');
+        await expect(titles).toHaveCount(2);
+        const selected = page.locator('.tile-tab-title.selected');
+        const selectedText = await selected.textContent();
+        const inactive = page.locator('.tile-tab-title:not(.selected)');
+        const preview = page.locator('.tile-tab-preview:popover-open');
+        const home = await page.locator('.tile-tab-item:not(.selected)').elementHandle();
+
+        await inactive.hover();
+        await expect(preview).toBeVisible();
+        await expect(selected).toHaveText(selectedText);
+        const dimensions = await preview.evaluate((item) => ({
+            width: item.getBoundingClientRect().width,
+            height: item.getBoundingClientRect().height,
+            layoutWidth: parseFloat(getComputedStyle(item).width),
+            layoutHeight: parseFloat(getComputedStyle(item).height),
+            inert: item.inert,
+        }));
+        expect(dimensions.width).toBeCloseTo(dimensions.layoutWidth / 2, 1);
+        expect(dimensions.height).toBeCloseTo(dimensions.layoutHeight / 2, 1);
+        expect(dimensions.inert).toBe(true);
+        const content = await preview.locator('.app-content > *').elementHandle();
+        expect(await home.evaluate((node) => node.querySelector('.app-tile') === null)).toBe(true);
+        expect(await preview.evaluate((node) => node.closest('.tile-tab-item') === null)).toBe(true);
+
+        await selected.hover();
+        await expect(preview).toHaveCount(0);
+        await expect(selected).toHaveText(selectedText);
+        expect(await content.evaluate((node, home) => home.contains(node), home)).toBe(true);
+        await inactive.hover();
+        await expect(preview).toBeVisible();
+        expect(await content.evaluate((node) => node === document.querySelector('.tile-tab-preview:popover-open .app-content > *'))).toBe(true);
+        // Each dismissal must restore ownership and release its window listeners.
+        for (const eventType of ['resize', 'scroll', 'dragstart', 'keydown']) {
+            await page.evaluate((type) => window.dispatchEvent(
+                type === 'keydown' ? new KeyboardEvent(type, { key: 'Escape' }) : new Event(type),
+            ), eventType);
+            await expect(preview).toHaveCount(0);
+            expect(await content.evaluate((node, home) => home.contains(node), home)).toBe(true);
+            await page.evaluate((type) => window.dispatchEvent(
+                type === 'keydown' ? new KeyboardEvent(type, { key: 'Escape' }) : new Event(type),
+            ), eventType);
+            // Dismissal leaves the pointer in place; leave and reenter to hover again.
+            await selected.hover();
+            await inactive.hover();
+            await expect(preview).toBeVisible();
+        }
+        await inactive.click();
+        await expect(preview).toHaveCount(0);
+        expect(await content.evaluate((node) => node.isConnected && node.closest('.tile-tab-item').classList.contains('selected'))).toBe(true);
+        await content.dispose();
+        await home.dispose();
+        expect(pageErrors).toEqual([]);
+    });
+
     test('preserves nested tab groups when tabifying an existing tab', async ({ page }) => {
         const tile = page.locator('.app-tile').first();
         await tile.locator('.app-menu-trigger').hover();

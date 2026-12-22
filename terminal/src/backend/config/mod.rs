@@ -45,7 +45,7 @@ pub struct DynConfig {
     config: DynamicConfig<Arc<Config>>,
     pub server: DynamicServerConfig,
     pub mesh: DynamicMeshConfig,
-    pub letsencrypt: DynamicAcmeConfig<Arc<Path>>,
+    pub letsencrypt: DynamicAcmeConfig<ArcPath>,
 
     #[expect(unused)]
     write_config_file_on_change: watch::Receiver<()>,

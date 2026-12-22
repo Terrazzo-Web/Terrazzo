@@ -1,6 +1,7 @@
 use std::fmt::Debug;
 use std::marker::PhantomData;
 use std::path::Path;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -45,7 +46,7 @@ pub struct RuntimeTypes(PhantomData<()>);
 impl ConfigTypes for RuntimeTypes {
     type String = String;
     type MaybeString = Option<String>;
-    type Path = Arc<Path>;
+    type Path = ArcPath;
     type MaybePath = Option<Arc<Path>>;
     type MaybeBool = bool;
     type Usize = usize;
@@ -54,6 +55,42 @@ impl ConfigTypes for RuntimeTypes {
     type Duration = Duration;
     type RetryStrategy = RetryStrategy;
     type MaybeRetryStrategy = Option<RetryStrategy>;
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(transparent)]
+pub struct ArcPath(Arc<Path>);
+
+impl std::ops::Deref for ArcPath {
+    type Target = Arc<Path>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl<'t> From<&'t Path> for ArcPath {
+    fn from(value: &'t Path) -> Self {
+        Self(value.into())
+    }
+}
+
+impl From<Arc<Path>> for ArcPath {
+    fn from(value: Arc<Path>) -> Self {
+        Self(value)
+    }
+}
+
+impl From<PathBuf> for ArcPath {
+    fn from(value: PathBuf) -> Self {
+        Self(value.into())
+    }
+}
+
+impl Default for ArcPath {
+    fn default() -> Self {
+        Self(Path::new("").into())
+    }
 }
 
 #[must_use]

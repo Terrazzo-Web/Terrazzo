@@ -244,6 +244,7 @@ impl TabDescriptor for TileTab {
         self.id.to_string().into()
     }
 
+    #[autoclone]
     #[html]
     fn title(&self, state: &TileTabsState) -> impl Into<XNode> {
         let title = match &*self.node {
@@ -271,8 +272,8 @@ impl TabDescriptor for TileTab {
                         let _scope = StickyScope::new();
                         previewing.set(true);
                     }
-                    let previewing = previewing.clone();
                     let dismiss = wasm_bindgen::closure::Closure::once_into_js(move || {
+                        autoclone!(previewing);
                         let _scope = StickyScope::new();
                         previewing.set(false);
                     });

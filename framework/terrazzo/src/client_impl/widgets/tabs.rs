@@ -167,8 +167,8 @@ pub fn tabs<T: TabsDescriptor>(
             let selected = tab.selected(&state);
             let ever_selected = XSignal::new("ever-selected", selected.get_value_untracked());
             if let Some(requested) = tab.content_requested() {
-                let ever_selected = ever_selected.clone();
                 registrations.append_mut(requested.add_subscriber(move |requested| {
+                    autoclone!(ever_selected);
                     if requested {
                         ever_selected.set(true);
                     }

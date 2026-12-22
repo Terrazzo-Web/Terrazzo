@@ -26,6 +26,7 @@ use super::server::TerminalConfig;
 use super::server::TilesConfig;
 use super::server::TlsConfig;
 use super::server::TokenConfig;
+use super::types::ArcPath;
 use super::types::ConfigFileTypes;
 use super::types::RuntimeTypes;
 use crate::backend::HOST;
@@ -173,7 +174,7 @@ impl Config {
 
 fn merge_letsencrypt_config(
     letsencrypt: Option<&AcmeConfig<ConfigFileTypesPath>>,
-) -> Option<Arc<AcmeConfig<Arc<Path>>>> {
+) -> Option<Arc<AcmeConfig<ArcPath>>> {
     letsencrypt.map(|letsencrypt| {
         Arc::from(AcmeConfig {
             environment: letsencrypt.environment,
@@ -392,7 +393,7 @@ fn expand_tilde(path: impl AsRef<Path>) -> PathBuf {
     path.to_owned()
 }
 
-fn collapse_tilde(path: impl AsRef<Path>) -> Arc<Path> {
+fn collapse_tilde<P: From<PathBuf>>(path: impl AsRef<Path>) -> P {
     let path = path.as_ref();
     path.strip_prefix(home())
         .map(|p| [Path::new("~"), p].into_iter().collect())
@@ -465,7 +466,7 @@ mod tests {
     fn collapse_tilde() {
         assert_eq!(
             "~/home/path",
-            super::collapse_tilde(format!("{}/home/path", home().display()))
+            super::collapse_tilde::<super::ArcPath>(format!("{}/home/path", home().display()))
                 .display()
                 .to_string()
         );
@@ -474,9 +475,12 @@ mod tests {
                 "~/{}/home/path",
                 home().display().to_string().trim_matches('/')
             ),
-            super::collapse_tilde(format!("{home}{home}/home/path", home = home().display()))
-                .display()
-                .to_string()
+            super::collapse_tilde::<super::ArcPath>(format!(
+                "{home}{home}/home/path",
+                home = home().display()
+            ))
+            .display()
+            .to_string()
         );
     }
 

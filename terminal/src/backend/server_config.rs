@@ -1,5 +1,4 @@
 use std::iter::once;
-use std::path::Path as FsPath;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -45,6 +44,7 @@ use super::Server;
 use super::auth::AuthConfig;
 use super::auth::layer::AuthLayer;
 use super::config::DynConfig;
+use super::config::types::ArcPath;
 use super::root_ca_config::PrivateRootCa;
 use crate::api;
 use crate::metrics::backend::gauge_t;
@@ -79,7 +79,7 @@ pub struct TerminalBackendServer {
 
 pub(super) type TlsConfig = EitherConfig<
     SecurityConfig<PrivateRootCa, CachedCertificate>,
-    SecurityConfig<NativeTrustedStoreConfig, AcmeCertificateConfig<Arc<FsPath>>>,
+    SecurityConfig<NativeTrustedStoreConfig, AcmeCertificateConfig<ArcPath>>,
 >;
 
 impl GatewayConfig for TerminalBackendServer {

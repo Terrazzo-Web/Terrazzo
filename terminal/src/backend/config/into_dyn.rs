@@ -24,6 +24,7 @@ use super::ConfigFile;
 use super::DynConfig;
 use super::mesh::DynamicMeshConfig;
 use super::server::DynamicServerConfig;
+use super::types::ArcPath;
 use crate::backend::cli::Cli;
 use crate::backend::config::ConfigImpl;
 use crate::backend::config::server::ServerConfig;
@@ -357,7 +358,7 @@ fn apply_server_config(config: &Arc<DynConfig>, new: &ServerConfig) {
     }
 }
 
-fn apply_letsencrypt_config(config: &Arc<DynConfig>, new: &Option<Arc<AcmeConfig<Arc<Path>>>>) {
+fn apply_letsencrypt_config(config: &Arc<DynConfig>, new: &Option<Arc<AcmeConfig<ArcPath>>>) {
     let is_letsencrypt_changed = config.letsencrypt.send_if_modified(|old| {
         if old.is_same(new) {
             return false;

@@ -57,20 +57,27 @@ impl ConfigTypes for RuntimeTypes {
     type MaybeRetryStrategy = Option<RetryStrategy>;
 }
 
+/// A shared path that supplies the empty default missing from `Arc<Path>`.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(transparent)]
 pub struct ArcPath(Arc<Path>);
 
 impl std::ops::Deref for ArcPath {
-    type Target = Arc<Path>;
+    type Target = Path;
 
     fn deref(&self) -> &Self::Target {
         &self.0
     }
 }
 
-impl<'t> From<&'t Path> for ArcPath {
-    fn from(value: &'t Path) -> Self {
+impl AsRef<Path> for ArcPath {
+    fn as_ref(&self) -> &Path {
+        self
+    }
+}
+
+impl From<&Path> for ArcPath {
+    fn from(value: &Path) -> Self {
         Self(value.into())
     }
 }
@@ -78,6 +85,12 @@ impl<'t> From<&'t Path> for ArcPath {
 impl From<Arc<Path>> for ArcPath {
     fn from(value: Arc<Path>) -> Self {
         Self(value)
+    }
+}
+
+impl From<ArcPath> for Arc<Path> {
+    fn from(value: ArcPath) -> Self {
+        value.0
     }
 }
 

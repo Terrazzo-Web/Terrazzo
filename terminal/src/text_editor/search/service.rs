@@ -77,7 +77,7 @@ remote_fn_service::streaming::declare_remote_fn!(
         let settings = {
             let server = server.config().server.borrow();
             IndexSettings {
-                cache_dir: server.editor.search.cache_directory.clone(),
+                cache_dir: server.editor.search.cache_directory.clone().into(),
                 refresh_interval: server.editor.search.refresh_interval,
                 stale_after: server.editor.search.stale_after,
                 preview_limit: server.editor.max_entries,

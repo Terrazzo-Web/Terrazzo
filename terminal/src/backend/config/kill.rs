@@ -1,6 +1,3 @@
-use std::path::Path;
-use std::sync::Arc;
-
 use nameth::NamedEnumValues as _;
 use nameth::nameth;
 use nix::errno::Errno;
@@ -11,6 +8,7 @@ use nix::unistd::Pid;
 use super::pidfile::DeletePidfileError;
 use super::pidfile::ReadPidfileError;
 use super::server::ServerConfig;
+use super::types::ArcPath;
 
 impl ServerConfig {
     pub fn kill(&self) -> Result<(), KillServerError> {
@@ -38,7 +36,7 @@ pub enum KillServerError {
     ReadPidfile(#[from] ReadPidfileError),
 
     #[error("[{n}] Pid file '{pidfile}' not found", n = self.name())]
-    PidfileNotFound { pidfile: Arc<Path> },
+    PidfileNotFound { pidfile: ArcPath },
 
     #[error("[{n}] {0}", n = self.name())]
     DeletePidfile(#[from] DeletePidfileError),

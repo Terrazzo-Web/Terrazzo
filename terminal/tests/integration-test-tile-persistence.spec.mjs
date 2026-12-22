@@ -96,8 +96,8 @@ test('restores tiles and the updated editor FilePath after a server restart', as
         await mkdir(updatedBase);
         await writeFile(path.join(initialBase, 'first.txt'), 'Initial editor file');
         await writeFile(path.join(updatedBase, 'second.txt'), 'Restored editor file');
-        // Omit tiles_file to also exercise the default beside the config file.
-        await writeFile(configFile, `[server]\nhost = "localhost"\nports = [0]\nprivate_root_ca = ${JSON.stringify(path.join(dir, 'root-ca'))}\npidfile = ${JSON.stringify(path.join(dir, 'pid'))}\n`);
+        // Omit tiles.file to also exercise the default beside the config file.
+        await writeFile(configFile, `[server]\nhost = "localhost"\nports = [0]\npidfile = ${JSON.stringify(path.join(dir, 'pid'))}\n[server.tls]\nprivate_root_ca = ${JSON.stringify(path.join(dir, 'root-ca'))}\n`);
         server = await startServer(configFile, endpointFile, request);
         let page;
         ({ context, page } = await newPage(browser));

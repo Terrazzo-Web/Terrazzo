@@ -59,8 +59,8 @@ remote_fn_service::streaming::declare_remote_fn!(
                 let config = server_config.borrow();
                 startup_shell(
                     // TODO: instead, pass the entire config which is cheap to clone (it is an Arc) and this way there is only one parameter to pass for the whole config
-                    config.terminal_shell.clone(),
-                    config.terminal_cd.as_deref(),
+                    config.terminal.shell.clone(),
+                    config.terminal.cd_command.as_deref(),
                     base_path.as_deref(),
                 )
             };

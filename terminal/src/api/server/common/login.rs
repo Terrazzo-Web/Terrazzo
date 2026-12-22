@@ -44,7 +44,7 @@ async fn login(
 ) -> Result<impl IntoResponse, (StatusCode, String)> {
     let result = async move {
         let server = config.server.get();
-        match (&server.password, &password) {
+        match (&server.auth.password, &password) {
             (None, _) => debug!("Password not required"),
             (Some(_), None) => {
                 debug!("Password not provided, checking token");

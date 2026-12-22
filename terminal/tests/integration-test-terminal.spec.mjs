@@ -517,7 +517,7 @@ test('restores a terminal after the server crashes and the browser reloads', asy
     const page = await context.newPage();
     page.setDefaultTimeout(30000);
     try {
-        await writeFile(configFile, `[server]\nhost = "localhost"\nports = [0]\nprivate_root_ca = ${JSON.stringify(path.join(dir, 'root-ca'))}\npidfile = ${JSON.stringify(path.join(dir, 'pid'))}\n`);
+        await writeFile(configFile, `[server]\nhost = "localhost"\nports = [0]\npidfile = ${JSON.stringify(path.join(dir, 'pid'))}\n[server.tls]\nprivate_root_ca = ${JSON.stringify(path.join(dir, 'root-ca'))}\n`);
         server = await startServer(configFile, endpointFile, request);
         await page.goto(server.url);
         await getAddTabButton(page).click();

@@ -6,19 +6,29 @@ pub fn server_toml(pid_file: &Path, _port: u16, root_ca: &Path, trash: &Path) ->
     format!(
         r#"
 [server]
-terminals_directory = "terminals"
 host = "localhost"
 ports = [0, 0]
-terminal-shell = "echo \"Welcome to Test Environment\"; exec /bin/bash -i"
-trash = "{trash}"
 pidfile = "{pid_file}"
-private_root_ca = "{root_ca}"
-token_lifetime = "5m"
-token_refresh = "4m 50s"
-config_file_watcher = true
-certificate_renewal_threshold = "30days"
 
-[server.config_file_poll_strategy]
+[server.terminal]
+state_directory = "terminals"
+shell = "echo \"Welcome to Test Environment\"; exec /bin/bash -i"
+
+[server.editor]
+trash = "{trash}"
+
+[server.tls]
+private_root_ca = "{root_ca}"
+renewal_threshold = "30days"
+
+[server.auth.tokens]
+lifetime = "5m"
+refresh_threshold = "4m 50s"
+
+[server.reload]
+watch = true
+
+[server.reload.poll_strategy]
 fixed = "1h"
 	"#,
         pid_file = toml_path(pid_file),
@@ -38,26 +48,40 @@ pub fn client_toml(
     format!(
         r#"
 [server]
-terminals_directory = "terminals"
 host = "localhost"
 ports = [0, 0]
-trash = "{trash}"
 pidfile = "{pid_file}"
-private_root_ca = "{root_ca}"
-token_lifetime = "5m"
-token_refresh = "4m 50s"
-config_file_watcher = true
-certificate_renewal_threshold = "30days"
 
-[server.config_file_poll_strategy]
+[server.terminal]
+state_directory = "terminals"
+
+[server.editor]
+trash = "{trash}"
+
+[server.tls]
+private_root_ca = "{root_ca}"
+renewal_threshold = "30days"
+
+[server.auth.tokens]
+lifetime = "5m"
+refresh_threshold = "4m 50s"
+
+[server.reload]
+watch = true
+
+[server.reload.poll_strategy]
 fixed = "1h"
 
 [mesh]
 client_name = "{client_name}"
-gateway_url = "https://{gateway_endpoint}"
-gateway_pki = "{root_ca_cert}"
-client_certificate = "{client_cert}"
-client_certificate_renewal = "30days"
+
+[mesh.gateway]
+url = "https://{gateway_endpoint}"
+root_ca = "{root_ca_cert}"
+
+[mesh.identity]
+certificate = "{client_cert}"
+renewal_threshold = "30days"
 
 [mesh.retry_strategy]
 fixed = "1s"
@@ -111,28 +135,41 @@ pub fn client_p2p_toml(
     format!(
         r#"
 [server]
-terminals_directory = "terminals"
 host = "localhost"
 ports = [0, 0]
-trash = "{trash}"
 pidfile = "{pid_file}"
-private_root_ca = "{root_ca}"
-token_lifetime = "5m"
-token_refresh = "4m 50s"
-config_file_watcher = true
-certificate_renewal_threshold = "30days"
 
-[server.config_file_poll_strategy]
+[server.terminal]
+state_directory = "terminals"
+
+[server.editor]
+trash = "{trash}"
+
+[server.tls]
+private_root_ca = "{root_ca}"
+renewal_threshold = "30days"
+
+[server.auth.tokens]
+lifetime = "5m"
+refresh_threshold = "4m 50s"
+
+[server.reload]
+watch = true
+
+[server.reload.poll_strategy]
 fixed = "1h"
 
 [mesh]
 client_name = "test-client"
 # Used as the gateway's TLS hostname. WebRTC provides the connection,
 # so this URL intentionally does not specify a directly reachable TCP port.
-gateway_url = "https://localhost"
-gateway_pki = "{gateway_pki}"
-client_certificate = "{client_cert}"
-client_certificate_renewal = "30days"
+[mesh.gateway]
+url = "https://localhost"
+root_ca = "{gateway_pki}"
+
+[mesh.identity]
+certificate = "{client_cert}"
+renewal_threshold = "30days"
 
 [mesh.web_rtc]
 signaling_url = "http://{signaling_endpoint}"

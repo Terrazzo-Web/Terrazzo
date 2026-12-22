@@ -1,6 +1,7 @@
 use std::fmt::Debug;
 use std::marker::PhantomData;
 use std::path::Path;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -8,10 +9,10 @@ use serde::Deserialize;
 use serde::Serialize;
 use trz_gateway_common::retry_strategy::RetryStrategy;
 
-pub trait ConfigTypes: Clone {
+pub trait ConfigTypes: Clone + Default {
     type String: Serialize + for<'t> Deserialize<'t> + Debug + Default + Clone;
     type MaybeString: Serialize + for<'t> Deserialize<'t> + Debug + Default + Clone;
-    type Path: Serialize + for<'t> Deserialize<'t> + Debug + Clone;
+    type Path: Serialize + for<'t> Deserialize<'t> + Default + Debug + Clone;
     type MaybePath: Serialize + for<'t> Deserialize<'t> + Debug + Default + Clone;
     type MaybeBool: Serialize + for<'t> Deserialize<'t> + Debug + Default + Clone;
     type Usize: Serialize + for<'t> Deserialize<'t> + Debug + Default + Clone;
@@ -45,7 +46,7 @@ pub struct RuntimeTypes(PhantomData<()>);
 impl ConfigTypes for RuntimeTypes {
     type String = String;
     type MaybeString = Option<String>;
-    type Path = Arc<Path>;
+    type Path = ArcPath;
     type MaybePath = Option<Arc<Path>>;
     type MaybeBool = bool;
     type Usize = usize;
@@ -54,6 +55,55 @@ impl ConfigTypes for RuntimeTypes {
     type Duration = Duration;
     type RetryStrategy = RetryStrategy;
     type MaybeRetryStrategy = Option<RetryStrategy>;
+}
+
+/// A shared path that supplies the empty default missing from `Arc<Path>`.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(transparent)]
+pub struct ArcPath(Arc<Path>);
+
+impl std::ops::Deref for ArcPath {
+    type Target = Path;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl AsRef<Path> for ArcPath {
+    fn as_ref(&self) -> &Path {
+        self
+    }
+}
+
+impl From<&Path> for ArcPath {
+    fn from(value: &Path) -> Self {
+        Self(value.into())
+    }
+}
+
+impl From<Arc<Path>> for ArcPath {
+    fn from(value: Arc<Path>) -> Self {
+        Self(value)
+    }
+}
+
+impl From<ArcPath> for Arc<Path> {
+    fn from(value: ArcPath) -> Self {
+        value.0
+    }
+}
+
+impl From<PathBuf> for ArcPath {
+    fn from(value: PathBuf) -> Self {
+        Self(value.into())
+    }
+}
+
+impl Default for ArcPath {
+    fn default() -> Self {
+        Self(Path::new("").into())
+    }
 }
 
 #[must_use]

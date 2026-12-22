@@ -30,7 +30,10 @@ impl DynamicServerConfig {
             let password = server.hash_password(password)?;
             Ok::<_, SetPasswordError>(
                 ServerConfig {
-                    password: Some(password),
+                    auth: crate::backend::config::server::AuthenticationConfig {
+                        password: Some(password),
+                        ..server.auth.clone()
+                    },
                     ..(**server).clone()
                 }
                 .into(),
@@ -70,7 +73,7 @@ impl ServerConfig {
     }
 
     pub fn verify_password(&self, password: &str) -> Result<(), VerifyPasswordError> {
-        let Some(password_hash) = &self.password else {
+        let Some(password_hash) = &self.auth.password else {
             return Err(VerifyPasswordError::PasswordNotDefined);
         };
         let mut state = PASSWORD_ATTEMPT_STATE.lock().unwrap();
@@ -166,7 +169,10 @@ mod tests {
         let config_file = (*config.server).clone();
         let password = config_file.hash_password("pa$$word").unwrap();
         ServerConfig {
-            password: Some(password),
+            auth: crate::backend::config::server::AuthenticationConfig {
+                password: Some(password),
+                ..Default::default()
+            },
             ..config_file
         }
     }

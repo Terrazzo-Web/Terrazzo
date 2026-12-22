@@ -3,7 +3,7 @@ server:
   nanny_restart_delay: 5s
   host: localhost
   ports:
-    - 3100
+  - 3100
   mtls: {}
   terminal-shell: echo "Welcome to Test Environment"; exec /bin/bash -i
   terminal_disconnect_timeout: 1m

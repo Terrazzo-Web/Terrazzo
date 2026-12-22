@@ -32,6 +32,14 @@ use crate::tiles::id::TileId;
 
 terrazzo_css::import_style!(style, "tabs.scss");
 
+#[wasm_bindgen::prelude::wasm_bindgen(module = "/src/tiles/tab_preview.js")]
+extern "C" {
+    #[wasm_bindgen::prelude::wasm_bindgen(js_name = showPreview)]
+    fn show_preview(title: &web_sys::Element, id: &str, dismiss: &wasm_bindgen::JsValue);
+    #[wasm_bindgen::prelude::wasm_bindgen(js_name = hidePreview)]
+    pub(crate) fn hide_preview();
+}
+
 // This is consumed only by app features that provide collapsible content, so
 // feature combinations such as converter-only intentionally leave it unused.
 #[allow(dead_code)]
@@ -127,6 +135,7 @@ impl TileTabsState {
         let pending_selection = Rc::new(Cell::new(None));
         let syncing_selection = Rc::new(Cell::new(false));
         let sync_selection = selected.add_subscriber(move |selected| {
+            hide_preview();
             let _scope = StickyScope::new();
             crate::favorites::refresh();
             pending_selection.set(Some(selected));
@@ -197,6 +206,7 @@ pub struct TileTab {
     id: TileId,
     node: Rc<Tiles>,
     selected: XSignal<bool>,
+    previewing: XSignal<bool>,
     drag_handle: Option<MouseEventHandle>,
     dragging: XSignal<bool>,
     dblclick_handle: Option<MouseEventHandle>,
@@ -214,6 +224,7 @@ impl TileTab {
         Self {
             id,
             node,
+            previewing: XSignal::new("tile-tab-previewing", false),
             drag_handle,
             dragging,
             selected: selected.derive(
@@ -235,28 +246,54 @@ impl TabDescriptor for TileTab {
 
     #[html]
     fn title(&self, state: &TileTabsState) -> impl Into<XNode> {
-        match &*self.node {
+        let title = match &*self.node {
             Tiles::Tile(tile) => {
                 tile_title(tile.id, tile.title.clone(), state.selected.clone(), false)
             }
             Tiles::Array { title, .. } => {
                 tile_title(self.id, title.clone(), state.selected.clone(), true)
             }
-        }
+        };
+        let previewing = self.previewing.clone();
+        let id = format!("tile-tab-preview-{}", self.id);
+        let selected = self.selected.clone();
+        let dragging = self.dragging.clone();
+        div(
+            class = style::PREVIEW_TITLE,
+            mouseenter = move |ev: MouseEvent| {
+                if selected.get_value_untracked() || dragging.get_value_untracked() {
+                    return;
+                }
+                if let Some(title) = ev.current_target() {
+                    use wasm_bindgen::JsCast as _;
+                    hide_preview();
+                    {
+                        let _scope = StickyScope::new();
+                        previewing.set(true);
+                    }
+                    let previewing = previewing.clone();
+                    let dismiss = wasm_bindgen::closure::Closure::once_into_js(move || {
+                        let _scope = StickyScope::new();
+                        previewing.set(false);
+                    });
+                    show_preview(title.unchecked_ref(), &id, &dismiss);
+                    ResizeEvent::signal().force(());
+                }
+            },
+            mouseleave = move |_| hide_preview(),
+            pointerdown = move |_| hide_preview(),
+            dragstart = move |_| hide_preview(),
+            title,
+        )
+    }
+
+    fn content_requested(&self) -> Option<XSignal<bool>> {
+        Some(self.previewing.clone())
     }
 
     #[html]
     fn item(&self, _state: &TileTabsState) -> impl Into<XNode> {
-        super::ui::show_tiles_rec(
-            &self.node,
-            1,
-            MousemoveManager::new(),
-            XSignal::new("tile-tab-parent-direction", Direction::Horizontal),
-            RcSlice::new(Rc::default(), 0..0),
-            self.drag_handle.clone(),
-            self.dragging.clone(),
-            self.dblclick_handle.clone(),
-        )
+        tab_content(self.clone(), self.previewing.clone(), false)
     }
 
     fn selected(&self, _state: &TileTabsState) -> XSignal<bool> {
@@ -286,6 +323,11 @@ pub fn show_tabbed_tiles(
         dblclick_handle,
     );
     let state = TileTabsState::new(array_id, selected, nodes, dragging.clone());
+    let previews = descriptor
+        .tabs
+        .iter()
+        .map(|tab| tab_preview(tab.clone(), tab.previewing.clone()))
+        .collect::<Vec<_>>();
     div(
         class = style::TABBED_TILE,
         #[cfg(not(feature = "client-prod"))]
@@ -309,8 +351,47 @@ pub fn show_tabbed_tiles(
                 ..TabsOptions::default()
             }),
         ),
+        previews..,
         show_floating_tiles(array_id, floating_nodes, dragging),
     )
+}
+
+// Both parents render the same app keys through ui::app_node's sticky_node.
+// A StickyScope keeps those live nodes and bindings across the ownership change.
+#[template(tag = div)]
+#[html]
+fn tab_content(tab: TileTab, #[signal] previewing: bool, in_preview: bool) -> XElement {
+    tag(
+        class = style::TAB_CONTENT,
+        (previewing == in_preview).then(|| {
+            super::ui::show_tiles_rec(
+                &tab.node,
+                1,
+                MousemoveManager::new(),
+                XSignal::new("tile-tab-parent-direction", Direction::Horizontal),
+                RcSlice::new(Rc::default(), 0..0),
+                tab.drag_handle.clone(),
+                tab.dragging.clone(),
+                tab.dblclick_handle.clone(),
+            )
+        })..,
+    )
+}
+
+#[template(tag = div, key = format!("tile-tab-preview-{}", tab.id))]
+#[html]
+fn tab_preview(tab: TileTab, #[signal] previewing: bool) -> XElement {
+    tag(previewing.then(|| {
+        div(
+            id = format!("tile-tab-preview-{}", tab.id),
+            class = style::TAB_PREVIEW,
+            #[cfg(not(feature = "client-prod"))]
+            class = "tile-tab-preview",
+            popover = "manual",
+            inert = "",
+            tab_content(tab.clone(), tab.previewing.clone(), true),
+        )
+    })..)
 }
 
 #[html]

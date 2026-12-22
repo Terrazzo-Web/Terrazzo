@@ -143,6 +143,8 @@ client-all = [
 
 client = [
   "dep:terrazzo-css",
+  "dep:web-sys",
+  "web-sys/DomRect",
   "dep:wasm-bindgen",
   "dep:wasm-bindgen-futures",
   "server_fn/browser",

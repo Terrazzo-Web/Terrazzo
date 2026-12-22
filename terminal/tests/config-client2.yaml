@@ -1,7 +1,7 @@
 server:
   host: localhost
   ports:
-  - 3102
+    - 3102
   pidfile: ~/.terrazzo/terminal-3102.pid
   nanny:
     interval: 1h

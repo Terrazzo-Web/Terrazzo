@@ -26,7 +26,8 @@ static STATE_FILE_WRITE_LOCK: Mutex<()> = Mutex::new(());
 pub async fn initialize(cli: &Cli, config: &Config) {
     let terminals_directory = config
         .server
-        .terminal.state_directory
+        .terminal
+        .state_directory
         .as_deref()
         .map(PathBuf::from)
         .unwrap_or_else(|| {

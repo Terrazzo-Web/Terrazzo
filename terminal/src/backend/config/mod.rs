@@ -8,8 +8,6 @@ use tokio::sync::watch;
 use trz_gateway_common::dynamic_config::DynamicConfig;
 use trz_gateway_server::server::acme::DynamicAcmeConfig;
 
-use crate::backend::config::types::ArcPath;
-
 use self::mesh::DynamicMeshConfig;
 use self::mesh::MeshConfig;
 use self::server::DynamicServerConfig;
@@ -17,6 +15,7 @@ use self::server::ServerConfig;
 use self::types::ConfigFileTypes;
 use self::types::ConfigTypes;
 use self::types::RuntimeTypes;
+use crate::backend::config::types::ArcPath;
 
 mod config_format;
 mod into_dyn;

@@ -90,7 +90,8 @@ impl AgentTunnelConfig {
             let gateway_sni_override = mesh.gateway.sni_override.clone();
 
             let gateway_pki = mesh
-                .gateway.root_ca
+                .gateway
+                .root_ca
                 .as_deref()
                 .map(LoadTrustedStore::File)
                 .unwrap_or(LoadTrustedStore::Native);

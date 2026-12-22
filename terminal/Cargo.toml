@@ -145,8 +145,10 @@ client = [
   "dep:terrazzo-css",
   "dep:wasm-bindgen",
   "dep:wasm-bindgen-futures",
+  "dep:web-sys",
   "server_fn/browser",
   "terrazzo/client",
+  "web-sys/DomRect",
 ]
 server = [
   "dep:axum-extra",

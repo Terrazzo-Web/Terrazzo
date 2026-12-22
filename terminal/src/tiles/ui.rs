@@ -52,6 +52,7 @@ impl RootTree {
     pub fn update(new: Result<Arc<TilesDto>, impl std::fmt::Display + std::fmt::Debug + 'static>) {
         match new {
             Ok(new) => {
+                super::tab_preview::hide();
                 let _sticky_scope = StickyScope::new();
                 let _batch = Batch::use_batch("Update tiles");
                 ROOT_TREE.update_ne(|old| Some(TilesCmp::new(Rc::new(old.update(&new)))));
@@ -300,7 +301,12 @@ fn show_app(tile: TilePtr, #[signal] app: App, #[signal] view: crate::favorites:
     } else {
         app_node(tile, app)
     };
-    tag(class = style::APP_CONTENT, content)
+    tag(
+        class = style::APP_CONTENT,
+        #[cfg(not(feature = "client-prod"))]
+        class = "app-content",
+        content,
+    )
 }
 
 #[html]

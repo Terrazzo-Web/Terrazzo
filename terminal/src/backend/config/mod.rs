@@ -1,6 +1,5 @@
 use std::fmt::Debug;
 use std::ops::Deref;
-use std::path::Path;
 use std::sync::Arc;
 
 use serde::Deserialize;
@@ -8,6 +7,8 @@ use serde::Serialize;
 use tokio::sync::watch;
 use trz_gateway_common::dynamic_config::DynamicConfig;
 use trz_gateway_server::server::acme::DynamicAcmeConfig;
+
+use crate::backend::config::types::ArcPath;
 
 use self::mesh::DynamicMeshConfig;
 use self::mesh::MeshConfig;

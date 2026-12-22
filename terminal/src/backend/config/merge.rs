@@ -218,7 +218,7 @@ fn merge_server_config(
             let host = host.or(server.host.as_deref());
             host.unwrap_or(HOST).to_owned()
         },
-        ports: ports,
+        ports,
         auth: AuthenticationConfig {
             mtls: server.auth.mtls.clone(),
             password: server.auth.password.clone(),

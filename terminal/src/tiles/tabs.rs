@@ -32,14 +32,6 @@ use crate::tiles::id::TileId;
 
 terrazzo_css::import_style!(style, "tabs.scss");
 
-#[wasm_bindgen::prelude::wasm_bindgen(module = "/src/tiles/tab_preview.js")]
-extern "C" {
-    #[wasm_bindgen::prelude::wasm_bindgen(js_name = showPreview)]
-    fn show_preview(title: &web_sys::Element, id: &str, dismiss: &wasm_bindgen::JsValue);
-    #[wasm_bindgen::prelude::wasm_bindgen(js_name = hidePreview)]
-    pub(crate) fn hide_preview();
-}
-
 // This is consumed only by app features that provide collapsible content, so
 // feature combinations such as converter-only intentionally leave it unused.
 #[allow(dead_code)]
@@ -135,7 +127,7 @@ impl TileTabsState {
         let pending_selection = Rc::new(Cell::new(None));
         let syncing_selection = Rc::new(Cell::new(false));
         let sync_selection = selected.add_subscriber(move |selected| {
-            hide_preview();
+            super::tab_preview::hide();
             let _scope = StickyScope::new();
             crate::favorites::refresh();
             pending_selection.set(Some(selected));
@@ -244,7 +236,6 @@ impl TabDescriptor for TileTab {
         self.id.to_string().into()
     }
 
-    #[autoclone]
     #[html]
     fn title(&self, state: &TileTabsState) -> impl Into<XNode> {
         let title = match &*self.node {
@@ -267,23 +258,12 @@ impl TabDescriptor for TileTab {
                 }
                 if let Some(title) = ev.current_target() {
                     use wasm_bindgen::JsCast as _;
-                    hide_preview();
-                    {
-                        let _scope = StickyScope::new();
-                        previewing.set(true);
-                    }
-                    let dismiss = wasm_bindgen::closure::Closure::once_into_js(move || {
-                        autoclone!(previewing);
-                        let _scope = StickyScope::new();
-                        previewing.set(false);
-                    });
-                    show_preview(title.unchecked_ref(), &id, &dismiss);
-                    ResizeEvent::signal().force(());
+                    super::tab_preview::show(title.unchecked_ref(), &id, previewing.clone());
                 }
             },
-            mouseleave = move |_| hide_preview(),
-            pointerdown = move |_| hide_preview(),
-            dragstart = move |_| hide_preview(),
+            mouseleave = move |_| super::tab_preview::hide(),
+            pointerdown = move |_| super::tab_preview::hide(),
+            dragstart = move |_| super::tab_preview::hide(),
             title,
         )
     }

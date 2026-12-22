@@ -52,7 +52,7 @@ impl RootTree {
     pub fn update(new: Result<Arc<TilesDto>, impl std::fmt::Display + std::fmt::Debug + 'static>) {
         match new {
             Ok(new) => {
-                super::tabs::hide_preview();
+                super::tab_preview::hide();
                 let _sticky_scope = StickyScope::new();
                 let _batch = Batch::use_batch("Update tiles");
                 ROOT_TREE.update_ne(|old| Some(TilesCmp::new(Rc::new(old.update(&new)))));

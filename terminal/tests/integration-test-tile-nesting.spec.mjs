@@ -26,6 +26,8 @@ test.describe('Tile tabs', () => {
     });
 
     test('moves sticky content into a half-scale preview and returns it after hover', async ({ page }) => {
+        const pageErrors = [];
+        page.on('pageerror', (error) => pageErrors.push(error.message));
         await page.locator('.app-tile').first().locator('.app-menu-trigger').hover();
         await page.locator('.app-tile').first().locator('li .split-tabbed').click();
         const titles = page.locator('.tile-tab-title');
@@ -60,11 +62,27 @@ test.describe('Tile tabs', () => {
         await inactive.hover();
         await expect(preview).toBeVisible();
         expect(await content.evaluate((node) => node === document.querySelector('.tile-tab-preview:popover-open [class*="app-content"] > *'))).toBe(true);
+        // Each dismissal must restore ownership and release its window listeners.
+        for (const eventType of ['resize', 'scroll', 'dragstart', 'keydown']) {
+            await page.evaluate((type) => window.dispatchEvent(
+                type === 'keydown' ? new KeyboardEvent(type, { key: 'Escape' }) : new Event(type),
+            ), eventType);
+            await expect(preview).toHaveCount(0);
+            expect(await content.evaluate((node, home) => home.contains(node), home)).toBe(true);
+            await page.evaluate((type) => window.dispatchEvent(
+                type === 'keydown' ? new KeyboardEvent(type, { key: 'Escape' }) : new Event(type),
+            ), eventType);
+            // Dismissal leaves the pointer in place; leave and reenter to hover again.
+            await selected.hover();
+            await inactive.hover();
+            await expect(preview).toBeVisible();
+        }
         await inactive.click();
         await expect(preview).toHaveCount(0);
         expect(await content.evaluate((node) => node.isConnected && node.closest('.tile-tab-item').classList.contains('selected'))).toBe(true);
         await content.dispose();
         await home.dispose();
+        expect(pageErrors).toEqual([]);
     });
 
     test('preserves nested tab groups when tabifying an existing tab', async ({ page }) => {

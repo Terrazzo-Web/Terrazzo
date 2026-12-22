@@ -75,13 +75,16 @@
 .canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
 .connect-overlay { position: absolute; inset: 0; display: grid; place-items: center; }
 .connect-button {
+    --background-color: rgb(0 0 0 / 75%);
     width: 33cqmin;
     aspect-ratio: 1;
-    padding: 0;
+    box-sizing: border-box;
+    padding: 4cqmin;
     border: 0;
-    background: transparent;
+    border-radius: 50%;
+    background: var(--background-color);
     cursor: pointer;
-    img { width: 100%; height: 100%; }
+    img { display: block; width: 100%; height: 100%; }
     &:hover { opacity: 0.75; }
 }
 .certificate { padding: var(--padding); code { display: block; overflow-wrap: anywhere; } }

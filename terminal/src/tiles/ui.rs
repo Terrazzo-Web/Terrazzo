@@ -301,7 +301,12 @@ fn show_app(tile: TilePtr, #[signal] app: App, #[signal] view: crate::favorites:
     } else {
         app_node(tile, app)
     };
-    tag(class = style::APP_CONTENT, content)
+    tag(
+        class = style::APP_CONTENT,
+        #[cfg(not(feature = "client-prod"))]
+        class = "app-content",
+        content,
+    )
 }
 
 #[html]

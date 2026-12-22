@@ -51,7 +51,7 @@ test.describe('Tile tabs', () => {
         expect(dimensions.width).toBeCloseTo(dimensions.layoutWidth / 2, 1);
         expect(dimensions.height).toBeCloseTo(dimensions.layoutHeight / 2, 1);
         expect(dimensions.inert).toBe(true);
-        const content = await preview.locator('[class*="app-content"] > *').elementHandle();
+        const content = await preview.locator('.app-content > *').elementHandle();
         expect(await home.evaluate((node) => node.querySelector('.app-tile') === null)).toBe(true);
         expect(await preview.evaluate((node) => node.closest('.tile-tab-item') === null)).toBe(true);
 
@@ -61,7 +61,7 @@ test.describe('Tile tabs', () => {
         expect(await content.evaluate((node, home) => home.contains(node), home)).toBe(true);
         await inactive.hover();
         await expect(preview).toBeVisible();
-        expect(await content.evaluate((node) => node === document.querySelector('.tile-tab-preview:popover-open [class*="app-content"] > *'))).toBe(true);
+        expect(await content.evaluate((node) => node === document.querySelector('.tile-tab-preview:popover-open .app-content > *'))).toBe(true);
         // Each dismissal must restore ownership and release its window listeners.
         for (const eventType of ['resize', 'scroll', 'dragstart', 'keydown']) {
             await page.evaluate((type) => window.dispatchEvent(

@@ -1,6 +1,7 @@
 //! Positions the hover preview; live content moves through the sticky-node renderer.
 use std::cell::RefCell;
 
+use terrazzo::autoclone;
 use terrazzo::prelude::*;
 use terrazzo::widgets::resize_event::ResizeEvent;
 use terrazzo::widgets::sticky_node::StickyScope;
@@ -21,6 +22,7 @@ pub(super) fn hide() {
     drop(preview);
 }
 
+#[autoclone]
 pub(super) fn show(title: &Element, id: &str, previewing: XSignal<bool>) {
     hide();
     let mut preview = Preview {
@@ -92,8 +94,8 @@ pub(super) fn show(title: &Element, id: &str, previewing: XSignal<bool>) {
         ("dragstart", true),
         ("keydown", false),
     ] {
-        let host = host.clone();
         let listener = Closure::new(move |event: Event| {
+            autoclone!(host);
             // Scrolling inside the preview must not dismiss its own container.
             if event_type == "scroll"
                 && event

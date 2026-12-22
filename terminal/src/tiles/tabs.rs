@@ -236,6 +236,7 @@ impl TabDescriptor for TileTab {
         self.id.to_string().into()
     }
 
+    #[autoclone]
     #[html]
     fn title(&self, state: &TileTabsState) -> impl Into<XNode> {
         let title = match &*self.node {
@@ -246,13 +247,14 @@ impl TabDescriptor for TileTab {
                 tile_title(self.id, title.clone(), state.selected.clone(), true)
             }
         };
-        let previewing = self.previewing.clone();
+        let previewing = &self.previewing;
         let id = format!("tile-tab-preview-{}", self.id);
-        let selected = self.selected.clone();
-        let dragging = self.dragging.clone();
+        let selected = &self.selected;
+        let dragging = &self.dragging;
         div(
             class = style::PREVIEW_TITLE,
             mouseenter = move |ev: MouseEvent| {
+                autoclone!(previewing, selected, dragging);
                 if selected.get_value_untracked() || dragging.get_value_untracked() {
                     return;
                 }

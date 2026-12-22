@@ -1,26 +1,40 @@
 [server]
 host = "localhost"
 ports = [3201]
-trash = "~/.terrazzo/trash"
-tantivy_cache = ".tantivy-cache"
-search_index_refresh = "1h"
-search_index_stale_after = "5m"
 pidfile = "~/.terrazzo/terminal-3201.pid"
-private_root_ca = "~/.terrazzo/p2p-client-root_ca"
-token_lifetime = "5m"
-token_refresh = "4m 50s"
-config_file_watcher = true
-certificate_renewal_threshold = "30days"
 
-[server.config_file_poll_strategy]
+[server.editor]
+trash = "~/.terrazzo/trash"
+
+[server.editor.search]
+cache_directory = ".tantivy-cache"
+refresh_interval = "1h"
+stale_after = "5m"
+
+[server.tls]
+private_root_ca = "~/.terrazzo/p2p-client-root_ca"
+renewal_threshold = "30days"
+
+[server.auth.tokens]
+lifetime = "5m"
+refresh_threshold = "4m 50s"
+
+[server.reload]
+watch = true
+
+[server.reload.poll_strategy]
 fixed = "15s"
 
 [mesh]
 client_name = "P2P-Azerty"
-gateway_url = "https://localhost"
-gateway_pki = "~/.terrazzo/p2p-server-root_ca.cert"
-client_certificate = "~/.terrazzo/test_certificate_p2p_azerty"
-client_certificate_renewal = "30days"
+
+[mesh.gateway]
+url = "https://localhost"
+root_ca = "~/.terrazzo/p2p-server-root_ca.cert"
+
+[mesh.identity]
+certificate = "~/.terrazzo/test_certificate_p2p_azerty"
+renewal_threshold = "30days"
 
 [mesh.retry_strategy.exponential-backoff]
 exponent = 2.0

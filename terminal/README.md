@@ -48,39 +48,92 @@ folder on the editor's remote. Closing its tab or exiting the shell turns the
 button off. Turning the button off closes its terminals. Reopening the editor
 restores existing terminals without changing their working directory.
 
-Configure the directory command beside `terminal-shell` in the server config (currently TOML):
+Configure the directory command beside `shell` in the server terminal config:
 
 ```toml
-[server]
-terminal-cd = "cd -- {path}"
+[server.terminal]
+cd_command = "cd -- {path}"
 ```
 
 This is the default when omitted. `{path}` is an absolute path already quoted for
 a POSIX shell; do not add quotes around the placeholder. The command runs before
-`terminal-shell` (or the default interactive shell), only when creating a new
+`server.terminal.shell` (or the default interactive shell), only when creating a new
 editor terminal. A custom command must be compatible with the startup Bash shell.
 Config changes affect new terminals. Changing the editor base folder leaves
 existing shells in their current directory.
 
-Folder listings and Git change lists return at most `max_files_list` entries per
-request, defaulting to 2,000. Set it in the serving remote's `[server]` section;
+Folder listings and Git change lists return at most `server.editor.max_entries` entries per
+request, defaulting to 2,000. Set it in the serving remote's `[server.editor]` section;
 config reloads apply to subsequent requests. A value of zero returns empty lists.
 
 ```toml
-[server]
-max_files_list = 2000
+[server.editor]
+max_entries = 2000
 ```
 
 Config files use JSON for `.json`, YAML for `.yaml` or `.yml`, and TOML for
 `.toml`. Extension matching ignores case; filenames with other extensions or no
 extension use TOML. Reading and saving use the same format.
 
+## Configuration layout
+
+Configuration is grouped by purpose. Omitted values retain their defaults.
+Config files must use the nested layout shown below.
+JSON and YAML include unset fields as `null`; TOML omits them because it has no
+null value. `--set-current-endpoint` is a CLI option and is never saved.
+
+```yaml
+server:
+  host: localhost
+  ports: [3100]
+  pidfile: ~/.terrazzo/terminal-3100.pid
+  nanny:
+    interval: 1h
+    restart_delay: 5s
+  terminal:
+    shell: null
+    cd_command: null
+    state_directory: null
+    disconnect_timeout: 1m
+  auth:
+    password: null
+    mtls: {}
+    tokens:
+      lifetime: 5m
+      refresh_threshold: 4m 50s
+  tls:
+    private_root_ca: ~/.terrazzo/root_ca
+    renewal_threshold: 30days
+    letsencrypt: null
+  editor:
+    trash: ~/.terrazzo/trash
+    git_trash: null
+    max_entries: 2000
+    search:
+      cache_directory: .tantivy-cache
+      refresh_interval: 1h
+      stale_after: 5m
+  tiles:
+    file: tiles.json
+  reload:
+    watch: true
+    poll_strategy: null
+  p2p_registration: null
+mesh: null
+```
+
+When enabled, `mesh` groups connection settings under `gateway` (`url`,
+`sni_override`, `root_ca`) and certificate settings under `identity`
+(`certificate`, `renewal_threshold`). `client_name`, `retry_strategy`, and
+`web_rtc` remain directly under `mesh`. The token `refresh_threshold` is the
+remaining lifetime at which refresh is allowed.
+
 ## Client certificate authentication
 
 Configure each protected hostname with a list of accepted client certificates:
 
 ```toml
-[server.mtls]
+[server.auth.mtls]
 "mtls.terrazzo.pavy.one" = [
   { cn = "FIRST_CLIENT", sha256 = "8f3a7c92d4e6b105f8a2c9d37e4b601a5c8f2d93b7e164a0c6d9f3b825e71a4c", source_ips = ["192.0.2.0/24", "2001:db8::1"] },
   { cn = "SECOND_CLIENT", sha256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
@@ -88,7 +141,7 @@ Configure each protected hostname with a list of accepted client certificates:
 "other.example" = []
 ```
 
-An omitted or empty `server.mtls` map disables mTLS. An empty list rejects every
+An omitted or empty `server.auth.mtls` map disables mTLS. An empty list rejects every
 client on that hostname. Both the CN and SHA-256 must match the same entry.
 Each entry can include `source_ips`, a list of individual IPv4/IPv6 addresses or
 CIDR ranges. An omitted or empty list accepts all source IPs. A nonempty list
@@ -431,12 +484,12 @@ available. Releases currently use gzip so older nannies can continue updating.
 Upgrades interrupt active sessions
 and require a writable binary directory. SIGINT or SIGTERM stops both processes.
 
-Configure timings in the existing `[server]` section (defaults shown):
+Configure timings in the `[server.nanny]` section (defaults shown):
 
 ```toml
-[server]
-nanny_check_interval = "1h"
-nanny_restart_delay = "5s"
+[server.nanny]
+interval = "1h"
+restart_delay = "5s"
 ```
 
 Override these with `--nanny-check-interval 10m` or `--nanny-restart-delay 500ms`.

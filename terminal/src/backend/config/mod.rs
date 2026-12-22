@@ -1,13 +1,11 @@
 use std::fmt::Debug;
 use std::ops::Deref;
-use std::path::Path;
 use std::sync::Arc;
 
 use serde::Deserialize;
 use serde::Serialize;
 use tokio::sync::watch;
 use trz_gateway_common::dynamic_config::DynamicConfig;
-use trz_gateway_server::server::acme::AcmeConfig;
 use trz_gateway_server::server::acme::DynamicAcmeConfig;
 
 use self::mesh::DynamicMeshConfig;
@@ -17,6 +15,7 @@ use self::server::ServerConfig;
 use self::types::ConfigFileTypes;
 use self::types::ConfigTypes;
 use self::types::RuntimeTypes;
+use crate::backend::config::types::ArcPath;
 
 mod config_format;
 mod into_dyn;
@@ -46,7 +45,7 @@ pub struct DynConfig {
     config: DynamicConfig<Arc<Config>>,
     pub server: DynamicServerConfig,
     pub mesh: DynamicMeshConfig,
-    pub letsencrypt: DynamicAcmeConfig<Arc<Path>>,
+    pub letsencrypt: DynamicAcmeConfig<ArcPath>,
 
     #[expect(unused)]
     write_config_file_on_change: watch::Receiver<()>,
@@ -77,20 +76,11 @@ impl From<ConfigImpl<RuntimeTypes>> for Config {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ConfigImpl<T: ConfigTypes> {
     pub server: Arc<ServerConfig<T>>,
     pub mesh: Option<Arc<MeshConfig<T>>>,
-    pub letsencrypt: Option<Arc<AcmeConfig<T::Path>>>,
-}
-
-impl Default for ConfigImpl<ConfigFileTypes> {
-    fn default() -> Self {
-        Self {
-            server: Default::default(),
-            mesh: Default::default(),
-            letsencrypt: Default::default(),
-        }
-    }
+    #[serde(skip)]
+    pub set_current_endpoint: T::MaybePath,
 }

@@ -1,30 +1,44 @@
+[server.nanny]
+interval = "1h"
+restart_delay = "5s"
+
 [server]
-nanny_check_interval = "1h"
-nanny_restart_delay = "5s"
 host = "localhost"
 ports = [3100]
-terminal-shell = 'echo "Welcome to Test Environment"; exec /bin/bash -i'
-terminal_disconnect_timeout = "1m"
-tiles_file = "~/Documents/GitHub/Terrazzo/terminal/tests/tiles.json"
+pidfile = "~/.terrazzo/terminal-3001.pid"
+
+[server.terminal]
+shell = 'echo "Welcome to Test Environment"; exec /bin/bash -i'
+disconnect_timeout = "1m"
+
+[server.tiles]
+file = "~/Documents/GitHub/Terrazzo/terminal/tests/tiles.json"
+
+[server.editor]
 trash = "~/.terrazzo/trash"
 git_trash = ".trash"
-tantivy_cache = ".tantivy-cache"
-max_files_list = 2000
-search_index_refresh = "1h"
-search_index_stale_after = "5m"
-pidfile = "~/.terrazzo/terminal-3001.pid"
+max_entries = 2000
+
+[server.editor.search]
+cache_directory = ".tantivy-cache"
+refresh_interval = "1h"
+stale_after = "5m"
+
+[server.tls]
 private_root_ca = "~/.terrazzo/root_ca"
-token_lifetime = "5m"
-token_refresh = "4m 50s"
-config_file_watcher = true
-certificate_renewal_threshold = "30days"
+renewal_threshold = "30days"
 
-[server.mtls]
+[server.auth.tokens]
+lifetime = "5m"
+refresh_threshold = "4m 50s"
 
-[server.password]
+[server.reload]
+watch = true
+
+[server.auth.password]
 hash = "EmTj8N0K+IpeVVQjxCMh5ICqzoE"
 iterations = 60000
 salt = "0XLI0FAgSAeJ3uRiqjsQUQ"
 
-[server.config_file_poll_strategy]
+[server.reload.poll_strategy]
 fixed = "5s"

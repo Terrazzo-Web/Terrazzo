@@ -1,34 +1,42 @@
 server:
-  nanny_check_interval: 1h
-  nanny_restart_delay: 5s
+  nanny:
+    interval: 1h
+    restart_delay: 5s
   host: localhost
   ports:
-  - 3100
-  mtls: {}
-  terminal-shell: echo "Welcome to Test Environment"; exec /bin/bash -i
-  terminal_disconnect_timeout: 1m
-  terminals_directory: null
-  terminal-cd: null
-  tiles_file: ~/Documents/GitHub/Terrazzo/terminal/tests/tiles.json
-  trash: ~/.terrazzo/trash
-  git_trash: .trash
-  tantivy_cache: .tantivy-cache
-  max_files_list: 2000
-  search_index_refresh: 1h
-  search_index_stale_after: 5m
-  set_current_endpoint: null
+    - 3100
+  auth:
+    mtls: {}
+    password:
+      hash: EmTj8N0K+IpeVVQjxCMh5ICqzoE
+      iterations: 60000
+      salt: 0XLI0FAgSAeJ3uRiqjsQUQ
+    tokens:
+      lifetime: 5m
+      refresh_threshold: 4m 50s
+  terminal:
+    shell: echo "Welcome to Test Environment"; exec /bin/bash -i
+    disconnect_timeout: 1m
+    state_directory: null
+    cd_command: null
+  tiles:
+    file: ~/Documents/GitHub/Terrazzo/terminal/tests/tiles.json
+  editor:
+    trash: ~/.terrazzo/trash
+    git_trash: .trash
+    search:
+      cache_directory: .tantivy-cache
+      refresh_interval: 1h
+      stale_after: 5m
+    max_entries: 2000
   pidfile: ~/.terrazzo/terminal-3001.pid
-  private_root_ca: ~/.terrazzo/root_ca
-  password:
-    hash: EmTj8N0K+IpeVVQjxCMh5ICqzoE
-    iterations: 60000
-    salt: 0XLI0FAgSAeJ3uRiqjsQUQ
-  token_lifetime: 5m
-  token_refresh: 4m 50s
-  config_file_watcher: true
-  config_file_poll_strategy:
-    fixed: 5s
-  certificate_renewal_threshold: 30days
+  tls:
+    private_root_ca: ~/.terrazzo/root_ca
+    renewal_threshold: 30days
+    letsencrypt: null
+  reload:
+    watch: true
+    poll_strategy:
+      fixed: 5s
   p2p_registration: null
 mesh: null
-letsencrypt: null

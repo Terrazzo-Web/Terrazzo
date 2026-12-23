@@ -23,6 +23,8 @@ use crate::tiles::signals::TilePtr;
 
 pub(super) struct TextEditorManager {
     pub flush_editor: std::cell::RefCell<Option<Ptr<dyn Fn()>>>,
+    pub git_branches: XSignal<super::git::Branches>,
+    pub git_branch: XSignal<Option<String>>,
     pub git_changes: XSignal<Option<Arc<Vec<fsio::FileMetadata>>>>,
     pub viewed_paths: std::cell::RefCell<HashSet<Arc<Path>>>,
     pub tile: TilePtr,

@@ -22,7 +22,6 @@ use crate::assets::icons;
 use crate::text_editor::file_path::FilePath;
 use crate::text_editor::fsio::File;
 use crate::text_editor::fsio::FileMetadata;
-use crate::text_editor::fsio::{self};
 use crate::text_editor::manager::EditorDataState;
 use crate::text_editor::manager::TextEditorManager;
 use crate::text_editor::state::PreviewMode;
@@ -126,7 +125,7 @@ pub(super) fn folder_diff(manager: Ptr<TextEditorManager>, path: FilePath<Arc<Pa
         };
         let names = changes
             .iter()
-            .filter(|file| !file.is_dir && file.size.is_some())
+            .filter(|file| !file.is_dir)
             .filter(|file| Path::new(file.name.as_ref()).starts_with(path.file.as_ref()))
             .map(|file| file.name.to_string())
             .collect::<std::collections::HashSet<_>>();
@@ -137,7 +136,10 @@ pub(super) fn folder_diff(manager: Ptr<TextEditorManager>, path: FilePath<Arc<Pa
         {
             let file = Path::new(metadata.name.as_ref());
             let key = metadata.name.to_string();
-            let existing = cache.borrow().get(&key).cloned();
+            let existing =
+                cache.borrow().get(&key).cloned().filter(|card| {
+                    card.metadata.borrow().size.is_some() == metadata.size.is_some()
+                });
             let card = if let Some(card) = existing {
                 let changed = {
                     let old = card.metadata.borrow();
@@ -180,11 +182,14 @@ pub(super) fn folder_diff(manager: Ptr<TextEditorManager>, path: FilePath<Arc<Pa
                 cache.borrow_mut().insert(key.clone(), card.clone());
                 card
             };
+            if metadata.size.is_none() {
+                continue;
+            }
             pending.set(pending.get() + 1);
             spawn_local(async move {
                 autoclone!(cache, cards, loading, pending, active, manager);
                 let result =
-                    fsio::client::load_file(manager.remote.clone(), card.path.clone()).await;
+                    crate::text_editor::git::ui::load_file(&manager, card.path.clone()).await;
                 pending.set(pending.get() - 1);
                 if !active.get() {
                     return;
@@ -286,9 +291,26 @@ fn card_view(manager: Ptr<TextEditorManager>, card: Ptr<Card>) -> XElement {
 #[html]
 fn card_contents(manager: Ptr<TextEditorManager>, card: Ptr<Card>) -> XElement {
     let label = &card.label;
+    if card.metadata.borrow().size.is_none() {
+        return div(
+            class = style::FILE_CARD,
+            #[cfg(not(feature = "client-prod"))]
+            class = "folder-diff-file",
+            data_file_path = card.path.file.display().to_string(),
+            div(
+                class = style::FILE_HEADER,
+                span(
+                    class = style::FILE_NAME,
+                    class = style::DELETED_FILE,
+                    "{label}",
+                ),
+            ),
+        );
+    }
     div(
         key = card.path.file.display().to_string(),
         class = style::FILE_CARD,
+        #[cfg(not(feature = "client-prod"))]
         class = "folder-diff-file",
         data_file_path = card.path.file.display().to_string(),
         div(
@@ -439,7 +461,10 @@ fn publish_cards(cache: &RefCell<BTreeMap<String, Ptr<Card>>>, cards: &XSignal<V
     let next = cache
         .borrow()
         .values()
-        .filter(|card| matches!(&*card.document.get_value_untracked(), File::TextFile { .. }))
+        .filter(|card| {
+            card.metadata.borrow().size.is_none()
+                || matches!(&*card.document.get_value_untracked(), File::TextFile { .. })
+        })
         .cloned()
         .collect::<Vec<_>>();
     let old = cards.get_value_untracked();

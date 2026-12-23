@@ -53,14 +53,46 @@ test.describe('Git folder diffs', () => {
         page.setDefaultTimeout(20 * SECOND);
     });
 
+    test('hides the branch status outside Git repositories', async ({ page }) => {
+        const base = await repository();
+        // Bazel's TEST_TMPDIR can be inside the workspace's Git repository.
+        const plain = await mkdtemp('/tmp/terrazzo-plain-folder-');
+        try {
+            expect(await git(plain, 'rev-parse', '--is-inside-work-tree').then(() => true, () => false)).toBe(false);
+            await writeFile(path.join(plain, 'plain.txt'), 'plain');
+            await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+            await setBasePath(page, base, 'new.txt');
+            const status = page.locator('[role="status"]');
+            await expect(status).toHaveText((await git(base, 'branch', '--show-current')).trim());
+            await setBasePath(page, plain, 'plain.txt');
+            await expect(status).toBeHidden();
+            await expect(status).toHaveCSS('display', 'none');
+            await setBasePath(page, base, 'new.txt');
+            await expect(status).toBeVisible();
+        } finally {
+            await rm(base, { recursive: true, force: true });
+            await rm(plain, { recursive: true, force: true });
+        }
+    });
+
     test('scopes recursive text diffs and toggles each file independently', async ({ page }, testInfo) => {
         const base = await repository();
         try {
             await open(page, base);
             await expect(page.locator('.folder-diff')).not.toContainText(base);
             await expect(page.locator('.folder-diff')).not.toContainText('5 files');
-            await expect(page.locator('.folder-diff-file')).toHaveCount(5);
-            for (const file of ['deleted.txt', 'clean.txt', 'binary.bin']) await expect(card(page, file)).toHaveCount(0);
+            await expect(page.locator('.folder-diff-file')).toHaveCount(6);
+            for (const file of ['clean.txt', 'binary.bin']) await expect(card(page, file)).toHaveCount(0);
+            const deleted = card(page, 'deleted.txt');
+            await expect(deleted).toBeVisible();
+            await expect(deleted.getByText('deleted.txt', { exact: true })).toHaveCSS('text-decoration-line', 'line-through');
+            await expect(deleted.locator('.cm-editor')).toHaveCount(0);
+            await expect(deleted.getByRole('button')).toHaveCount(0);
+            const deletedSideView = page.locator('.side-view [data-file-path="deleted.txt"]');
+            await expect(deletedSideView.getByText('deleted.txt', { exact: true })).toHaveCSS('text-decoration-line', 'line-through');
+            await deletedSideView.getByText('deleted.txt', { exact: true }).click();
+            await expect(page.locator('.folder-diff')).toBeVisible();
+            await expect(page.locator('input.file-path-selector-field')).toHaveValue('');
             await expect(card(page, 'one.txt').locator('.cm-mergeView')).toBeVisible();
             await expect(card(page, 'two.md').locator('.cm-mergeView')).toBeVisible();
             await expect(page.locator('.folder-diff .milkdown-editor')).toHaveCount(0);
@@ -154,7 +186,9 @@ test.describe('Git folder diffs', () => {
             await expect(first.getByTitle(viewedTitle)).toBeVisible();
             await rm(path.join(base, 'one.txt'));
             await page.locator('.folder-diff').hover();
-            await expect(first).toHaveCount(0);
+            await expect(first.getByText('one.txt', { exact: true })).toHaveCSS('text-decoration-line', 'line-through');
+            await expect(first.locator('.cm-editor')).toHaveCount(0);
+            await expect(first.getByRole('button')).toHaveCount(0);
             await writeFile(path.join(base, 'one.txt'), 'restored change');
             await page.locator('.side-view').hover();
             await expect(first.getByTitle(viewedTitle)).toBeVisible();

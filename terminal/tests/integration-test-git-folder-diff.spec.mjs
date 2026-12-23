@@ -55,8 +55,10 @@ test.describe('Git folder diffs', () => {
 
     test('hides the branch status outside Git repositories', async ({ page }) => {
         const base = await repository();
-        const plain = await mkdtemp(path.join(process.env.TEST_TMPDIR ?? tmpdir(), 'plain-folder-'));
+        // Bazel's TEST_TMPDIR can be inside the workspace's Git repository.
+        const plain = await mkdtemp('/tmp/terrazzo-plain-folder-');
         try {
+            expect(await git(plain, 'rev-parse', '--is-inside-work-tree').then(() => true, () => false)).toBe(false);
             await writeFile(path.join(plain, 'plain.txt'), 'plain');
             await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
             await setBasePath(page, base, 'new.txt');

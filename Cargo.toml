@@ -128,7 +128,7 @@ lzma-rust2 = { version = "0.27.0", default-features = false, features = [
   "std",
   "xz",
 ] }
-mimalloc = { version = "0.1.52", default-features = false }
+mimalloc = { version = "3.7.3", default-features = false }
 mime = { version = "0.3.18" }
 mime_guess = { version = "2.0.5" }
 netstat2 = { version = "0.11.2" }

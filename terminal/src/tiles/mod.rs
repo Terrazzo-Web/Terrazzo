@@ -8,6 +8,8 @@ pub(crate) mod maximize;
 pub mod signals;
 pub mod state;
 #[cfg(feature = "client")]
+mod tab_preview;
+#[cfg(feature = "client")]
 mod tabs;
 pub mod ui;
 mod visitor;

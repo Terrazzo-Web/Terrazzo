@@ -1,0 +1,54 @@
+server:
+  host: localhost
+  ports:
+    - 3101
+  pidfile: ~/.terrazzo/terminal-3101.pid
+  nanny:
+    interval: 1h
+    restart_delay: 5s
+  terminal:
+    shell: null
+    cd_command: null
+    disconnect_timeout: 1m
+    state_directory: null
+  auth:
+    password: null
+    mtls: {}
+    tokens:
+      lifetime: 5m
+      refresh_threshold: 4m 50s
+  tls:
+    private_root_ca: ~/.terrazzo/root_ca
+    renewal_threshold: 30days
+    letsencrypt: null
+  editor:
+    trash: ~/.terrazzo/trash
+    git_trash: null
+    max_entries: 2000
+    search:
+      cache_directory: .tantivy-cache
+      refresh_interval: 1h
+      stale_after: 5m
+  tiles:
+    file: ~/Documents/GitHub/Terrazzo/terminal/tests/tiles.json
+  reload:
+    watch: true
+    poll_strategy:
+      fixed: 15s
+  p2p_registration: null
+mesh:
+  client_name: Azerty
+  gateway:
+    url: https://localhost:3100
+    sni_override: null
+    root_ca: ~/.terrazzo/root_ca.cert
+  identity:
+    certificate: ~/.terrazzo/test_certificate_azerty
+    renewal_threshold: 30days
+  retry_strategy:
+    exponential-backoff:
+      base:
+        fixed: 1s
+      exponent: 2.0
+      max_delay: 1m
+  web_rtc: null

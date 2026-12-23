@@ -56,6 +56,11 @@ pub trait TabDescriptor: Clone + 'static {
     fn title(&self, state: &Self::State) -> impl Into<XNode>;
     fn item(&self, state: &Self::State) -> impl Into<XNode>;
     fn selected(&self, state: &Self::State) -> XSignal<bool>;
+
+    /// Optional request to initialize content without selecting the tab.
+    fn content_requested(&self) -> Option<XSignal<bool>> {
+        None
+    }
 }
 
 /// Options to configure how tabs are displayed.
@@ -161,6 +166,14 @@ pub fn tabs<T: TabsDescriptor>(
         let li_list = tab_descriptors().map(|tab| {
             let selected = tab.selected(&state);
             let ever_selected = XSignal::new("ever-selected", selected.get_value_untracked());
+            if let Some(requested) = tab.content_requested() {
+                registrations.append_mut(requested.add_subscriber(move |requested| {
+                    autoclone!(ever_selected);
+                    if requested {
+                        ever_selected.set(true);
+                    }
+                }));
+            }
             registrations.append_mut(selected.add_subscriber(move |selected_value| {
                 autoclone!(ever_selected);
                 if selected_value {

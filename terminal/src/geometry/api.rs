@@ -3,6 +3,8 @@ use server_fn::ServerFnError;
 use server_fn::codec::Json;
 use terrazzo::server;
 
+use crate::api::client_address::ClientAddress;
+
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Geometry {
     pub points: Vec<Point>,
@@ -15,6 +17,6 @@ pub struct Point {
 }
 
 #[server(protocol = Http<Json, Json>)]
-pub async fn get_geometry() -> Result<Geometry, ServerFnError> {
-    Ok(super::service::empty_geometry())
+pub async fn get_geometry(remote: ClientAddress) -> Result<Geometry, ServerFnError> {
+    Ok(super::service::EMPTY_GEOMETRY_FN.call(remote, ()).await?)
 }

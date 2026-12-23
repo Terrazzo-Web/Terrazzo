@@ -320,7 +320,7 @@ metrics-server = ["metrics", "remote-fn-streaming", "server"]
 
 geometry = []
 geometry-client = ["client", "geometry", "remotes-ui"]
-geometry-server = ["geometry", "server"]
+geometry-server = ["geometry", "remote-fn-unary", "server"]
 
 converter = []
 converter-client = [

@@ -16,7 +16,6 @@ pub fn geometry(tile: TilePtr) -> XElement {
             class = style::HEADER,
             crate::frontend::menu::menu(tile.clone()),
             crate::frontend::remotes_ui::show_remote(tile.remote.clone()),
-            crate::frontend::menu::tile_controls(tile.clone(), tile.menu.show.clone().into(), None),
         ),
         geometry_canvas(tile.remote.clone()),
     )

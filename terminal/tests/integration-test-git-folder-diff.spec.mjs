@@ -81,9 +81,13 @@ test.describe('Git folder diffs', () => {
         const base = await repository();
         try {
             await open(page, base);
+            // Expand collapsed regions before replacing the entire document:
+            // Chromium's native select-all can corrupt CodeMirror's DOM reader
+            // when the selection crosses collapsed merge widgets.
+            await card(page, 'one.txt').getByTitle('Show unchanged regions').click();
+            await card(page, 'two.md').getByTitle('Show unchanged regions').click();
             await replaceEditorText(page, current(card(page, 'one.txt')), 'latest first edit');
             await replaceEditorText(page, current(card(page, 'two.md')), 'latest second edit');
-            await card(page, 'one.txt').getByTitle('Show unchanged regions').click();
             await expect(card(page, 'one.txt').getByTitle('Hide unchanged regions')).toBeVisible();
             await card(page, 'one.txt').getByTitle(unviewedTitle).click();
             await expect(card(page, 'one.txt').getByTitle(viewedTitle)).toHaveText('');

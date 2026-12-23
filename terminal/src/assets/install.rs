@@ -169,6 +169,11 @@ fn install_icons() {
     install_icon(super::icons::split_horz());
     install_icon(super::icons::split_vert());
     install_icon(super::icons::window_stack());
+
+    #[cfg(feature = "geometry")]
+    {
+        install_icon(super::icons::geometry());
+    }
 }
 
 fn install_xterm() {

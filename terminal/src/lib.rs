@@ -12,6 +12,7 @@ mod converter;
 #[cfg(feature = "client")]
 mod favorites;
 mod frontend;
+mod geometry;
 mod logs;
 mod metrics;
 mod portforward;

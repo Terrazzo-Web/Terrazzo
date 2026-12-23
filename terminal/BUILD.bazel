@@ -12,6 +12,10 @@ load(
     "CONVERTER_CLIENT_FEATURES",
     "CONVERTER_SERVER_DEPS",
     "CONVERTER_SERVER_FEATURES",
+    "GEOMETRY_CLIENT_DEPS",
+    "GEOMETRY_CLIENT_FEATURES",
+    "GEOMETRY_SERVER_DEPS",
+    "GEOMETRY_SERVER_FEATURES",
     "PROD_DEPS",
     "PROD_FEATURES",
     "RDP_CLIENT_DEPS",
@@ -104,6 +108,18 @@ terminal_rules(
         "//utils/nameth/nameth",
     ] + RDP_SERVER_DEPS,
     server_features = RDP_SERVER_FEATURES,
+)
+
+terminal_rules(
+    client_deps = ["//utils/nameth/nameth"] + GEOMETRY_CLIENT_DEPS,
+    client_features = GEOMETRY_CLIENT_FEATURES,
+    prefix = "geometry",
+    server_deps = [
+        ":protos",
+        "//remote/server:acme",
+        "//utils/nameth/nameth",
+    ] + GEOMETRY_SERVER_DEPS,
+    server_features = GEOMETRY_SERVER_FEATURES,
 )
 
 cargo_build_script(

@@ -128,6 +128,7 @@ server-all = [
   "metrics-server",
   "port-forward-server",
   "rdp-server",
+  "geometry-server",
   "terminal-server",
   "text-editor-server",
 ]
@@ -137,6 +138,7 @@ client-all = [
   "metrics-client",
   "port-forward-client",
   "rdp-client",
+  "geometry-client",
   "terminal-client",
   "text-editor-client",
 ]
@@ -149,6 +151,7 @@ client = [
   "server_fn/browser",
   "terrazzo/client",
   "web-sys/DomRect",
+  "web-sys/PointerEvent",
 ]
 server = [
   "dep:axum-extra",
@@ -314,6 +317,10 @@ metrics-client = [
   "remotes-ui",
 ]
 metrics-server = ["metrics", "remote-fn-streaming", "server"]
+
+geometry = []
+geometry-client = ["client", "geometry", "remotes-ui"]
+geometry-server = ["geometry", "server"]
 
 converter = []
 converter-client = [

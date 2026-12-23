@@ -41,6 +41,7 @@ declare_icon!(collapse_vert, "/icons/arrows-collapse.svg"; feature = "text-edito
 declare_icon!(favorite_off, "/icons/favorite-off.svg");
 declare_icon!(favorite_on, "/icons/favorite-on.svg");
 declare_icon!(favorites, "/icons/favorites.svg");
+declare_icon!(geometry, "/icons/geometry.svg"; feature = "geometry");
 declare_icon!(collection, "/icons/collection.svg");
 declare_icon!(converter, "/icons/regex.svg"; feature = "converter");
 declare_icon!(copy, "/icons/copy.svg"; any(feature = "converter", feature = "text-editor"));

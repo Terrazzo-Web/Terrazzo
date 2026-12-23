@@ -23,6 +23,7 @@ pub fn main() {
         Feature::PortForwardServer.disable(),
         Feature::MetricsServer.disable(),
         Feature::RdpServer.disable(),
+        Feature::GeometryServer.disable(),
         Feature::LogsPanelServer.disable(),
     );
 
@@ -62,6 +63,9 @@ pub fn main() {
     }
     if Feature::Metrics.is_set() {
         Feature::MetricsClient.add(&mut wasm_pack_options);
+    }
+    if Feature::Geometry.is_set() {
+        Feature::GeometryClient.add(&mut wasm_pack_options);
     }
     if Feature::LogsPanel.is_set() {
         Feature::LogsPanelClient.add(&mut wasm_pack_options);

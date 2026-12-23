@@ -180,7 +180,7 @@ fn text_editor_impl(tile: TilePtr, #[signal] remote: Remote) -> XElement {
             show_remote(manager.tile.remote.clone()),
         ),
         editor_body(manager.clone()),
-        super::git::ui::status_bar(manager.git_branches.clone()),
+        super::git::ui::status_bar(manager.git_branches.clone(), manager.is_git_repo.clone()),
         #[cfg(feature = "terminal")]
         manager.terminal_panel(),
         after_render = move |_| {

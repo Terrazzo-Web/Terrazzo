@@ -196,9 +196,20 @@ fn branch_item(manager: &Ptr<TextEditorManager>, branch: String) -> XElement {
 
 #[html]
 #[template(tag = div)]
-pub fn status_bar(#[signal] branches: super::Branches) -> XElement {
+pub fn status_bar(#[signal] branches: super::Branches, #[signal] is_git_repo: bool) -> XElement {
+    let display = if is_git_repo && !branches.current.is_empty() {
+        "block"
+    } else {
+        "none"
+    };
     let current = branches.current;
-    tag(class = style::GIT_STATUS_BAR, role = "status", "{current}")
+    tag(
+        key = "git-status-bar",
+        class = style::GIT_STATUS_BAR,
+        role = "status",
+        style::display = display,
+        "{current}",
+    )
 }
 
 #[autoclone]

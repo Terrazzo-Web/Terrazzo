@@ -53,6 +53,26 @@ test.describe('Git folder diffs', () => {
         page.setDefaultTimeout(20 * SECOND);
     });
 
+    test('hides the branch status outside Git repositories', async ({ page }) => {
+        const base = await repository();
+        const plain = await mkdtemp(path.join(process.env.TEST_TMPDIR ?? tmpdir(), 'plain-folder-'));
+        try {
+            await writeFile(path.join(plain, 'plain.txt'), 'plain');
+            await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+            await setBasePath(page, base, 'new.txt');
+            const status = page.locator('[role="status"]');
+            await expect(status).toHaveText((await git(base, 'branch', '--show-current')).trim());
+            await setBasePath(page, plain, 'plain.txt');
+            await expect(status).toBeHidden();
+            await expect(status).toHaveCSS('display', 'none');
+            await setBasePath(page, base, 'new.txt');
+            await expect(status).toBeVisible();
+        } finally {
+            await rm(base, { recursive: true, force: true });
+            await rm(plain, { recursive: true, force: true });
+        }
+    });
+
     test('scopes recursive text diffs and toggles each file independently', async ({ page }, testInfo) => {
         const base = await repository();
         try {

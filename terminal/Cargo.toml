@@ -124,21 +124,21 @@ client-prod = ["client-all", "max-level-info"]
 
 server-all = [
   "converter-server",
+  "geometry-server",
   "logs-panel-server",
   "metrics-server",
   "port-forward-server",
   "rdp-server",
-  "geometry-server",
   "terminal-server",
   "text-editor-server",
 ]
 client-all = [
   "converter-client",
+  "geometry-client",
   "logs-panel-client",
   "metrics-client",
   "port-forward-client",
   "rdp-client",
-  "geometry-client",
   "terminal-client",
   "text-editor-client",
 ]

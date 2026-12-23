@@ -2,5 +2,5 @@
 
 cd "$(dirname "$0")" || exit
 ./run.sh \
-    --config-file $PWD/config-client2.toml \
+    --config-file $PWD/config-client2.yaml \
     $@

@@ -253,3 +253,36 @@ div.floating-tile.collapsed {
         visibility: hidden;
     }
 }
+
+// Keep the title and close button in the same flex row inside the hover target.
+.preview-title > div {
+    display: flex;
+    align-items: center;
+    height: 100%;
+}
+
+.tab-content {
+    height: 100%;
+    width: 100%;
+    min-height: 0;
+    min-width: 0;
+}
+
+.tab-preview {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0;
+    max-width: none;
+    max-height: none;
+    box-sizing: border-box;
+    overflow: hidden;
+    transform: scale(0.5);
+    transform-origin: top left;
+    pointer-events: none;
+    color: var(--color);
+    background: var(--background-color);
+    border: 2px solid color-mix(in srgb, var(--color) 50%, transparent);
+    border-radius: 12px;
+    box-shadow: 0 8px 32px #0008;
+}

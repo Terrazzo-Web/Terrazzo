@@ -319,7 +319,13 @@ metrics-client = [
 metrics-server = ["metrics", "remote-fn-streaming", "server"]
 
 geometry = []
-geometry-client = ["client", "geometry", "remotes-ui"]
+geometry-client = [
+  "client",
+  "geometry",
+  "remotes-ui",
+  "web-sys/KeyboardEvent",
+  "web-sys/SvgElement",
+]
 geometry-server = ["geometry", "remote-fn-unary", "server"]
 
 converter = []

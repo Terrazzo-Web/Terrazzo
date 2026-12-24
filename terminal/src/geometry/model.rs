@@ -110,6 +110,20 @@ impl Model {
         }
     }
 
+    pub fn delete_selected(&mut self) {
+        if self.selected.is_empty() {
+            return;
+        }
+        self.points
+            .retain(|point| !self.selected.contains(&point.id));
+        self.selected.clear();
+        if self.drag.is_some() || self.rectangle.is_some() {
+            self.suppress_click = true;
+        }
+        self.drag = None;
+        self.rectangle = None;
+    }
+
     pub fn pointer_down(&mut self, cursor: Position, pointer: i32, shift: bool) -> bool {
         if self.drag.is_some() || self.rectangle.is_some() {
             return false;
@@ -408,6 +422,52 @@ mod tests {
         model.pointer_up(p(1.0, 1.0), 1);
         assert_eq!(model.selected, BTreeSet::from([PointID::new(2)]));
         model.click(p(1.0, 1.0), false);
+        assert!(model.selected.is_empty());
+    }
+    #[test]
+    fn delete_selected_removes_only_selection_and_keeps_ids_monotonic() {
+        let mut model = pair();
+        model.double_click(p(100.0, 100.0));
+        model.click(p(20.0, 20.0), false);
+        model.delete_selected();
+        assert_eq!(
+            model
+                .points
+                .iter()
+                .map(|point| point.id)
+                .collect::<Vec<_>>(),
+            vec![PointID::new(2), PointID::new(3)]
+        );
+        assert!(model.selected.is_empty());
+        model.click(p(40.0, 20.0), false);
+        model.click(p(100.0, 100.0), true);
+        model.delete_selected();
+        assert!(model.points.is_empty());
+        assert!(model.selected.is_empty());
+        model.delete_selected();
+        model.double_click(p(0.0, 0.0));
+        assert_eq!(model.points[0].id, PointID::new(4));
+    }
+
+    #[test]
+    fn delete_selected_cancels_pending_drag_and_rectangle_selection() {
+        let mut model = pair();
+        model.click(p(20.0, 20.0), false);
+        model.pointer_down(p(20.0, 20.0), 1, false);
+        model.delete_selected();
+        model.pointer_up(p(40.0, 20.0), 1);
+        model.click(p(40.0, 20.0), false);
+        assert_eq!(model.points.len(), 1);
+        assert_eq!(model.points[0].position, p(40.0, 20.0));
+        assert!(model.selected.is_empty());
+
+        let mut model = pair();
+        model.click(p(20.0, 20.0), false);
+        model.pointer_down(p(0.0, 0.0), 1, false);
+        model.pointer_move(p(50.0, 40.0), 1);
+        model.delete_selected();
+        assert!(model.selection_rectangle().is_none());
+        model.pointer_up(p(50.0, 40.0), 1);
         assert!(model.selected.is_empty());
     }
 }

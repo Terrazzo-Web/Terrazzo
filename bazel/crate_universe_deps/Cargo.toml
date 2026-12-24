@@ -116,6 +116,7 @@ web-sys = { workspace = true, features = [
   "RequestMode",
   "ResizeObserver",
   "Response",
+  "SvgElement",
   "WheelEvent",
   "Window",
 ] }

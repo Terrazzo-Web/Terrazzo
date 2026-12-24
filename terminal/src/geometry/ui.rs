@@ -7,8 +7,10 @@ use terrazzo::template;
 use terrazzo_css::import_style;
 use wasm_bindgen::JsCast as _;
 use web_sys::Element;
+use web_sys::KeyboardEvent;
 use web_sys::MouseEvent;
 use web_sys::PointerEvent;
+use web_sys::SvgElement;
 
 use self::canvas_state::CanvasState;
 use self::point_signal::PointSignals;
@@ -58,6 +60,7 @@ fn geometry_canvas(#[signal] remote: Remote) -> XElement {
         class = style::CANVAS,
         role = "application",
         aria_label = "Geometry canvas",
+        tabindex = "0",
         selection_rectangle(state.rectangle.clone()),
         point_nodes(state.points.clone()),
         pointermove = move |event: PointerEvent| {
@@ -72,6 +75,9 @@ fn geometry_canvas(#[signal] remote: Remote) -> XElement {
                 return;
             }
             if let Some((element, cursor)) = coordinates(&event) {
+                if let Some(canvas) = element.dyn_ref::<SvgElement>() {
+                    let _ = canvas.focus();
+                }
                 let mut capture = false;
                 state.update(|model| {
                     capture = model.pointer_down(cursor, event.pointer_id(), event.shift_key())
@@ -102,6 +108,19 @@ fn geometry_canvas(#[signal] remote: Remote) -> XElement {
         pointerleave = move |_event: PointerEvent| {
             autoclone!(state);
             state.update(Model::pointer_leave);
+        },
+        keydown = move |event: KeyboardEvent| {
+            autoclone!(state);
+            if !event.is_composing()
+                && !event.ctrl_key()
+                && !event.meta_key()
+                && !event.alt_key()
+                && matches!(event.key().as_str(), "Delete" | "Backspace")
+            {
+                event.prevent_default();
+                event.stop_propagation();
+                state.update(Model::delete_selected);
+            }
         },
         click = move |event: MouseEvent| {
             autoclone!(state);

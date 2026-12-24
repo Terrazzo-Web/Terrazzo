@@ -1,0 +1,139 @@
+{
+  "Array": {
+    "id": 18,
+    "direction": "Tabbed",
+    "title": "New tile",
+    "selected": 22,
+    "nodes": [
+      {
+        "Tile": {
+          "id": 7,
+          "app": "Favorites",
+          "favorite": false,
+          "app_config": {
+            "rdp": {
+              "host": "terrazzo.pavy.one",
+              "port": 13389,
+              "username": "richard",
+              "password": "OBFUSCATED:DWGNnzZMt3ueUJOoYIq+WZ7jXHLxD1bP/4n+MA0SNI9sJPUOi50xQasmklE8koE4",
+              "certificate_sha256": "5456bf488162f4d67c0a65c82a400b64877c2854d93d22c2da8792762aec8e36"
+            }
+          },
+          "remote": [],
+          "title": "Favorites"
+        }
+      },
+      {
+        "Tile": {
+          "id": 17,
+          "app": "Terminal",
+          "favorite": true,
+          "app_config": {},
+          "remote": [],
+          "title": "Terminal"
+        }
+      },
+      {
+        "Tile": {
+          "id": 21,
+          "app": "Rdp",
+          "favorite": false,
+          "app_config": {
+            "rdp": {
+              "host": "terrazzo.pavy.one",
+              "port": 13389,
+              "username": "richard",
+              "password": "OBFUSCATED:6Xmxr3oddmnTMy9GwjWZnPaDxIOhxiSt6D1wNC5JgBvRAqt23JX1ckH53T+az/9C",
+              "certificate_sha256": "5456bf488162f4d67c0a65c82a400b64877c2854d93d22c2da8792762aec8e36"
+            }
+          },
+          "remote": [],
+          "title": "RDP"
+        }
+      },
+      {
+        "Tile": {
+          "id": 22,
+          "app": "Geometry",
+          "favorite": false,
+          "app_config": {},
+          "remote": [],
+          "title": "Geometry"
+        }
+      },
+      {
+        "Array": {
+          "id": 24,
+          "direction": "Vertical",
+          "title": "Code",
+          "selected": null,
+          "nodes": [
+            {
+              "Array": {
+                "id": 26,
+                "direction": "Horizontal",
+                "title": "Code",
+                "selected": null,
+                "nodes": [
+                  {
+                    "Tile": {
+                      "id": 19,
+                      "app": "TextEditor",
+                      "favorite": true,
+                      "app_config": {
+                        "editor_path": {
+                          "base": "/Users/richard/Documents/GitHub/Terrazzo",
+                          "file": "docs/images/terrazzo-workspace.png"
+                        }
+                      },
+                      "remote": [],
+                      "title": "Code"
+                    }
+                  },
+                  {
+                    "Tile": {
+                      "id": 25,
+                      "app": "TextEditor",
+                      "favorite": false,
+                      "app_config": {
+                        "editor_path": {
+                          "base": "/Users/richard/Documents/GitHub/Terrazzo",
+                          "file": "game/BUILD.bazel"
+                        }
+                      },
+                      "remote": [],
+                      "title": "New tile 25"
+                    }
+                  }
+                ],
+                "floating_nodes": []
+              }
+            },
+            {
+              "Tile": {
+                "id": 23,
+                "app": "TextEditor",
+                "favorite": false,
+                "app_config": {},
+                "remote": [],
+                "title": "New tile 23"
+              }
+            }
+          ],
+          "floating_nodes": []
+        }
+      },
+      {
+        "Tile": {
+          "id": 20,
+          "app": "Converter",
+          "favorite": true,
+          "app_config": {},
+          "remote": [],
+          "title": "Converter"
+        }
+      }
+    ],
+    "floating_nodes": []
+  }
+}

@@ -2,6 +2,8 @@
 
 mod api;
 #[cfg(feature = "geometry-client")]
+mod figure;
+#[cfg(feature = "geometry-client")]
 mod model;
 #[cfg(feature = "geometry-client")]
 mod point_id;

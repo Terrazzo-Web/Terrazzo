@@ -1,8 +1,11 @@
+use std::cell::Cell;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use terrazzo::prelude::*;
 
+use super::super::figure::Figure;
+use super::super::figure::figure_id::FigureID;
 use super::super::model::Model;
 use super::super::point_id::PointID;
 use super::super::selection_rectangle::SelectionRectangle;
@@ -12,6 +15,11 @@ use super::point_view::PointView;
 
 pub(super) struct CanvasState {
     model: RefCell<Model>,
+    /// All figure instances, in creation/drawing order, independent of selection.
+    /// Multiple instances may reference the same points and completely overlap.
+    figures: RefCell<Vec<Box<dyn Figure>>>,
+    /// Last allocated figure identity; allocation behavior is deferred.
+    next_figure_id: Cell<FigureID>,
     views: RefCell<BTreeMap<PointID, XSignal<PointView>>>,
     pub(super) points: XSignal<PointSignals>,
     pub(super) rectangle: XSignal<Option<SelectionRectangle>>,
@@ -21,6 +29,8 @@ impl CanvasState {
     pub(super) fn new() -> Self {
         Self {
             model: RefCell::new(Model::default()),
+            figures: RefCell::new(Vec::new()),
+            next_figure_id: Cell::new(FigureID::default()),
             views: RefCell::new(BTreeMap::new()),
             points: XSignal::new("geometry-points", Vec::new()),
             rectangle: XSignal::new("geometry-selection-rectangle", None),
@@ -54,6 +64,7 @@ impl CanvasState {
         for point in &model.points {
             let view = PointView {
                 position: point.position,
+                name: point.name.clone(),
                 selected: model.selected.contains(&point.id),
                 active: rectangle.is_some_and(|rectangle| rectangle.contains(point.position)),
                 radius: hovered
@@ -62,7 +73,7 @@ impl CanvasState {
             };
             let signal = views
                 .entry(point.id)
-                .or_insert_with(|| XSignal::new("geometry-point", view));
+                .or_insert_with(|| XSignal::new("geometry-point", view.clone()));
             signal.update(|old| (*old != view).then_some(view));
         }
         if membership_changed {

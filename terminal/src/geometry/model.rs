@@ -20,6 +20,8 @@ impl Position {
 pub struct Point {
     pub id: PointID,
     pub position: Position,
+    /// None means no label; empty input will be normalized to None by the editor.
+    pub name: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -85,6 +87,7 @@ impl Model {
             self.points.push(Point {
                 id: self.next_id,
                 position: cursor,
+                name: None,
             });
         }
         self.cursor = Some(cursor);

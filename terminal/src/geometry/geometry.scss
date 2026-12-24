@@ -1,0 +1,264 @@
+div.geometry {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
+div.header {
+    @include trz-header;
+    border: 1px solid var(--color);
+    box-sizing: border-box;
+    flex: 0 0 auto;
+}
+
+svg.canvas {
+    display: block;
+    touch-action: none;
+    user-select: none;
+    color: var(--color);
+    width: 100%;
+    flex: 1 1 0;
+    min-height: 0;
+}
+
+svg.canvas g {
+    pointer-events: none;
+}
+
+g.point.selected {
+    color: #2563eb;
+}
+
+circle.selection-ring {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+}
+
+circle.point-dot {
+    fill: currentColor;
+}
+
+g.point.active {
+    color: #38bdf8;
+}
+
+circle.active-ring {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1;
+    stroke-dasharray: 2 2;
+}
+
+rect.selection-rectangle {
+    pointer-events: none;
+    fill: rgba(56, 189, 248, 0.1);
+    stroke: #38bdf8;
+    stroke-width: 1;
+    stroke-dasharray: 4 3;
+
+    &.inverted {
+        fill: rgba(245, 158, 11, 0.1);
+        stroke: #f59e0b;
+    }
+
+    &.hidden {
+        display: none;
+    }
+}
+
+div.workspace {
+    display: flex;
+    flex: 1 1 0;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+}
+
+div.canvas-container {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+
+    >svg.canvas {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        outline-offset: -2px;
+    }
+}
+
+div.divider {
+    flex: 0 0 1px;
+    background: var(--color);
+    z-index: 1;
+}
+
+aside.actions {
+    flex: 0 0 auto;
+    max-width: 55%;
+    min-width: 0;
+    min-height: 0;
+    box-sizing: border-box;
+    overflow-x: hidden;
+    overflow-y: auto;
+    background: var(--background-color);
+}
+
+div.actions-content {
+    padding: 14px;
+    overflow-wrap: anywhere;
+
+    h2 {
+        font-size: 15px;
+        margin: 0 0 12px;
+    }
+
+    h3 {
+        font-size: 13px;
+        margin: 0;
+    }
+
+    p {
+        font-size: 12px;
+        line-height: 1.5;
+    }
+}
+
+label.name-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 12px;
+}
+
+input.name-input {
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 7px;
+    color: var(--color);
+    background: var(--background-color);
+    border: 1px solid var(--color);
+    border-radius: 3px;
+}
+
+section.figure-group {
+    margin: 16px 0;
+}
+
+div.group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+ul.figure-rows {
+    list-style: none;
+    padding: 0;
+    margin: 4px 0;
+}
+
+li.figure-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 0;
+}
+
+div.figure-description {
+    min-width: 0;
+    font-size: 12px;
+
+    small {
+        display: block;
+        opacity: 0.7;
+        margin-top: 3px;
+    }
+}
+
+button.icon-button {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    padding: 2px;
+    width: 27px;
+    height: 27px;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    cursor: pointer;
+
+    &:disabled {
+        opacity: 0.3;
+        cursor: default;
+    }
+
+    &:hover:not(:disabled) {
+        background: var(--selected-background-color);
+    }
+}
+
+img.action-icon {
+    @include trz-icon;
+    width: 16px;
+    height: 16px;
+}
+
+img.trash-icon {
+    filter: none;
+}
+
+p.hint {
+    color: #d97706;
+}
+
+p.point-pair,
+p.circle-roles {
+    opacity: 0.75;
+}
+
+text.point-label {
+    font-size: 12px;
+    fill: currentColor;
+}
+
+.figure {
+    stroke: currentColor;
+    stroke-width: 1;
+    fill: none;
+    opacity: 0.7;
+    pointer-events: none;
+    vector-effect: non-scaling-stroke;
+}
+
+g.intersection-preview {
+    pointer-events: none;
+    color: #38bdf8;
+}
+
+circle.preview-ring {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1;
+    stroke-dasharray: 2 2;
+}
+
+circle.preview-dot {
+    fill: currentColor;
+}
+
+g.point.derived > circle.point-dot {
+    fill: var(--background-color);
+    stroke: currentColor;
+    stroke-width: 0.75;
+}
+
+g.point.missing {
+    opacity: 0.45;
+}

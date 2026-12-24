@@ -24,6 +24,7 @@ ASSETS = [
     "assets/icons/favorites.svg",
     "assets/icons/file-earmark-plus.svg",
     "assets/icons/folder-plus.svg",
+    "assets/icons/geometry.svg",
     "assets/icons/git.svg",
     "assets/icons/hdd.svg",
     "assets/icons/hub.svg",

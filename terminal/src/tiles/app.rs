@@ -55,6 +55,21 @@ pub enum App {
     )]
     #[cfg_attr(not(feature = "diagnostics"), serde(rename = "R"))]
     Rdp,
+
+    #[cfg(feature = "geometry")]
+    #[cfg_attr(
+        not(any(
+            feature = "terminal",
+            feature = "text-editor",
+            feature = "converter",
+            feature = "port-forward",
+            feature = "metrics",
+            feature = "rdp"
+        )),
+        default
+    )]
+    #[cfg_attr(not(feature = "diagnostics"), serde(rename = "G"))]
+    Geometry,
 }
 
 impl App {
@@ -73,6 +88,8 @@ impl App {
         Self::Metrics,
         #[cfg(feature = "rdp")]
         Self::Rdp,
+        #[cfg(feature = "geometry")]
+        Self::Geometry,
     ];
 }
 
@@ -93,6 +110,8 @@ impl std::fmt::Display for App {
             App::Metrics => "Metrics",
             #[cfg(feature = "rdp")]
             App::Rdp => "RDP",
+            #[cfg(feature = "geometry")]
+            App::Geometry => "Geometry",
         }
         .fmt(f)
     }

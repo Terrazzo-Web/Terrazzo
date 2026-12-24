@@ -124,6 +124,7 @@ client-prod = ["client-all", "max-level-info"]
 
 server-all = [
   "converter-server",
+  "geometry-server",
   "logs-panel-server",
   "metrics-server",
   "port-forward-server",
@@ -133,6 +134,7 @@ server-all = [
 ]
 client-all = [
   "converter-client",
+  "geometry-client",
   "logs-panel-client",
   "metrics-client",
   "port-forward-client",
@@ -149,6 +151,7 @@ client = [
   "server_fn/browser",
   "terrazzo/client",
   "web-sys/DomRect",
+  "web-sys/PointerEvent",
 ]
 server = [
   "dep:axum-extra",
@@ -314,6 +317,19 @@ metrics-client = [
   "remotes-ui",
 ]
 metrics-server = ["metrics", "remote-fn-streaming", "server"]
+
+geometry = []
+geometry-client = [
+  "client",
+  "geometry",
+  "remotes-ui",
+  "web-sys/HtmlInputElement",
+  "web-sys/InputEvent",
+  "web-sys/KeyboardEvent",
+  "web-sys/ResizeObserver",
+  "web-sys/SvgElement",
+]
+geometry-server = ["geometry", "remote-fn-unary", "server"]
 
 converter = []
 converter-client = [

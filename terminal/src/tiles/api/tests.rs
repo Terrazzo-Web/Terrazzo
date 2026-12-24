@@ -65,6 +65,8 @@ fn split_preserves_app() {
         App::Metrics,
         #[cfg(feature = "rdp")]
         App::Rdp,
+        #[cfg(feature = "geometry")]
+        App::Geometry,
     ];
     for app in apps {
         for direction in [

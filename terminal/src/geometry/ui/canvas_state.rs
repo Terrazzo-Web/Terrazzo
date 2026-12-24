@@ -557,4 +557,52 @@ mod tests {
         select(&state, &[1, 2, 3]);
         assert!(!state.create_figure(segment));
     }
+    #[test]
+    fn rectangles_share_figure_lifecycle_and_both_point_dependencies() {
+        let _lock = SIGNAL_TESTS.lock().unwrap();
+        let state = three_points();
+        select(&state, &[1, 2]);
+        for _ in 0..2 {
+            assert!(state.create_figure(|id, points| Box::new(
+                crate::geometry::figure::rectangle::Rectangle { id, points }
+            )));
+        }
+        let figures = state.figure_nodes.get_value_untracked();
+        assert_ne!(figures[0].id, figures[1].id);
+        let before = figures
+            .iter()
+            .map(|figure| figure.revision.get_value_untracked())
+            .collect::<Vec<_>>();
+        for id in [PointID::new(1), PointID::new(2)] {
+            state.update(|model| {
+                model
+                    .points
+                    .iter_mut()
+                    .find(|point| point.id == id)
+                    .unwrap()
+                    .position
+                    .x += 5.0
+            });
+        }
+        for (figure, revision) in figures.iter().zip(before) {
+            assert_eq!(figure.revision.get_value_untracked(), revision + 2);
+        }
+        select(&state, &[]);
+        assert!(state.figure_rows.get_value_untracked().is_empty());
+        select(&state, &[2, 1]);
+        assert_eq!(state.figure_rows.get_value_untracked().len(), 2);
+        assert!(
+            state
+                .figure_rows
+                .get_value_untracked()
+                .iter()
+                .all(|row| row.kind == "Rectangle")
+        );
+        state.delete_figure(figures[0].id);
+        assert_eq!(state.figures.borrow().len(), 1);
+        assert_eq!(state.figures.borrow()[0].id(), figures[1].id);
+        select(&state, &[1]);
+        state.update(Model::delete_selected);
+        assert!(state.figures.borrow().is_empty());
+    }
 }

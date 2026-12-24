@@ -11,6 +11,7 @@ use super::point_id::PointID;
 pub mod circle;
 pub mod figure_id;
 pub mod line;
+pub mod rectangle;
 pub mod segment;
 
 /// Current point data supplied to rendering; figures only store point identities.
@@ -31,7 +32,7 @@ pub trait Figure: Debug {
     /// Dependencies for pair filtering, redraw, and cascading point deletion.
     fn point_ids(&self) -> &[PointID];
 
-    /// Display/grouping label, for example "Line", "Segment", or "Circle".
+    /// Display/grouping label, for example "Line", "Segment", "Circle", or "Rectangle".
     fn kind(&self) -> &'static str;
 
     /// Optional role information shown in the figure's pane row.

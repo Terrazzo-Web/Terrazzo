@@ -12,6 +12,7 @@ use super::super::figure::Figure;
 use super::super::figure::circle::Circle;
 use super::super::figure::figure_id::FigureID;
 use super::super::figure::line::Line;
+use super::super::figure::rectangle::Rectangle;
 use super::super::figure::segment::Segment;
 use super::super::point_id::PointID;
 use super::canvas_state::CanvasState;
@@ -56,6 +57,9 @@ pub(super) fn actions_panel(state: Rc<CanvasState>, #[signal] selected: Vec<Poin
             ),
             figure_group(state.clone(), "Circles", "Circle", |id, points| {
                 Box::new(Circle { id, points })
+            }),
+            figure_group(state.clone(), "Rectangles", "Rectangle", |id, points| {
+                Box::new(Rectangle { id, points })
             }),
         ),
         _ => div(

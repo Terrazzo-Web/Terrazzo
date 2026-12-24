@@ -13,6 +13,7 @@ use web_sys::PointerEvent;
 use self::canvas_state::CanvasState;
 use self::point_signal::PointSignals;
 use self::point_view::PointView;
+use self::selection_rectangle::selection_rectangle;
 use super::model::Model;
 use super::model::Position;
 use super::point_id::PointID;
@@ -20,6 +21,7 @@ use super::point_id::PointID;
 mod canvas_state;
 mod point_signal;
 mod point_view;
+mod selection_rectangle;
 
 use crate::frontend::menu::menu;
 use crate::frontend::remotes::Remote;
@@ -56,6 +58,7 @@ fn geometry_canvas(#[signal] remote: Remote) -> XElement {
         class = style::CANVAS,
         role = "application",
         aria_label = "Geometry canvas",
+        selection_rectangle(state.rectangle.clone()),
         point_nodes(state.points.clone()),
         pointermove = move |event: PointerEvent| {
             autoclone!(state);
@@ -70,7 +73,9 @@ fn geometry_canvas(#[signal] remote: Remote) -> XElement {
             }
             if let Some((element, cursor)) = coordinates(&event) {
                 let mut capture = false;
-                state.update(|model| capture = model.pointer_down(cursor, event.pointer_id()));
+                state.update(|model| {
+                    capture = model.pointer_down(cursor, event.pointer_id(), event.shift_key())
+                });
                 if capture {
                     let _ = element.set_pointer_capture(event.pointer_id());
                 }
@@ -145,6 +150,18 @@ fn point_node(id: PointID, #[signal] view: PointView) -> XElement {
         xmlns = "http://www.w3.org/2000/svg",
         class = style::POINT,
         class = view.selected.then_some(style::SELECTED),
+        class = view.active.then_some(style::ACTIVE),
+        if view.active {
+            Some(circle(
+                xmlns = "http://www.w3.org/2000/svg",
+                class = style::ACTIVE_RING,
+                cx = view.position.x.to_string(),
+                cy = view.position.y.to_string(),
+                r = "4",
+            ))
+        } else {
+            None
+        }..,
         if view.selected {
             Some(circle(
                 xmlns = "http://www.w3.org/2000/svg",

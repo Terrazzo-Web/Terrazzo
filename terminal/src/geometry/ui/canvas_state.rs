@@ -5,6 +5,7 @@ use terrazzo::prelude::*;
 
 use super::super::model::Model;
 use super::super::point_id::PointID;
+use super::super::selection_rectangle::SelectionRectangle;
 use super::point_signal::PointSignal;
 use super::point_signal::PointSignals;
 use super::point_view::PointView;
@@ -13,6 +14,7 @@ pub(super) struct CanvasState {
     model: RefCell<Model>,
     views: RefCell<BTreeMap<PointID, XSignal<PointView>>>,
     pub(super) points: XSignal<PointSignals>,
+    pub(super) rectangle: XSignal<Option<SelectionRectangle>>,
 }
 
 impl CanvasState {
@@ -21,6 +23,7 @@ impl CanvasState {
             model: RefCell::new(Model::default()),
             views: RefCell::new(BTreeMap::new()),
             points: XSignal::new("geometry-points", Vec::new()),
+            rectangle: XSignal::new("geometry-selection-rectangle", None),
         }
     }
 
@@ -39,15 +42,20 @@ impl CanvasState {
                     .is_ok()
             });
         }
-        // Compute the hover radius only for the winning point.
+        let rectangle = model.selection_rectangle();
+        self.rectangle
+            .update(|old| (*old != rectangle).then_some(rectangle));
+        // Rectangle previews use active rings instead of cursor hover.
         let hovered = model
             .cursor
+            .filter(|_| rectangle.is_none())
             .and_then(|cursor| model.nearest(cursor))
             .map(|point| (point.id, model.radius(point)));
         for point in &model.points {
             let view = PointView {
                 position: point.position,
                 selected: model.selected.contains(&point.id),
+                active: rectangle.is_some_and(|rectangle| rectangle.contains(point.position)),
                 radius: hovered
                     .filter(|(id, _)| *id == point.id)
                     .map_or(0.5, |(_, radius)| radius),
@@ -109,7 +117,7 @@ mod tests {
         state.update(|model| model.pointer_move(Position { x: 25.0, y: 20.0 }, 1));
         assert_eq!((first_updates.get(), second_updates.get()), (2, 1));
         state.update(|model| {
-            model.pointer_down(Position { x: 25.0, y: 20.0 }, 1);
+            model.pointer_down(Position { x: 25.0, y: 20.0 }, 1, false);
         });
         state.update(|model| model.pointer_up(Position { x: 45.0, y: 40.0 }, 1));
         assert_eq!(
@@ -129,5 +137,45 @@ mod tests {
         state.update(|model| model.double_click(Position { x: 60.0, y: 20.0 }));
         assert_eq!(membership_updates.get(), 3);
         assert_eq!(state.points.get_value_untracked().len(), 1);
+    }
+    #[test]
+    fn rectangle_preview_updates_points_without_rebuilding_membership() {
+        let state = CanvasState::new();
+        state.update(|model| model.double_click(Position { x: 20.0, y: 20.0 }));
+        state.update(|model| model.double_click(Position { x: 60.0, y: 20.0 }));
+        let points = state.points.get_value_untracked();
+        let membership_updates = Rc::new(Cell::new(0));
+        let count = membership_updates.clone();
+        let _membership = state
+            .points
+            .add_subscriber(move |_| count.set(count.get() + 1));
+        state.update(|model| {
+            model.pointer_down(Position { x: 0.0, y: 0.0 }, 1, false);
+        });
+        state.update(|model| model.pointer_move(Position { x: 80.0, y: 40.0 }, 1));
+        assert!(
+            points
+                .iter()
+                .all(|point| point.view.get_value_untracked().active)
+        );
+        assert!(
+            points
+                .iter()
+                .all(|point| !point.view.get_value_untracked().selected)
+        );
+        assert!(state.rectangle.get_value_untracked().is_some());
+        state.update(|model| model.pointer_move(Position { x: 40.0, y: 40.0 }, 1));
+        assert!(points[0].view.get_value_untracked().active);
+        assert!(!points[1].view.get_value_untracked().active);
+        state.update(|model| model.pointer_up(Position { x: 40.0, y: 40.0 }, 1));
+        assert!(points[0].view.get_value_untracked().selected);
+        assert!(!points[1].view.get_value_untracked().selected);
+        assert!(
+            points
+                .iter()
+                .all(|point| !point.view.get_value_untracked().active)
+        );
+        assert!(state.rectangle.get_value_untracked().is_none());
+        assert_eq!(membership_updates.get(), 0);
     }
 }

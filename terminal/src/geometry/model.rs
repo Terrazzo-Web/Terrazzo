@@ -2,6 +2,7 @@
 use std::collections::BTreeSet;
 
 use super::point_id::PointID;
+use super::selection_rectangle::SelectionRectangle;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Position {
@@ -30,6 +31,13 @@ struct Drag {
     moved: bool,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+struct RectangleDrag {
+    rectangle: SelectionRectangle,
+    pointer: i32,
+    moved: bool,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Model {
     pub points: Vec<Point>,
@@ -37,6 +45,7 @@ pub struct Model {
     pub cursor: Option<Position>,
     next_id: PointID,
     drag: Option<Drag>,
+    rectangle: Option<RectangleDrag>,
     suppress_click: bool,
 }
 
@@ -101,11 +110,11 @@ impl Model {
         }
     }
 
-    pub fn pointer_down(&mut self, cursor: Position, pointer: i32) -> bool {
-        self.suppress_click = false;
-        if self.drag.is_some() {
+    pub fn pointer_down(&mut self, cursor: Position, pointer: i32, shift: bool) -> bool {
+        if self.drag.is_some() || self.rectangle.is_some() {
             return false;
         }
+        self.suppress_click = false;
         self.drag = self.nearest(cursor).map(|point| Drag {
             id: point.id,
             pointer,
@@ -116,11 +125,36 @@ impl Model {
             },
             moved: false,
         });
+        if self.drag.is_none() {
+            self.rectangle = Some(RectangleDrag {
+                rectangle: SelectionRectangle {
+                    start: cursor,
+                    end: cursor,
+                    invert: shift,
+                },
+                pointer,
+                moved: false,
+            });
+        }
         self.cursor = Some(cursor);
-        self.drag.is_some()
+        true
+    }
+
+    pub fn selection_rectangle(&self) -> Option<SelectionRectangle> {
+        self.rectangle
+            .as_ref()
+            .filter(|drag| drag.moved)
+            .map(|drag| drag.rectangle)
     }
 
     pub fn pointer_move(&mut self, cursor: Position, pointer: i32) {
+        if let Some(drag) = &mut self.rectangle {
+            if drag.pointer != pointer {
+                return;
+            }
+            drag.moved |= drag.rectangle.start.distance(cursor) >= 3.0;
+            drag.rectangle.end = cursor;
+        }
         if let Some(drag) = &mut self.drag {
             if drag.pointer != pointer {
                 return;
@@ -147,9 +181,43 @@ impl Model {
         {
             self.suppress_click = self.drag.take().is_some_and(|drag| drag.moved);
         }
+        if self
+            .rectangle
+            .as_ref()
+            .is_some_and(|drag| drag.pointer == pointer)
+        {
+            let drag = self.rectangle.take().expect("Rectangle drag exists");
+            self.suppress_click = drag.moved;
+            if drag.moved {
+                let active = self
+                    .points
+                    .iter()
+                    .filter(|point| drag.rectangle.contains(point.position))
+                    .map(|point| point.id)
+                    .collect::<BTreeSet<_>>();
+                if drag.rectangle.invert {
+                    self.selected = self
+                        .selected
+                        .symmetric_difference(&active)
+                        .copied()
+                        .collect();
+                } else {
+                    self.selected = active;
+                }
+            }
+        }
     }
 
     pub fn pointer_cancel(&mut self, pointer: i32) {
+        if self
+            .rectangle
+            .as_ref()
+            .is_some_and(|drag| drag.pointer == pointer)
+        {
+            self.rectangle = None;
+            self.suppress_click = true;
+            self.cursor = None;
+        }
         if self
             .drag
             .as_ref()
@@ -162,7 +230,7 @@ impl Model {
     }
 
     pub fn pointer_leave(&mut self) {
-        if self.drag.is_none() {
+        if self.drag.is_none() && self.rectangle.is_none() {
             self.cursor = None;
         }
     }
@@ -227,14 +295,14 @@ mod tests {
     fn drag_preserves_offset_suppresses_click_and_cleans_up() {
         let mut model = pair();
         model.click(p(20.0, 20.0), false);
-        assert!(model.pointer_down(p(25.0, 20.0), 1));
+        assert!(model.pointer_down(p(25.0, 20.0), 1, false));
         model.pointer_move(p(80.0, 80.0), 2);
         assert_eq!(model.points[0].position, p(20.0, 20.0));
         model.pointer_up(p(80.0, 80.0), 1);
         assert_eq!(model.points[0].position, p(75.0, 80.0));
         model.click(p(80.0, 80.0), false);
         assert_eq!(model.selected, BTreeSet::from([PointID::new(1)]));
-        model.pointer_down(p(75.0, 80.0), 1);
+        model.pointer_down(p(75.0, 80.0), 1, false);
         model.pointer_cancel(1);
         model.pointer_move(p(120.0, 120.0), 1);
         assert_eq!(model.points[0].position, p(75.0, 80.0));
@@ -252,5 +320,94 @@ mod tests {
         assert!(model.selected.is_empty());
         model.double_click(p(100.0, 100.0));
         assert_eq!(model.points[1].id, PointID::new(3));
+    }
+    #[test]
+    fn rectangle_preview_shrinks_and_commits_only_final_contents() {
+        let mut model = pair();
+        model.click(p(40.0, 20.0), false);
+        assert!(model.pointer_down(p(0.0, 0.0), 1, false));
+        assert!(model.selection_rectangle().is_none());
+        model.pointer_move(p(50.0, 40.0), 1);
+        let rectangle = model.selection_rectangle().unwrap();
+        assert!(rectangle.contains(p(20.0, 20.0)));
+        assert!(rectangle.contains(p(40.0, 20.0)));
+        model.pointer_move(p(30.0, 30.0), 1);
+        let rectangle = model.selection_rectangle().unwrap();
+        assert!(rectangle.contains(p(20.0, 20.0)));
+        assert!(!rectangle.contains(p(40.0, 20.0)));
+        assert_eq!(model.selected, BTreeSet::from([PointID::new(2)]));
+        model.pointer_up(p(30.0, 30.0), 1);
+        model.click(p(30.0, 30.0), false);
+        assert_eq!(model.selected, BTreeSet::from([PointID::new(1)]));
+        assert!(model.selection_rectangle().is_none());
+        assert_eq!(model.points[0].position, p(20.0, 20.0));
+        assert_eq!(model.points[1].position, p(40.0, 20.0));
+    }
+
+    #[test]
+    fn shift_rectangle_inverts_once_and_preserves_outside_selection() {
+        let mut model = pair();
+        model.double_click(p(100.0, 100.0));
+        model.click(p(20.0, 20.0), false);
+        model.click(p(100.0, 100.0), true);
+        let before = model.selected.clone();
+        model.pointer_down(p(0.0, 0.0), 1, true);
+        for cursor in [p(50.0, 40.0), p(30.0, 30.0), p(50.0, 40.0)] {
+            model.pointer_move(cursor, 1);
+            assert_eq!(model.selected, before);
+        }
+        assert!(model.selection_rectangle().unwrap().invert);
+        model.pointer_up(p(50.0, 40.0), 1);
+        model.click(p(50.0, 40.0), true);
+        assert_eq!(
+            model.selected,
+            BTreeSet::from([PointID::new(2), PointID::new(3)])
+        );
+    }
+
+    #[test]
+    fn rectangle_handles_reverse_direction_edges_and_empty_contents() {
+        let mut model = pair();
+        for (start, end) in [
+            (p(0.0, 0.0), p(40.0, 20.0)),
+            (p(60.0, 0.0), p(20.0, 20.0)),
+            (p(0.0, 40.0), p(40.0, 20.0)),
+            (p(60.0, 40.0), p(20.0, 20.0)),
+        ] {
+            model.pointer_down(start, 1, false);
+            model.pointer_up(end, 1);
+            assert_eq!(
+                model.selected,
+                BTreeSet::from([PointID::new(1), PointID::new(2)])
+            );
+        }
+        model.pointer_down(p(80.0, 80.0), 1, true);
+        model.pointer_up(p(100.0, 100.0), 1);
+        assert_eq!(model.selected.len(), 2);
+        model.pointer_down(p(80.0, 80.0), 1, false);
+        model.pointer_up(p(100.0, 100.0), 1);
+        assert!(model.selected.is_empty());
+    }
+
+    #[test]
+    fn rectangle_cancellation_and_foreign_pointer_do_not_commit() {
+        let mut model = pair();
+        model.click(p(40.0, 20.0), false);
+        model.pointer_down(p(0.0, 0.0), 1, false);
+        model.pointer_move(p(50.0, 40.0), 2);
+        assert!(model.selection_rectangle().is_none());
+        model.pointer_up(p(50.0, 40.0), 2);
+        model.pointer_move(p(50.0, 40.0), 1);
+        model.pointer_cancel(2);
+        model.pointer_leave();
+        assert!(model.selection_rectangle().is_some());
+        model.pointer_cancel(1);
+        assert!(model.selection_rectangle().is_none());
+        assert_eq!(model.selected, BTreeSet::from([PointID::new(2)]));
+        model.pointer_down(p(0.0, 0.0), 1, false);
+        model.pointer_up(p(1.0, 1.0), 1);
+        assert_eq!(model.selected, BTreeSet::from([PointID::new(2)]));
+        model.click(p(1.0, 1.0), false);
+        assert!(model.selected.is_empty());
     }
 }

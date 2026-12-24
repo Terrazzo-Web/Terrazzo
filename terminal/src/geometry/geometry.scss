@@ -39,3 +39,31 @@ circle.selection-ring {
 circle.point-dot {
     fill: currentColor;
 }
+
+g.point.active {
+    color: #38bdf8;
+}
+
+circle.active-ring {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1;
+    stroke-dasharray: 2 2;
+}
+
+rect.selection-rectangle {
+    pointer-events: none;
+    fill: rgba(56, 189, 248, 0.1);
+    stroke: #38bdf8;
+    stroke-width: 1;
+    stroke-dasharray: 4 3;
+
+    &.inverted {
+        fill: rgba(245, 158, 11, 0.1);
+        stroke: #f59e0b;
+    }
+
+    &.hidden {
+        display: none;
+    }
+}

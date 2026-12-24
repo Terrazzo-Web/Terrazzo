@@ -18,5 +18,7 @@ pub struct Point {
 
 #[server(protocol = Http<Json, Json>)]
 pub async fn get_geometry(remote: ClientAddress) -> Result<Geometry, ServerFnError> {
-    Ok(super::service::EMPTY_GEOMETRY_FN.call(remote, ()).await?)
+    Ok(geometry2::service::EMPTY_GEOMETRY_FN
+        .call(remote, ())
+        .await?)
 }

@@ -1,7 +1,7 @@
 use super::*;
-use crate::geometry::computed_point::PointSource;
-use crate::geometry::intersection::IntersectionIndex;
-use crate::geometry::intersection::PointCoordinates;
+use crate::geometry2::computed_point::PointSource;
+use crate::geometry2::intersection::IntersectionIndex;
+use crate::geometry2::intersection::PointCoordinates;
 
 impl CanvasState {
     pub(super) fn refresh_computations(&self) {
@@ -339,7 +339,7 @@ impl CanvasState {
             .update(|old| (*old != previews).then_some(previews));
     }
 
-    pub(in crate::geometry::ui) fn materialize(
+    pub(in crate::geometry2::ui) fn materialize(
         &self,
         source: IntersectionID,
         shift: bool,
@@ -359,7 +359,7 @@ impl CanvasState {
         id
     }
 
-    pub(in crate::geometry::ui) fn click(&self, cursor: Position, shift: bool) {
+    pub(in crate::geometry2::ui) fn click(&self, cursor: Position, shift: bool) {
         if self.model.borrow_mut().take_suppressed_click() {
             return;
         }

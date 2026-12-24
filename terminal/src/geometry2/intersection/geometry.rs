@@ -1,7 +1,7 @@
 //! Intersection primitives, not a registry of figure kinds. New figures can
 //! contribute ordered linear/circular boundary pieces without changing dispatch.
 use super::IntersectionResult;
-use crate::geometry::model::Position;
+use crate::geometry2::model::Position;
 
 const EPS: f64 = 1e-9;
 
@@ -252,7 +252,7 @@ fn circle_circle(a: CircularCurve, b: CircularCurve) -> [Option<Position>; 2] {
 }
 
 pub fn linear_part(
-    ids: [crate::geometry::point_id::PointID; 2],
+    ids: [crate::geometry2::point_id::PointID; 2],
     points: &super::PointCoordinates,
     bounded: bool,
 ) -> IntersectionPart {
@@ -267,7 +267,7 @@ pub fn linear_part(
 }
 
 pub fn circle_part(
-    ids: [crate::geometry::point_id::PointID; 2],
+    ids: [crate::geometry2::point_id::PointID; 2],
     points: &super::PointCoordinates,
 ) -> IntersectionPart {
     let curve = points
@@ -284,7 +284,7 @@ pub fn circle_part(
 }
 
 pub fn rectangle_parts(
-    ids: [crate::geometry::point_id::PointID; 2],
+    ids: [crate::geometry2::point_id::PointID; 2],
     points: &super::PointCoordinates,
 ) -> Vec<IntersectionPart> {
     let corners = points
@@ -315,14 +315,14 @@ pub fn rectangle_parts(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::geometry::figure::Figure;
-    use crate::geometry::figure::circle::Circle;
-    use crate::geometry::figure::figure_id::FigureID;
-    use crate::geometry::figure::line::Line;
-    use crate::geometry::figure::rectangle::Rectangle;
-    use crate::geometry::figure::segment::Segment;
-    use crate::geometry::intersection::PointCoordinates;
-    use crate::geometry::point_id::PointID;
+    use crate::geometry2::figure::Figure;
+    use crate::geometry2::figure::circle::Circle;
+    use crate::geometry2::figure::figure_id::FigureID;
+    use crate::geometry2::figure::line::Line;
+    use crate::geometry2::figure::rectangle::Rectangle;
+    use crate::geometry2::figure::segment::Segment;
+    use crate::geometry2::intersection::PointCoordinates;
+    use crate::geometry2::point_id::PointID;
 
     type Factory = fn(FigureID, [PointID; 2]) -> Box<dyn Figure>;
     fn p(x: f64, y: f64) -> Position {

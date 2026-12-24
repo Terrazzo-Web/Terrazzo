@@ -5,12 +5,12 @@ use super::CanvasBounds;
 use super::Figure;
 use super::PointLookup;
 use super::figure_id::FigureID;
-use crate::geometry::intersection::PointCoordinates;
-use crate::geometry::intersection::geometry::IntersectionPart;
-use crate::geometry::intersection::geometry::rectangle_parts;
-use crate::geometry::model::Position;
-use crate::geometry::point_id::PointID;
-use crate::geometry::ui::style;
+use crate::geometry2::intersection::PointCoordinates;
+use crate::geometry2::intersection::geometry::IntersectionPart;
+use crate::geometry2::intersection::geometry::rectangle_parts;
+use crate::geometry2::model::Position;
+use crate::geometry2::point_id::PointID;
+use crate::geometry2::ui::style;
 
 /// An axis-aligned rectangle whose defining points are opposite corners.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -68,7 +68,7 @@ impl Figure for Rectangle {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::geometry::model::Point;
+    use crate::geometry2::model::Point;
 
     #[test]
     fn corners_follow_both_points_in_either_direction() {

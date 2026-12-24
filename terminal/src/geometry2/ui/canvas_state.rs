@@ -413,7 +413,7 @@ mod tests {
     }
 
     fn segment(id: FigureID, endpoints: [PointID; 2]) -> Box<dyn Figure> {
-        Box::new(crate::geometry::figure::segment::Segment { id, endpoints })
+        Box::new(crate::geometry2::figure::segment::Segment { id, endpoints })
     }
 
     #[test]
@@ -511,10 +511,10 @@ mod tests {
         }
         select(&state, &[1, 2]);
         state.create_figure(|id, points| {
-            Box::new(crate::geometry::figure::line::Line { id, points })
+            Box::new(crate::geometry2::figure::line::Line { id, points })
         });
         state.create_figure(|id, points| {
-            Box::new(crate::geometry::figure::circle::Circle { id, points })
+            Box::new(crate::geometry2::figure::circle::Circle { id, points })
         });
         state.create_figure(segment);
         state.set_bounds(CanvasBounds {
@@ -563,10 +563,10 @@ mod tests {
         state.create_figure(segment);
         state.create_figure(segment);
         state.create_figure(|id, points| {
-            Box::new(crate::geometry::figure::line::Line { id, points })
+            Box::new(crate::geometry2::figure::line::Line { id, points })
         });
         state.create_figure(|id, points| {
-            Box::new(crate::geometry::figure::circle::Circle { id, points })
+            Box::new(crate::geometry2::figure::circle::Circle { id, points })
         });
         select(&state, &[1, 3]);
         state.create_figure(segment);
@@ -650,7 +650,7 @@ mod tests {
     }
     #[test]
     fn derived_generations_recover_during_drag_and_cascade_on_release() {
-        use crate::geometry::computed_point::PointAvailability;
+        use crate::geometry2::computed_point::PointAvailability;
         let _lock = SIGNAL_TESTS.lock().unwrap();
         let state = CanvasState::new();
         for (x, y) in [
@@ -665,11 +665,11 @@ mod tests {
         }
         select(&state, &[1, 2]);
         state.create_figure(|id, points| {
-            Box::new(crate::geometry::figure::line::Line { id, points })
+            Box::new(crate::geometry2::figure::line::Line { id, points })
         });
         select(&state, &[3, 4]);
         state.create_figure(|id, points| {
-            Box::new(crate::geometry::figure::circle::Circle { id, points })
+            Box::new(crate::geometry2::figure::circle::Circle { id, points })
         });
         select(&state, &[1, 2, 3]);
         assert_eq!(state.associated_figures.get_value_untracked().len(), 1);
@@ -686,11 +686,11 @@ mod tests {
         assert_eq!(state.materialize(preview.id, false), Some(p));
         select(&state, &[7, 5]);
         state.create_figure(|id, points| {
-            Box::new(crate::geometry::figure::line::Line { id, points })
+            Box::new(crate::geometry2::figure::line::Line { id, points })
         });
         select(&state, &[3, 4]);
         state.create_figure(|id, points| {
-            Box::new(crate::geometry::figure::line::Line { id, points })
+            Box::new(crate::geometry2::figure::line::Line { id, points })
         });
         select(&state, &[1, 2, 3, 4, 5, 6, 7]);
         let preview = state
@@ -782,11 +782,11 @@ mod tests {
         }
         select(&state, &[1, 2]);
         state.create_figure(|id, points| {
-            Box::new(crate::geometry::figure::line::Line { id, points })
+            Box::new(crate::geometry2::figure::line::Line { id, points })
         });
         select(&state, &[3, 4]);
         state.create_figure(|id, points| {
-            Box::new(crate::geometry::figure::circle::Circle { id, points })
+            Box::new(crate::geometry2::figure::circle::Circle { id, points })
         });
         let circle = state.figures.borrow()[1].id();
         select(&state, &[1, 2, 3, 4]);
@@ -797,9 +797,9 @@ mod tests {
         assert_eq!(state.model.borrow().points.len(), 6);
         for factory in [
             segment as fn(FigureID, [PointID; 2]) -> Box<dyn Figure>,
-            |id, points| Box::new(crate::geometry::figure::line::Line { id, points }),
-            |id, points| Box::new(crate::geometry::figure::circle::Circle { id, points }),
-            |id, points| Box::new(crate::geometry::figure::rectangle::Rectangle { id, points }),
+            |id, points| Box::new(crate::geometry2::figure::line::Line { id, points }),
+            |id, points| Box::new(crate::geometry2::figure::circle::Circle { id, points }),
+            |id, points| Box::new(crate::geometry2::figure::rectangle::Rectangle { id, points }),
         ] {
             assert!(state.create_figure(factory));
         }

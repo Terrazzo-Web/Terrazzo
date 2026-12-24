@@ -5,11 +5,11 @@ use super::CanvasBounds;
 use super::Figure;
 use super::PointLookup;
 use super::figure_id::FigureID;
-use crate::geometry::intersection::PointCoordinates;
-use crate::geometry::intersection::geometry::IntersectionPart;
-use crate::geometry::intersection::geometry::linear_part;
-use crate::geometry::point_id::PointID;
-use crate::geometry::ui::style;
+use crate::geometry2::intersection::PointCoordinates;
+use crate::geometry2::intersection::geometry::IntersectionPart;
+use crate::geometry2::intersection::geometry::linear_part;
+use crate::geometry2::point_id::PointID;
+use crate::geometry2::ui::style;
 
 /// The bounded segment between two endpoints.
 #[derive(Clone, Debug, PartialEq, Eq)]

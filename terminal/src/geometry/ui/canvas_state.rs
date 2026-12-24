@@ -259,7 +259,6 @@ mod tests {
     use std::sync::Mutex;
 
     use super::super::super::model::Position;
-
     use super::*;
 
     // Signal batches model the single browser UI thread and share global state.

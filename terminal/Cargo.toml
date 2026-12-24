@@ -323,11 +323,11 @@ geometry-client = [
   "client",
   "geometry",
   "remotes-ui",
-  "web-sys/KeyboardEvent",
-  "web-sys/SvgElement",
   "web-sys/HtmlInputElement",
   "web-sys/InputEvent",
+  "web-sys/KeyboardEvent",
   "web-sys/ResizeObserver",
+  "web-sys/SvgElement",
 ]
 geometry-server = ["geometry", "remote-fn-unary", "server"]
 

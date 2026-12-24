@@ -1,4 +1,4 @@
-//! Figure model declarations. Trait implementations and rendering are deferred.
+//! Independently identified figures, defined by references to shared points.
 use std::collections::BTreeMap;
 use std::fmt::Debug;
 
@@ -34,6 +34,18 @@ pub trait Figure: Debug {
     /// Display/grouping label, for example "Line", "Segment", or "Circle".
     fn kind(&self) -> &'static str;
 
+    /// Optional role information shown in the figure's pane row.
+    fn details(&self, _points: &PointLookup) -> Option<String> {
+        None
+    }
+
     /// Render from current point positions, clipping to the current viewport.
     fn render(&self, points: &PointLookup, bounds: CanvasBounds) -> XElement;
+}
+
+pub fn point_label(points: &PointLookup, id: PointID) -> String {
+    points
+        .get(&id)
+        .and_then(|point| point.name.clone())
+        .unwrap_or_else(|| format!("Point {id}"))
 }

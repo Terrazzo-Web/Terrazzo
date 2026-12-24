@@ -1,28 +1,39 @@
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
 use terrazzo::prelude::*;
 
+use super::super::figure::CanvasBounds;
 use super::super::figure::Figure;
+use super::super::figure::PointLookup;
 use super::super::figure::figure_id::FigureID;
+use super::super::figure::point_label;
 use super::super::model::Model;
 use super::super::point_id::PointID;
 use super::super::selection_rectangle::SelectionRectangle;
+use super::figure_view::FigureRow;
+use super::figure_view::FigureSignal;
 use super::point_signal::PointSignal;
 use super::point_signal::PointSignals;
 use super::point_view::PointView;
 
 pub(super) struct CanvasState {
     model: RefCell<Model>,
-    /// All figure instances, in creation/drawing order, independent of selection.
-    /// Multiple instances may reference the same points and completely overlap.
+    /// All instances in drawing order, independent of selection and pane lifetime.
     figures: RefCell<Vec<Box<dyn Figure>>>,
-    /// Last allocated figure identity; allocation behavior is deferred.
     next_figure_id: Cell<FigureID>,
+    lookup: RefCell<PointLookup>,
+    bounds: Cell<CanvasBounds>,
     views: RefCell<BTreeMap<PointID, XSignal<PointView>>>,
+    figure_revisions: RefCell<BTreeMap<FigureID, XSignal<u64>>>,
     pub(super) points: XSignal<PointSignals>,
     pub(super) rectangle: XSignal<Option<SelectionRectangle>>,
+    pub(super) selection: XSignal<Vec<PointID>>,
+    pub(super) can_create: XSignal<bool>,
+    pub(super) figure_nodes: XSignal<Vec<FigureSignal>>,
+    pub(super) figure_rows: XSignal<Vec<FigureRow>>,
 }
 
 impl CanvasState {
@@ -31,9 +42,16 @@ impl CanvasState {
             model: RefCell::new(Model::default()),
             figures: RefCell::new(Vec::new()),
             next_figure_id: Cell::new(FigureID::default()),
+            lookup: RefCell::new(BTreeMap::new()),
+            bounds: Cell::new(CanvasBounds::default()),
             views: RefCell::new(BTreeMap::new()),
+            figure_revisions: RefCell::new(BTreeMap::new()),
             points: XSignal::new("geometry-points", Vec::new()),
             rectangle: XSignal::new("geometry-selection-rectangle", None),
+            selection: XSignal::new("geometry-selection", Vec::new()),
+            can_create: XSignal::new("geometry-can-create", false),
+            figure_nodes: XSignal::new("geometry-figures", Vec::new()),
+            figure_rows: XSignal::new("geometry-figure-rows", Vec::new()),
         }
     }
 
@@ -41,8 +59,70 @@ impl CanvasState {
         let _batch = Batch::use_batch("geometry-points");
         let mut model = self.model.borrow_mut();
         action(&mut model);
+        self.sync(&model, false);
+    }
+
+    pub(super) fn rename_point(&self, id: PointID, name: String) {
+        self.update(|model| {
+            if let Some(point) = model.points.iter_mut().find(|point| point.id == id) {
+                point.name = (!name.is_empty()).then_some(name);
+            }
+        });
+    }
+
+    pub(super) fn name(&self, id: PointID) -> String {
+        self.lookup
+            .borrow()
+            .get(&id)
+            .and_then(|point| point.name.clone())
+            .unwrap_or_default()
+    }
+
+    pub(super) fn label(&self, id: PointID) -> String {
+        point_label(&self.lookup.borrow(), id)
+    }
+
+    pub(super) fn create_figure(
+        &self,
+        factory: fn(FigureID, [PointID; 2]) -> Box<dyn Figure>,
+    ) -> bool {
+        if !self.can_create.get_value_untracked() {
+            return false;
+        }
+        let selected = self.selection.get_value_untracked();
+        let [a, b] = selected.as_slice() else {
+            return false;
+        };
+        let id = self.next_figure_id.get().next();
+        self.next_figure_id.set(id);
+        self.figures.borrow_mut().push(factory(id, [*a, *b]));
+        self.update(|_| {});
+        true
+    }
+
+    pub(super) fn delete_figure(&self, id: FigureID) {
+        self.figures.borrow_mut().retain(|figure| figure.id() != id);
+        self.update(|_| {});
+    }
+
+    pub(super) fn set_bounds(&self, bounds: CanvasBounds) {
+        if self.bounds.replace(bounds) != bounds {
+            let _batch = Batch::use_batch("geometry-canvas-resize");
+            self.sync(&self.model.borrow(), true);
+        }
+    }
+
+    pub(super) fn draw_figure(&self, id: FigureID) -> Option<XElement> {
+        self.figures
+            .borrow()
+            .iter()
+            .find(|figure| figure.id() == id)
+            .map(|figure| figure.render(&self.lookup.borrow(), self.bounds.get()))
+    }
+
+    fn sync(&self, model: &Model, viewport_changed: bool) {
         let mut views = self.views.borrow_mut();
-        // Creation and deletion are the only operations that change membership.
+        let mut lookup = self.lookup.borrow_mut();
         let membership_changed = model.points.len() != views.len();
         if membership_changed {
             views.retain(|id, _| {
@@ -51,17 +131,32 @@ impl CanvasState {
                     .binary_search_by_key(id, |point| point.id)
                     .is_ok()
             });
+            lookup.retain(|id, _| {
+                model
+                    .points
+                    .binary_search_by_key(id, |point| point.id)
+                    .is_ok()
+            });
         }
+        let mut changed_points = BTreeSet::new();
+        let mut names_changed = false;
         let rectangle = model.selection_rectangle();
         self.rectangle
             .update(|old| (*old != rectangle).then_some(rectangle));
-        // Rectangle previews use active rings instead of cursor hover.
         let hovered = model
             .cursor
             .filter(|_| rectangle.is_none())
             .and_then(|cursor| model.nearest(cursor))
             .map(|point| (point.id, model.radius(point)));
         for point in &model.points {
+            let old = lookup.get(&point.id);
+            if old.is_none_or(|old| old.position != point.position) {
+                changed_points.insert(point.id);
+            }
+            names_changed |= old.is_none_or(|old| old.name != point.name);
+            if old != Some(point) {
+                lookup.insert(point.id, point.clone());
+            }
             let view = PointView {
                 position: point.position,
                 name: point.name.clone(),
@@ -87,6 +182,73 @@ impl CanvasState {
                     .collect::<Vec<_>>(),
             );
         }
+        let selected = model.selected.iter().copied().collect::<Vec<_>>();
+        let selection_changed = self.selection.get_value_untracked() != selected;
+        let can_create = match selected.as_slice() {
+            [a, b] => lookup
+                .get(a)
+                .zip(lookup.get(b))
+                .is_some_and(|(a, b)| a.position != b.position),
+            _ => false,
+        };
+        self.can_create.set(can_create);
+        self.selection.set(selected.clone());
+
+        let mut figures = self.figures.borrow_mut();
+        if membership_changed {
+            figures.retain(|figure| figure.point_ids().iter().all(|id| lookup.contains_key(id)));
+        }
+        let mut revisions = self.figure_revisions.borrow_mut();
+        let figures_changed = figures.len() != revisions.len();
+        if figures_changed {
+            revisions.retain(|id, _| figures.iter().any(|figure| figure.id() == *id));
+        }
+        for figure in figures.iter() {
+            match revisions.entry(figure.id()) {
+                std::collections::btree_map::Entry::Vacant(entry) => {
+                    entry.insert(XSignal::new("geometry-figure", 0));
+                }
+                std::collections::btree_map::Entry::Occupied(entry) => {
+                    if viewport_changed
+                        || figure
+                            .point_ids()
+                            .iter()
+                            .any(|id| changed_points.contains(id))
+                    {
+                        entry.get().update(|old| Some(old.wrapping_add(1)));
+                    }
+                }
+            }
+        }
+        if figures_changed {
+            self.figure_nodes.force(
+                figures
+                    .iter()
+                    .map(|figure| FigureSignal {
+                        id: figure.id(),
+                        revision: revisions[&figure.id()].clone(),
+                    })
+                    .collect::<Vec<_>>(),
+            );
+        }
+        if selection_changed || figures_changed || names_changed || membership_changed {
+            let rows = match selected.as_slice() {
+                [a, b] => figures
+                    .iter()
+                    .filter(|figure| {
+                        let points = figure.point_ids();
+                        points.len() == 2 && points.contains(a) && points.contains(b)
+                    })
+                    .map(|figure| FigureRow {
+                        id: figure.id(),
+                        kind: figure.kind(),
+                        details: figure.details(&lookup),
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            };
+            self.figure_rows.set(rows);
+        }
     }
 }
 
@@ -94,13 +256,18 @@ impl CanvasState {
 mod tests {
     use std::cell::Cell;
     use std::rc::Rc;
+    use std::sync::Mutex;
 
     use super::super::super::model::Position;
 
     use super::*;
 
+    // Signal batches model the single browser UI thread and share global state.
+    static SIGNAL_TESTS: Mutex<()> = Mutex::new(());
+
     #[test]
     fn membership_and_individual_point_notifications_are_independent() {
+        let _lock = SIGNAL_TESTS.lock().unwrap();
         let state = CanvasState::new();
         let membership_updates = Rc::new(Cell::new(0));
         let count = membership_updates.clone();
@@ -151,6 +318,7 @@ mod tests {
     }
     #[test]
     fn rectangle_preview_updates_points_without_rebuilding_membership() {
+        let _lock = SIGNAL_TESTS.lock().unwrap();
         let state = CanvasState::new();
         state.update(|model| model.double_click(Position { x: 20.0, y: 20.0 }));
         state.update(|model| model.double_click(Position { x: 60.0, y: 20.0 }));
@@ -188,5 +356,205 @@ mod tests {
         );
         assert!(state.rectangle.get_value_untracked().is_none());
         assert_eq!(membership_updates.get(), 0);
+    }
+    fn three_points() -> CanvasState {
+        let state = CanvasState::new();
+        for (x, y) in [(20.0, 20.0), (60.0, 20.0), (60.0, 60.0)] {
+            state.update(|model| model.double_click(Position { x, y }));
+        }
+        state
+    }
+
+    fn select(state: &CanvasState, ids: &[u64]) {
+        state.update(|model| model.selected = ids.iter().map(|id| PointID::new(*id)).collect());
+    }
+
+    fn segment(id: FigureID, endpoints: [PointID; 2]) -> Box<dyn Figure> {
+        Box::new(crate::geometry::figure::segment::Segment { id, endpoints })
+    }
+
+    #[test]
+    fn names_update_point_views_without_rebuilding_the_editor_selection() {
+        let _lock = SIGNAL_TESTS.lock().unwrap();
+        let state = three_points();
+        select(&state, &[1]);
+        let selection_updates = Rc::new(Cell::new(0));
+        let count = selection_updates.clone();
+        let _selection = state
+            .selection
+            .add_subscriber(move |_| count.set(count.get() + 1));
+        state.rename_point(PointID::new(1), "Alpha".into());
+        assert_eq!(state.name(PointID::new(1)), "Alpha");
+        assert_eq!(
+            state.points.get_value_untracked()[0]
+                .view
+                .get_value_untracked()
+                .name
+                .as_deref(),
+            Some("Alpha")
+        );
+        state.rename_point(PointID::new(1), String::new());
+        assert!(state.model.borrow().points[0].name.is_none());
+        assert_eq!(state.label(PointID::new(1)), "Point 1");
+        assert_eq!(selection_updates.get(), 0);
+    }
+
+    #[test]
+    fn duplicate_figures_keep_identities_and_pair_rows_survive_reselection() {
+        let _lock = SIGNAL_TESTS.lock().unwrap();
+        let state = three_points();
+        select(&state, &[1, 2]);
+        assert!(state.create_figure(segment));
+        assert!(state.create_figure(segment));
+        assert!(
+            state.create_figure(|id, points| Box::new(crate::geometry::figure::line::Line {
+                id,
+                points
+            }))
+        );
+        assert!(state.create_figure(|id, points| Box::new(
+            crate::geometry::figure::circle::Circle {
+                id,
+                points: [points[1], points[0]]
+            }
+        )));
+        let rows = state.figure_rows.get_value_untracked();
+        assert_eq!(rows.len(), 4);
+        assert_ne!(rows[0].id, rows[1].id);
+        assert_eq!(
+            rows[3].details.as_deref(),
+            Some("Center: Point 2; through: Point 1")
+        );
+        select(&state, &[]);
+        assert!(state.figure_rows.get_value_untracked().is_empty());
+        assert_eq!(state.figures.borrow().len(), 4);
+        select(&state, &[1]);
+        state.rename_point(PointID::new(2), "B".into());
+        select(&state, &[2, 1]);
+        let restored = state.figure_rows.get_value_untracked();
+        assert_eq!(
+            restored.iter().map(|row| row.id).collect::<Vec<_>>(),
+            rows.iter().map(|row| row.id).collect::<Vec<_>>()
+        );
+        assert_eq!(
+            restored[3].details.as_deref(),
+            Some("Center: B; through: Point 1")
+        );
+        state.delete_figure(rows[0].id);
+        assert_eq!(state.figures.borrow().len(), 3);
+        assert!(
+            state
+                .figures
+                .borrow()
+                .iter()
+                .any(|figure| figure.id() == rows[1].id)
+        );
+        assert_eq!(state.model.borrow().points.len(), 3);
+        assert_eq!(
+            state.selection.get_value_untracked(),
+            vec![PointID::new(1), PointID::new(2)]
+        );
+        state.create_figure(segment);
+        assert!(state.figures.borrow().last().unwrap().id() > rows[3].id);
+    }
+
+    #[test]
+    fn moving_shared_point_refreshes_every_dependent_figure_even_when_another_pair_is_shown() {
+        let _lock = SIGNAL_TESTS.lock().unwrap();
+        let state = three_points();
+        for pair in [[1, 2], [2, 3], [1, 3]] {
+            select(&state, &pair);
+            state.create_figure(segment);
+        }
+        select(&state, &[1, 2]);
+        state.create_figure(|id, points| {
+            Box::new(crate::geometry::figure::line::Line { id, points })
+        });
+        state.create_figure(|id, points| {
+            Box::new(crate::geometry::figure::circle::Circle { id, points })
+        });
+        state.create_figure(segment);
+        state.set_bounds(CanvasBounds {
+            width: 100.0,
+            height: 100.0,
+        });
+        select(&state, &[2, 3]);
+        let updates = (0..6).map(|_| Rc::new(Cell::new(0))).collect::<Vec<_>>();
+        let consumers = state
+            .figure_nodes
+            .get_value_untracked()
+            .iter()
+            .zip(&updates)
+            .map(|(figure, count)| {
+                let count = count.clone();
+                figure
+                    .revision
+                    .add_subscriber(move |_| count.set(count.get() + 1))
+            })
+            .collect::<Vec<_>>();
+        state.update(|model| {
+            model.pointer_down(Position { x: 20.0, y: 20.0 }, 1, false);
+        });
+        state.update(|model| model.pointer_up(Position { x: 10.0, y: 30.0 }, 1));
+        assert_eq!(
+            updates.iter().map(|count| count.get()).collect::<Vec<_>>(),
+            vec![1, 0, 1, 1, 1, 1]
+        );
+        assert_eq!(state.figure_rows.get_value_untracked().len(), 1);
+        state.set_bounds(CanvasBounds {
+            width: 200.0,
+            height: 100.0,
+        });
+        assert_eq!(
+            updates.iter().map(|count| count.get()).collect::<Vec<_>>(),
+            vec![2, 1, 2, 2, 2, 2]
+        );
+        drop(consumers);
+    }
+
+    #[test]
+    fn point_deletion_cascades_through_duplicates_and_keeps_unrelated_figures() {
+        let _lock = SIGNAL_TESTS.lock().unwrap();
+        let state = three_points();
+        select(&state, &[1, 2]);
+        state.create_figure(segment);
+        state.create_figure(segment);
+        state.create_figure(|id, points| {
+            Box::new(crate::geometry::figure::line::Line { id, points })
+        });
+        state.create_figure(|id, points| {
+            Box::new(crate::geometry::figure::circle::Circle { id, points })
+        });
+        select(&state, &[1, 3]);
+        state.create_figure(segment);
+        select(&state, &[2, 3]);
+        state.create_figure(segment);
+        let survivor = state.figures.borrow().last().unwrap().id();
+        select(&state, &[1]);
+        state.update(Model::delete_selected);
+        assert_eq!(state.figures.borrow().len(), 1);
+        assert_eq!(state.figures.borrow()[0].id(), survivor);
+        select(&state, &[2, 3]);
+        assert_eq!(state.figure_rows.get_value_untracked()[0].id, survivor);
+        state.update(|model| model.double_click(Position { x: 60.0, y: 20.0 }));
+        assert!(state.figures.borrow().is_empty());
+        assert!(state.figure_nodes.get_value_untracked().is_empty());
+    }
+
+    #[test]
+    fn creating_figures_requires_two_distinct_point_positions() {
+        let _lock = SIGNAL_TESTS.lock().unwrap();
+        let state = three_points();
+        assert!(!state.create_figure(segment));
+        select(&state, &[1]);
+        assert!(!state.create_figure(segment));
+        select(&state, &[1, 2]);
+        state.update(|model| model.points[1].position = model.points[0].position);
+        assert!(!state.can_create.get_value_untracked());
+        assert!(!state.create_figure(segment));
+        state.update(|model| model.points[1].position.x += 1.0);
+        assert!(state.create_figure(segment));
+        select(&state, &[1, 2, 3]);
+        assert!(!state.create_figure(segment));
     }
 }

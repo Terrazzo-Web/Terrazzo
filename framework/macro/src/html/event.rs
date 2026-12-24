@@ -31,7 +31,8 @@ fn get_event_type(event_name: &str) -> Option<proc_macro2::TokenStream> {
         "popstate" => quote!(web_sys::PopStateEvent),
         "beforeunload" => quote!(web_sys::BeforeUnloadEvent),
         "touchstart" | "touchmove" | "touchend" | "touchcancel" => quote!(web_sys::TouchEvent),
-        "pointerdown" | "pointerup" | "pointermove" | "pointerenter" | "pointerleave" => {
+        "pointerdown" | "pointerup" | "pointermove" | "pointerenter" | "pointerleave"
+        | "pointercancel" | "lostpointercapture" => {
             quote!(web_sys::PointerEvent)
         }
         "wheel" => quote!(web_sys::WheelEvent),

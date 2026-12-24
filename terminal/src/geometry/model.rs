@@ -1,6 +1,8 @@
 //! In-memory point interactions. Coordinates and distances are CSS pixels.
 use std::collections::BTreeSet;
 
+use super::point_id::PointID;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Position {
     pub x: f64,
@@ -15,13 +17,13 @@ impl Position {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Point {
-    pub id: u64,
+    pub id: PointID,
     pub position: Position,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 struct Drag {
-    id: u64,
+    id: PointID,
     pointer: i32,
     start: Position,
     offset: Position,
@@ -31,9 +33,9 @@ struct Drag {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Model {
     pub points: Vec<Point>,
-    pub selected: BTreeSet<u64>,
+    pub selected: BTreeSet<PointID>,
     pub cursor: Option<Position>,
-    next_id: u64,
+    next_id: PointID,
     drag: Option<Drag>,
     suppress_click: bool,
 }
@@ -70,7 +72,7 @@ impl Model {
             self.points.retain(|point| point.id != id);
             self.selected.remove(&id);
         } else {
-            self.next_id += 1;
+            self.next_id = self.next_id.next();
             self.points.push(Point {
                 id: self.next_id,
                 position: cursor,
@@ -184,10 +186,10 @@ mod tests {
     #[test]
     fn nearest_and_hover_use_newest_tie_and_inclusive_boundary() {
         let mut model = pair();
-        assert_eq!(model.nearest(p(30.0, 20.0)).unwrap().id, 2);
-        assert_eq!(model.nearest(p(29.0, 20.0)).unwrap().id, 1);
+        assert_eq!(model.nearest(p(30.0, 20.0)).unwrap().id, PointID::new(2));
+        assert_eq!(model.nearest(p(29.0, 20.0)).unwrap().id, PointID::new(1));
         assert!(model.nearest(p(4.99, 20.0)).is_none());
-        assert_eq!(model.nearest(p(5.0, 20.0)).unwrap().id, 1);
+        assert_eq!(model.nearest(p(5.0, 20.0)).unwrap().id, PointID::new(1));
         model.cursor = Some(p(30.0, 20.0));
         assert_eq!(model.radius(&model.points[0]), 0.5);
         assert!(model.radius(&model.points[1]) > 0.5);
@@ -201,16 +203,19 @@ mod tests {
     fn selection_toggles_replaces_and_clears() {
         let mut model = pair();
         model.click(p(20.0, 20.0), false);
-        assert_eq!(model.selected, BTreeSet::from([1]));
+        assert_eq!(model.selected, BTreeSet::from([PointID::new(1)]));
         model.click(p(20.0, 20.0), false);
         assert!(model.selected.is_empty());
         model.click(p(20.0, 20.0), true);
         model.click(p(40.0, 20.0), true);
-        assert_eq!(model.selected, BTreeSet::from([1, 2]));
+        assert_eq!(
+            model.selected,
+            BTreeSet::from([PointID::new(1), PointID::new(2)])
+        );
         model.click(p(20.0, 20.0), false);
-        assert_eq!(model.selected, BTreeSet::from([1]));
+        assert_eq!(model.selected, BTreeSet::from([PointID::new(1)]));
         model.click(p(40.0, 20.0), false);
-        assert_eq!(model.selected, BTreeSet::from([2]));
+        assert_eq!(model.selected, BTreeSet::from([PointID::new(2)]));
         model.click(p(40.0, 20.0), true);
         assert!(model.selected.is_empty());
         model.click(p(20.0, 20.0), false);
@@ -228,7 +233,7 @@ mod tests {
         model.pointer_up(p(80.0, 80.0), 1);
         assert_eq!(model.points[0].position, p(75.0, 80.0));
         model.click(p(80.0, 80.0), false);
-        assert_eq!(model.selected, BTreeSet::from([1]));
+        assert_eq!(model.selected, BTreeSet::from([PointID::new(1)]));
         model.pointer_down(p(75.0, 80.0), 1);
         model.pointer_cancel(1);
         model.pointer_move(p(120.0, 120.0), 1);
@@ -243,9 +248,9 @@ mod tests {
         model.click(p(40.0, 20.0), false);
         model.double_click(p(30.0, 20.0));
         assert_eq!(model.points.len(), 1);
-        assert_eq!(model.points[0].id, 1);
+        assert_eq!(model.points[0].id, PointID::new(1));
         assert!(model.selected.is_empty());
         model.double_click(p(100.0, 100.0));
-        assert_eq!(model.points[1].id, 3);
+        assert_eq!(model.points[1].id, PointID::new(3));
     }
 }

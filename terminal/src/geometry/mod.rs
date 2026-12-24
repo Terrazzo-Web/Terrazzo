@@ -3,6 +3,8 @@
 mod api;
 #[cfg(feature = "geometry-client")]
 mod model;
+#[cfg(feature = "geometry-client")]
+mod point_id;
 #[cfg(feature = "geometry-server")]
 mod service;
 #[cfg(feature = "geometry-client")]

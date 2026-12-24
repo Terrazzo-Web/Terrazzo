@@ -1,0 +1,133 @@
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+
+use terrazzo::prelude::*;
+
+use super::super::model::Model;
+use super::super::point_id::PointID;
+use super::point_signal::PointSignal;
+use super::point_signal::PointSignals;
+use super::point_view::PointView;
+
+pub(super) struct CanvasState {
+    model: RefCell<Model>,
+    views: RefCell<BTreeMap<PointID, XSignal<PointView>>>,
+    pub(super) points: XSignal<PointSignals>,
+}
+
+impl CanvasState {
+    pub(super) fn new() -> Self {
+        Self {
+            model: RefCell::new(Model::default()),
+            views: RefCell::new(BTreeMap::new()),
+            points: XSignal::new("geometry-points", Vec::new()),
+        }
+    }
+
+    pub(super) fn update(&self, action: impl FnOnce(&mut Model)) {
+        let _batch = Batch::use_batch("geometry-points");
+        let mut model = self.model.borrow_mut();
+        action(&mut model);
+        let mut views = self.views.borrow_mut();
+        // Creation and deletion are the only operations that change membership.
+        let membership_changed = model.points.len() != views.len();
+        if membership_changed {
+            views.retain(|id, _| {
+                model
+                    .points
+                    .binary_search_by_key(id, |point| point.id)
+                    .is_ok()
+            });
+        }
+        // Compute the hover radius only for the winning point.
+        let hovered = model
+            .cursor
+            .and_then(|cursor| model.nearest(cursor))
+            .map(|point| (point.id, model.radius(point)));
+        for point in &model.points {
+            let view = PointView {
+                position: point.position,
+                selected: model.selected.contains(&point.id),
+                radius: hovered
+                    .filter(|(id, _)| *id == point.id)
+                    .map_or(0.5, |(_, radius)| radius),
+            };
+            let signal = views
+                .entry(point.id)
+                .or_insert_with(|| XSignal::new("geometry-point", view));
+            signal.update(|old| (*old != view).then_some(view));
+        }
+        if membership_changed {
+            self.points.force(
+                views
+                    .iter()
+                    .map(|(id, view)| PointSignal {
+                        id: *id,
+                        view: view.clone(),
+                    })
+                    .collect::<Vec<_>>(),
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    use super::super::super::model::Position;
+
+    use super::*;
+
+    #[test]
+    fn membership_and_individual_point_notifications_are_independent() {
+        let state = CanvasState::new();
+        let membership_updates = Rc::new(Cell::new(0));
+        let count = membership_updates.clone();
+        let _membership = state
+            .points
+            .add_subscriber(move |_| count.set(count.get() + 1));
+        state.update(|model| model.double_click(Position { x: 20.0, y: 20.0 }));
+        state.update(|model| model.double_click(Position { x: 60.0, y: 20.0 }));
+        assert_eq!(membership_updates.get(), 2);
+
+        let points = state.points.get_value_untracked();
+        let first_updates = Rc::new(Cell::new(0));
+        let second_updates = Rc::new(Cell::new(0));
+        let count = first_updates.clone();
+        let _first = points[0]
+            .view
+            .add_subscriber(move |_| count.set(count.get() + 1));
+        let count = second_updates.clone();
+        let _second = points[1]
+            .view
+            .add_subscriber(move |_| count.set(count.get() + 1));
+
+        state.update(|model| model.pointer_move(Position { x: 24.0, y: 20.0 }, 1));
+        assert_eq!((first_updates.get(), second_updates.get()), (1, 1));
+        state.update(|model| model.pointer_move(Position { x: 25.0, y: 20.0 }, 1));
+        assert_eq!((first_updates.get(), second_updates.get()), (2, 1));
+        state.update(|model| {
+            model.pointer_down(Position { x: 25.0, y: 20.0 }, 1);
+        });
+        state.update(|model| model.pointer_up(Position { x: 45.0, y: 40.0 }, 1));
+        assert_eq!(
+            points[0].view.get_value_untracked().position,
+            Position { x: 40.0, y: 40.0 }
+        );
+        assert_eq!(second_updates.get(), 1);
+        assert_eq!(membership_updates.get(), 2);
+
+        // The first click after a drag is suppressed, then selection updates only its point.
+        state.update(|model| model.click(Position { x: 60.0, y: 20.0 }, false));
+        state.update(|model| model.click(Position { x: 60.0, y: 20.0 }, false));
+        assert!(points[1].view.get_value_untracked().selected);
+        assert_eq!(second_updates.get(), 2);
+        assert_eq!(membership_updates.get(), 2);
+
+        state.update(|model| model.double_click(Position { x: 60.0, y: 20.0 }));
+        assert_eq!(membership_updates.get(), 3);
+        assert_eq!(state.points.get_value_untracked().len(), 1);
+    }
+}

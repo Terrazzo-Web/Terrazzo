@@ -1,3 +1,7 @@
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
 use terrazzo::autoclone;
 use terrazzo::html;
 use terrazzo::prelude::*;
@@ -11,7 +15,9 @@ use web_sys::PointerEvent;
 use super::model::Model;
 use super::model::Position;
 
+use crate::frontend::menu::menu;
 use crate::frontend::remotes::Remote;
+use crate::frontend::remotes_ui::show_remote;
 use crate::tiles::signals::TilePtr;
 
 import_style!(style, "geometry.scss");
@@ -22,8 +28,8 @@ pub fn geometry(tile: TilePtr) -> XElement {
         class = style::GEOMETRY,
         div(
             class = style::HEADER,
-            crate::frontend::menu::menu(tile.clone()),
-            crate::frontend::remotes_ui::show_remote(tile.remote.clone()),
+            menu(tile.clone()),
+            show_remote(tile.remote.clone()),
         ),
         geometry_canvas(tile.remote.clone()),
     )
@@ -38,82 +44,138 @@ fn geometry_canvas(#[signal] remote: Remote) -> XElement {
             diagnostics::warn!(%error, "Failed to load geometry");
         }
     });
-    let model = XSignal::new("geometry-points", Model::default());
+    let state = Rc::new(CanvasState::new());
     tag(
         xmlns = "http://www.w3.org/2000/svg",
         class = style::CANVAS,
         role = "application",
         aria_label = "Geometry canvas",
-        point_nodes(model.clone()),
+        point_nodes(state.points.clone()),
         pointermove = move |event: PointerEvent| {
-            autoclone!(model);
+            autoclone!(state);
             if let Some((_, cursor)) = coordinates(&event) {
-                update(&model, |model| {
-                    model.pointer_move(cursor, event.pointer_id())
-                });
+                state.update(|model| model.pointer_move(cursor, event.pointer_id()));
             }
         },
         pointerdown = move |event: PointerEvent| {
-            autoclone!(model);
+            autoclone!(state);
             if event.button() != 0 || !event.is_primary() {
                 return;
             }
             if let Some((element, cursor)) = coordinates(&event) {
                 let mut capture = false;
-                update(&model, |model| {
-                    capture = model.pointer_down(cursor, event.pointer_id())
-                });
+                state.update(|model| capture = model.pointer_down(cursor, event.pointer_id()));
                 if capture {
                     let _ = element.set_pointer_capture(event.pointer_id());
                 }
             }
         },
         pointerup = move |event: PointerEvent| {
-            autoclone!(model);
+            autoclone!(state);
             if event.button() != 0 {
                 return;
             }
             if let Some((element, cursor)) = coordinates(&event) {
-                update(&model, |model| model.pointer_up(cursor, event.pointer_id()));
+                state.update(|model| model.pointer_up(cursor, event.pointer_id()));
                 let _ = element.release_pointer_capture(event.pointer_id());
             }
         },
         pointercancel = move |event: PointerEvent| {
-            autoclone!(model);
-            update(&model, |model| model.pointer_cancel(event.pointer_id()));
+            autoclone!(state);
+            state.update(|model| model.pointer_cancel(event.pointer_id()));
         },
         lostpointercapture = move |event: PointerEvent| {
-            autoclone!(model);
-            update(&model, |model| model.pointer_cancel(event.pointer_id()));
+            autoclone!(state);
+            state.update(|model| model.pointer_cancel(event.pointer_id()));
         },
         pointerleave = move |_event: PointerEvent| {
-            autoclone!(model);
-            update(&model, Model::pointer_leave);
+            autoclone!(state);
+            state.update(Model::pointer_leave);
         },
         click = move |event: MouseEvent| {
-            autoclone!(model);
+            autoclone!(state);
             event.stop_propagation();
             if let Some((_, cursor)) = coordinates(&event) {
-                update(&model, |model| model.click(cursor, event.shift_key()));
+                state.update(|model| model.click(cursor, event.shift_key()));
             }
         },
         dblclick = move |event: MouseEvent| {
-            autoclone!(model);
+            autoclone!(state);
             event.prevent_default();
             event.stop_propagation();
             if let Some((_, cursor)) = coordinates(&event) {
-                update(&model, |model| model.double_click(cursor));
+                state.update(|model| model.double_click(cursor));
             }
         },
     )
 }
 
-fn update(model: &XSignal<Model>, action: impl FnOnce(&mut Model)) {
-    model.update(|old| {
-        let mut model = old.clone();
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct PointView {
+    position: Position,
+    selected: bool,
+    radius: f64,
+}
+
+type PointSignals = Vec<(u64, XSignal<PointView>)>;
+
+struct CanvasState {
+    model: RefCell<Model>,
+    views: RefCell<BTreeMap<u64, XSignal<PointView>>>,
+    points: XSignal<PointSignals>,
+}
+
+impl CanvasState {
+    fn new() -> Self {
+        Self {
+            model: RefCell::new(Model::default()),
+            views: RefCell::new(BTreeMap::new()),
+            points: XSignal::new("geometry-points", Vec::new()),
+        }
+    }
+
+    fn update(&self, action: impl FnOnce(&mut Model)) {
+        let _batch = Batch::use_batch("geometry-points");
+        let mut model = self.model.borrow_mut();
         action(&mut model);
-        (model != *old).then_some(model)
-    });
+        let mut views = self.views.borrow_mut();
+        // Creation and deletion are the only operations that change membership.
+        let membership_changed = model.points.len() != views.len();
+        if membership_changed {
+            views.retain(|id, _| {
+                model
+                    .points
+                    .binary_search_by_key(id, |point| point.id)
+                    .is_ok()
+            });
+        }
+        // Compute the hover radius only for the winning point.
+        let hovered = model
+            .cursor
+            .and_then(|cursor| model.nearest(cursor))
+            .map(|point| (point.id, model.radius(point)));
+        for point in &model.points {
+            let view = PointView {
+                position: point.position,
+                selected: model.selected.contains(&point.id),
+                radius: hovered
+                    .filter(|(id, _)| *id == point.id)
+                    .map_or(0.5, |(_, radius)| radius),
+            };
+            let signal = views
+                .entry(point.id)
+                .or_insert_with(|| XSignal::new("geometry-point", view));
+            signal.update(|old| (*old != view).then_some(view));
+        }
+        if membership_changed {
+            self.points.force(
+                views
+                    .iter()
+                    .map(|(id, view)| (*id, view.clone()))
+                    .collect::<Vec<_>>(),
+            );
+        }
+    }
 }
 
 fn coordinates(event: &MouseEvent) -> Option<(Element, Position)> {
@@ -129,45 +191,97 @@ fn coordinates(event: &MouseEvent) -> Option<(Element, Position)> {
 
 #[template(tag = g)]
 #[html]
-fn point_nodes(#[signal] model: Model) -> XElement {
-    let nodes = model
-        .points
+fn point_nodes(#[signal] points: PointSignals) -> XElement {
+    let nodes = points
         .iter()
-        .map(|point| {
-            let selected = model.selected.contains(&point.id);
-            let color = if selected { "#2563eb" } else { "currentColor" };
-            g(
-                xmlns = "http://www.w3.org/2000/svg",
-                key = format!("point-{}", point.id),
-                class = if selected {
-                    "geometry-point selected"
-                } else {
-                    "geometry-point"
-                },
-                if selected {
-                    Some(circle(
-                        xmlns = "http://www.w3.org/2000/svg",
-                        class = "selection-ring",
-                        cx = point.position.x.to_string(),
-                        cy = point.position.y.to_string(),
-                        r = "6",
-                        fill = "none",
-                        stroke = color,
-                        stroke_width = "1.5",
-                    ))
-                } else {
-                    None
-                }..,
-                circle(
-                    xmlns = "http://www.w3.org/2000/svg",
-                    class = "point-dot",
-                    cx = point.position.x.to_string(),
-                    cy = point.position.y.to_string(),
-                    r = model.radius(point).to_string(),
-                    fill = color,
-                ),
-            )
-        })
+        .map(|(id, view)| point_node(*id, view.clone()))
         .collect::<Vec<_>>();
     tag(xmlns = "http://www.w3.org/2000/svg", nodes..)
+}
+
+#[template(tag = g, key = format!("point-{id}"))]
+#[html]
+fn point_node(id: u64, #[signal] view: PointView) -> XElement {
+    let _ = id;
+    tag(
+        xmlns = "http://www.w3.org/2000/svg",
+        class = style::POINT,
+        class = view.selected.then_some(style::SELECTED),
+        if view.selected {
+            Some(circle(
+                xmlns = "http://www.w3.org/2000/svg",
+                class = style::SELECTION_RING,
+                cx = view.position.x.to_string(),
+                cy = view.position.y.to_string(),
+                r = "6",
+            ))
+        } else {
+            None
+        }..,
+        circle(
+            xmlns = "http://www.w3.org/2000/svg",
+            class = style::POINT_DOT,
+            cx = view.position.x.to_string(),
+            cy = view.position.y.to_string(),
+            r = view.radius.to_string(),
+        ),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use super::*;
+
+    #[test]
+    fn membership_and_individual_point_notifications_are_independent() {
+        let state = CanvasState::new();
+        let membership_updates = Rc::new(Cell::new(0));
+        let count = membership_updates.clone();
+        let _membership = state
+            .points
+            .add_subscriber(move |_| count.set(count.get() + 1));
+        state.update(|model| model.double_click(Position { x: 20.0, y: 20.0 }));
+        state.update(|model| model.double_click(Position { x: 60.0, y: 20.0 }));
+        assert_eq!(membership_updates.get(), 2);
+
+        let points = state.points.get_value_untracked();
+        let first_updates = Rc::new(Cell::new(0));
+        let second_updates = Rc::new(Cell::new(0));
+        let count = first_updates.clone();
+        let _first = points[0]
+            .1
+            .add_subscriber(move |_| count.set(count.get() + 1));
+        let count = second_updates.clone();
+        let _second = points[1]
+            .1
+            .add_subscriber(move |_| count.set(count.get() + 1));
+
+        state.update(|model| model.pointer_move(Position { x: 24.0, y: 20.0 }, 1));
+        assert_eq!((first_updates.get(), second_updates.get()), (1, 1));
+        state.update(|model| model.pointer_move(Position { x: 25.0, y: 20.0 }, 1));
+        assert_eq!((first_updates.get(), second_updates.get()), (2, 1));
+        state.update(|model| {
+            model.pointer_down(Position { x: 25.0, y: 20.0 }, 1);
+        });
+        state.update(|model| model.pointer_up(Position { x: 45.0, y: 40.0 }, 1));
+        assert_eq!(
+            points[0].1.get_value_untracked().position,
+            Position { x: 40.0, y: 40.0 }
+        );
+        assert_eq!(second_updates.get(), 1);
+        assert_eq!(membership_updates.get(), 2);
+
+        // The first click after a drag is suppressed, then selection updates only its point.
+        state.update(|model| model.click(Position { x: 60.0, y: 20.0 }, false));
+        state.update(|model| model.click(Position { x: 60.0, y: 20.0 }, false));
+        assert!(points[1].1.get_value_untracked().selected);
+        assert_eq!(second_updates.get(), 2);
+        assert_eq!(membership_updates.get(), 2);
+
+        state.update(|model| model.double_click(Position { x: 60.0, y: 20.0 }));
+        assert_eq!(membership_updates.get(), 3);
+        assert_eq!(state.points.get_value_untracked().len(), 1);
+    }
 }

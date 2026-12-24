@@ -25,3 +25,17 @@ svg.canvas {
 svg.canvas g {
     pointer-events: none;
 }
+
+g.point.selected {
+    color: #2563eb;
+}
+
+circle.selection-ring {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+}
+
+circle.point-dot {
+    fill: currentColor;
+}

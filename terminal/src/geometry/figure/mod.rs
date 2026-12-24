@@ -1,10 +1,13 @@
 //! Independently identified figures, defined by references to shared points.
+use std::any::Any;
 use std::collections::BTreeMap;
 use std::fmt::Debug;
 
 use terrazzo::prelude::XElement;
 
 use self::figure_id::FigureID;
+use super::intersection::IntersectionResult;
+use super::intersection::PointCoordinates;
 use super::model::Point;
 use super::point_id::PointID;
 
@@ -26,7 +29,7 @@ pub struct CanvasBounds {
 
 /// Object-safe contract for the heterogeneous, creation-ordered figure collection.
 /// No type enumeration is required when adding another kind of figure.
-pub trait Figure: Debug {
+pub trait Figure: Any + Debug {
     fn id(&self) -> FigureID;
 
     /// Dependencies for pair filtering, redraw, and cascading point deletion.
@@ -34,6 +37,17 @@ pub trait Figure: Debug {
 
     /// Display/grouping label, for example "Line", "Segment", "Circle", or "Rectangle".
     fn kind(&self) -> &'static str;
+
+    /// Fixed output capacity for this ordered pair of figure types. This must not
+    /// depend on point positions or on how many intersections currently exist.
+    fn intersection_slot_count(&self, other: &dyn Figure) -> usize;
+
+    /// Always called on the lower-ID figure, with the higher-ID figure as other.
+    /// The output has intersection_slot_count(other) entries. Missing solutions
+    /// occupy None slots; each slot denotes the same branch throughout a drag.
+    /// Missing input coordinates propagate to unavailable output slots.
+    /// Any enables concrete-type dispatch without a central figure-kind enum.
+    fn intersection(&self, other: &dyn Figure, points: &PointCoordinates) -> IntersectionResult;
 
     /// Optional role information shown in the figure's pane row.
     fn details(&self, _points: &PointLookup) -> Option<String> {

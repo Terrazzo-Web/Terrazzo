@@ -1,6 +1,8 @@
 //! In-memory point interactions. Coordinates and distances are CSS pixels.
 use std::collections::BTreeSet;
 
+use super::computed_point::PointAvailability;
+use super::computed_point::PointSource;
 use super::point_id::PointID;
 use super::selection_rectangle::SelectionRectangle;
 
@@ -18,8 +20,14 @@ impl Position {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Point {
+    /// Stable document handle. For an intersection point, the logical identity
+    /// is source's IntersectionID; CanvasState indexes it to this handle uniquely.
     pub id: PointID,
+    /// Last valid coordinate. Missing derived coordinates freeze this cache
+    /// during dragging; they are never substituted into intersection inputs.
     pub position: Position,
+    pub source: PointSource,
+    pub availability: PointAvailability,
     /// None means no label; empty input will be normalized to None by the editor.
     pub name: Option<String>,
 }
@@ -88,6 +96,8 @@ impl Model {
                 id: self.next_id,
                 position: cursor,
                 name: None,
+                source: PointSource::Free,
+                availability: PointAvailability::Available,
             });
         }
         self.cursor = Some(cursor);

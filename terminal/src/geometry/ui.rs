@@ -28,6 +28,7 @@ use super::point_id::PointID;
 mod actions;
 mod canvas_state;
 mod figure_view;
+mod intersection_signal;
 mod point_signal;
 mod point_view;
 mod selection_rectangle;

@@ -5,16 +5,23 @@ use std::collections::BTreeSet;
 
 use terrazzo::prelude::*;
 
+use super::super::computed_point::ComputationPhase;
+use super::super::computed_point::IntersectionPreview;
+use super::super::dependency_graph::DependencyGraph;
 use super::super::figure::CanvasBounds;
 use super::super::figure::Figure;
 use super::super::figure::PointLookup;
 use super::super::figure::figure_id::FigureID;
 use super::super::figure::point_label;
+use super::super::intersection::FigurePair;
+use super::super::intersection::IntersectionID;
 use super::super::model::Model;
+use super::super::model::Position;
 use super::super::point_id::PointID;
 use super::super::selection_rectangle::SelectionRectangle;
 use super::figure_view::FigureRow;
 use super::figure_view::FigureSignal;
+use super::intersection_signal::IntersectionSignals;
 use super::point_signal::PointSignal;
 use super::point_signal::PointSignals;
 use super::point_view::PointView;
@@ -24,6 +31,27 @@ pub(super) struct CanvasState {
     /// All instances in drawing order, independent of selection and pane lifetime.
     figures: RefCell<Vec<Box<dyn Figure>>>,
     next_figure_id: Cell<FigureID>,
+    // Computed-point schema. Binding these signals and maintaining the indexes
+    // is deferred to the implementation phase.
+    /// Free positions are sources; derived positions come from a pair result's
+    /// fixed slot. None propagates missing dependencies instead of stale geometry.
+    coordinate_signals: RefCell<BTreeMap<PointID, XSignal<Option<Position>>>>,
+    /// A pair remains subscribed while it is previewed OR has materialized points,
+    /// even if its figures are no longer associated with the current selection.
+    intersections: RefCell<BTreeMap<FigurePair, IntersectionSignals>>,
+    /// Enforces one materialized point per (lower figure, higher figure, slot).
+    derived_points: RefCell<BTreeMap<IntersectionID, PointID>>,
+    dependencies: RefCell<DependencyGraph>,
+    /// Currently missing materialized points, not all points ever missing during
+    /// this drag. Recovery removes an entry before the drag-end deletion pass.
+    pending_invalid_points: RefCell<BTreeSet<PointID>>,
+    pub(super) computation_phase: XSignal<ComputationPhase>,
+    /// Ascending IDs of figures whose EVERY direct defining point is selected.
+    /// This differs from the existing two-point pane's exact-pair filter.
+    pub(super) associated_figures: XSignal<Vec<FigureID>>,
+    /// All available slots for unordered pairs of associated figures. Previews
+    /// render as active, but become document points only when clicked.
+    pub(super) intersection_previews: XSignal<Vec<IntersectionPreview>>,
     lookup: RefCell<PointLookup>,
     bounds: Cell<CanvasBounds>,
     views: RefCell<BTreeMap<PointID, XSignal<PointView>>>,
@@ -42,6 +70,14 @@ impl CanvasState {
             model: RefCell::new(Model::default()),
             figures: RefCell::new(Vec::new()),
             next_figure_id: Cell::new(FigureID::default()),
+            coordinate_signals: RefCell::new(BTreeMap::new()),
+            intersections: RefCell::new(BTreeMap::new()),
+            derived_points: RefCell::new(BTreeMap::new()),
+            dependencies: RefCell::new(DependencyGraph::default()),
+            pending_invalid_points: RefCell::new(BTreeSet::new()),
+            computation_phase: XSignal::new("geometry-computation-phase", ComputationPhase::Stable),
+            associated_figures: XSignal::new("geometry-associated-figures", Vec::new()),
+            intersection_previews: XSignal::new("geometry-intersection-previews", Vec::new()),
             lookup: RefCell::new(BTreeMap::new()),
             bounds: Cell::new(CanvasBounds::default()),
             views: RefCell::new(BTreeMap::new()),
@@ -159,6 +195,8 @@ impl CanvasState {
             }
             let view = PointView {
                 position: point.position,
+                source: point.source,
+                availability: point.availability,
                 name: point.name.clone(),
                 selected: model.selected.contains(&point.id),
                 active: rectangle.is_some_and(|rectangle| rectangle.contains(point.position)),
@@ -258,7 +296,6 @@ mod tests {
     use std::rc::Rc;
     use std::sync::Mutex;
 
-    use super::super::super::model::Position;
     use super::*;
 
     // Signal batches model the single browser UI thread and share global state.

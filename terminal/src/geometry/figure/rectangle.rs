@@ -79,6 +79,8 @@ mod tests {
                     id: a,
                     position: p(10.0, 20.0),
                     name: None,
+                    source: Default::default(),
+                    availability: Default::default(),
                 },
             ),
             (
@@ -87,6 +89,8 @@ mod tests {
                     id: b,
                     position: p(40.0, 60.0),
                     name: None,
+                    source: Default::default(),
+                    availability: Default::default(),
                 },
             ),
         ]);

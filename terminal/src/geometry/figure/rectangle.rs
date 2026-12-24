@@ -5,6 +5,9 @@ use super::CanvasBounds;
 use super::Figure;
 use super::PointLookup;
 use super::figure_id::FigureID;
+use crate::geometry::intersection::PointCoordinates;
+use crate::geometry::intersection::geometry::IntersectionPart;
+use crate::geometry::intersection::geometry::rectangle_parts;
 use crate::geometry::model::Position;
 use crate::geometry::point_id::PointID;
 use crate::geometry::ui::style;
@@ -38,6 +41,10 @@ impl Figure for Rectangle {
     }
     fn kind(&self) -> &'static str {
         "Rectangle"
+    }
+
+    fn intersection_parts(&self, points: &PointCoordinates) -> Vec<IntersectionPart> {
+        rectangle_parts(self.points, points)
     }
 
     #[html]

@@ -16,10 +16,13 @@ use web_sys::SvgElement;
 use self::actions::actions_panel;
 use self::canvas_state::CanvasState;
 use self::figure_view::FigureSignal;
+use self::intersections::intersection_nodes;
 use self::point_signal::PointSignals;
 use self::point_view::PointView;
 use self::selection_rectangle::selection_rectangle;
 use self::viewport::Viewport;
+use super::computed_point::PointAvailability;
+use super::computed_point::PointSource;
 use super::figure::figure_id::FigureID;
 use super::model::Model;
 use super::model::Position;
@@ -29,6 +32,7 @@ mod actions;
 mod canvas_state;
 mod figure_view;
 mod intersection_signal;
+mod intersections;
 mod point_signal;
 mod point_view;
 mod selection_rectangle;
@@ -106,6 +110,7 @@ fn geometry_canvas(state: Rc<CanvasState>) -> XElement {
         tabindex = "0",
         figure_nodes(state.clone(), state.figure_nodes.clone()),
         selection_rectangle(state.rectangle.clone()),
+        intersection_nodes(state.intersection_previews.clone()),
         point_nodes(state.points.clone()),
         after_render = move |element| {
             autoclone!(viewport, state);
@@ -177,7 +182,7 @@ fn geometry_canvas(state: Rc<CanvasState>) -> XElement {
             autoclone!(state);
             event.stop_propagation();
             if let Some((_, cursor)) = coordinates(&event) {
-                state.update(|model| model.click(cursor, event.shift_key()));
+                state.click(cursor, event.shift_key());
             }
         },
         dblclick = move |event: MouseEvent| {
@@ -219,6 +224,8 @@ fn point_node(id: PointID, #[signal] view: PointView) -> XElement {
     tag(
         xmlns = "http://www.w3.org/2000/svg",
         class = style::POINT,
+        class = matches!(view.source, PointSource::Intersection(_)).then_some(style::DERIVED),
+        class = (view.availability == PointAvailability::Missing).then_some(style::MISSING),
         class = view.selected.then_some(style::SELECTED),
         class = view.active.then_some(style::ACTIVE),
         if view.active {

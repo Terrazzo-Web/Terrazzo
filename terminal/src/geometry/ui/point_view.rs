@@ -5,7 +5,7 @@ use super::super::model::Position;
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct PointView {
     pub(super) position: Position,
-    /// Determines draggability (Free only); interaction wiring is deferred.
+    /// Determines draggability: only free points can be moved directly.
     pub(super) source: PointSource,
     pub(super) availability: PointAvailability,
     pub(super) name: Option<String>,

@@ -13,7 +13,7 @@ pub struct Position {
 }
 
 impl Position {
-    fn distance(self, other: Self) -> f64 {
+    pub(super) fn distance(self, other: Self) -> f64 {
         (self.x - other.x).hypot(self.y - other.y)
     }
 }
@@ -39,6 +39,7 @@ struct Drag {
     start: Position,
     offset: Position,
     moved: bool,
+    movable: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -104,7 +105,7 @@ impl Model {
     }
 
     pub fn click(&mut self, cursor: Position, shift: bool) {
-        if std::mem::take(&mut self.suppress_click) {
+        if self.take_suppressed_click() {
             return;
         }
         let Some(id) = self.nearest(cursor).map(|point| point.id) else {
@@ -137,6 +138,36 @@ impl Model {
         self.rectangle = None;
     }
 
+    pub fn take_suppressed_click(&mut self) -> bool {
+        std::mem::take(&mut self.suppress_click)
+    }
+
+    pub fn point_dragging(&self) -> bool {
+        self.drag.as_ref().is_some_and(|drag| drag.movable)
+    }
+
+    pub fn add_derived(
+        &mut self,
+        source: super::intersection::IntersectionID,
+        position: Position,
+        shift: bool,
+    ) -> PointID {
+        self.next_id = self.next_id.next();
+        let id = self.next_id;
+        self.points.push(Point {
+            id,
+            position,
+            source: PointSource::Intersection(source),
+            availability: PointAvailability::Available,
+            name: None,
+        });
+        if !shift {
+            self.selected.clear();
+        }
+        self.selected.insert(id);
+        id
+    }
+
     pub fn pointer_down(&mut self, cursor: Position, pointer: i32, shift: bool) -> bool {
         if self.drag.is_some() || self.rectangle.is_some() {
             return false;
@@ -151,6 +182,7 @@ impl Model {
                 y: point.position.y - cursor.y,
             },
             moved: false,
+            movable: point.source == PointSource::Free,
         });
         if self.drag.is_none() {
             self.rectangle = Some(RectangleDrag {
@@ -188,6 +220,7 @@ impl Model {
             }
             drag.moved |= drag.start.distance(cursor) >= 3.0;
             if drag.moved
+                && drag.movable
                 && let Some(point) = self.points.iter_mut().find(|point| point.id == drag.id)
             {
                 point.position = Position {

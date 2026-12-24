@@ -1,4 +1,5 @@
 //! Stable identities and fixed-slot outputs for figure-pair intersections.
+pub mod geometry;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -7,8 +8,7 @@ use super::model::Position;
 use super::point_id::PointID;
 
 /// Canonical pair of distinct figures: `first < second` by FigureID.
-/// The future constructor must sort the IDs and reject a self-pair. Keeping the
-/// fields private prevents callers from constructing a reversed pair.
+/// Construction sorts the IDs and rejects a self-pair.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FigurePair {
     first: FigureID,
@@ -43,3 +43,47 @@ pub struct IntersectionResult {
 /// even while its cached position remains on screen during a drag. Calculations
 /// must not accidentally use that cached position as an available dependency.
 pub type PointCoordinates = BTreeMap<PointID, Option<Position>>;
+
+impl FigurePair {
+    pub fn new(a: FigureID, b: FigureID) -> Option<Self> {
+        (a != b).then_some(Self {
+            first: a.min(b),
+            second: a.max(b),
+        })
+    }
+
+    pub fn first(self) -> FigureID {
+        self.first
+    }
+    pub fn second(self) -> FigureID {
+        self.second
+    }
+    pub fn contains(self, id: FigureID) -> bool {
+        self.first == id || self.second == id
+    }
+}
+
+impl IntersectionIndex {
+    pub const fn new(index: usize) -> Self {
+        Self(index)
+    }
+    pub const fn get(self) -> usize {
+        self.0
+    }
+}
+
+impl std::fmt::Display for IntersectionID {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{}-{}-{}",
+            self.figures.first, self.figures.second, self.index.0
+        )
+    }
+}
+
+impl IntersectionResult {
+    pub fn at(&self, index: IntersectionIndex) -> Option<Position> {
+        self.slots.get(index.get()).copied().flatten()
+    }
+}

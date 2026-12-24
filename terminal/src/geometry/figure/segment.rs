@@ -5,6 +5,9 @@ use super::CanvasBounds;
 use super::Figure;
 use super::PointLookup;
 use super::figure_id::FigureID;
+use crate::geometry::intersection::PointCoordinates;
+use crate::geometry::intersection::geometry::IntersectionPart;
+use crate::geometry::intersection::geometry::linear_part;
 use crate::geometry::point_id::PointID;
 use crate::geometry::ui::style;
 
@@ -24,6 +27,10 @@ impl Figure for Segment {
     }
     fn kind(&self) -> &'static str {
         "Segment"
+    }
+
+    fn intersection_parts(&self, points: &PointCoordinates) -> Vec<IntersectionPart> {
+        vec![linear_part(self.endpoints, points, true)]
     }
 
     #[html]

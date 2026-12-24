@@ -236,3 +236,29 @@ text.point-label {
     pointer-events: none;
     vector-effect: non-scaling-stroke;
 }
+
+g.intersection-preview {
+    pointer-events: none;
+    color: #38bdf8;
+}
+
+circle.preview-ring {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1;
+    stroke-dasharray: 2 2;
+}
+
+circle.preview-dot {
+    fill: currentColor;
+}
+
+g.point.derived > circle.point-dot {
+    fill: var(--background-color);
+    stroke: currentColor;
+    stroke-width: 0.75;
+}
+
+g.point.missing {
+    opacity: 0.45;
+}

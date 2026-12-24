@@ -7,6 +7,7 @@ use terrazzo::prelude::*;
 
 use super::super::computed_point::ComputationPhase;
 use super::super::computed_point::IntersectionPreview;
+use super::super::computed_point::PointAvailability;
 use super::super::dependency_graph::DependencyGraph;
 use super::super::figure::CanvasBounds;
 use super::super::figure::Figure;
@@ -26,13 +27,13 @@ use super::point_signal::PointSignal;
 use super::point_signal::PointSignals;
 use super::point_view::PointView;
 
+mod computations;
+
 pub(super) struct CanvasState {
     model: RefCell<Model>,
     /// All instances in drawing order, independent of selection and pane lifetime.
     figures: RefCell<Vec<Box<dyn Figure>>>,
     next_figure_id: Cell<FigureID>,
-    // Computed-point schema. Binding these signals and maintaining the indexes
-    // is deferred to the implementation phase.
     /// Free positions are sources; derived positions come from a pair result's
     /// fixed slot. None propagates missing dependencies instead of stale geometry.
     coordinate_signals: RefCell<BTreeMap<PointID, XSignal<Option<Position>>>>,
@@ -92,9 +93,14 @@ impl CanvasState {
     }
 
     pub(super) fn update(&self, action: impl FnOnce(&mut Model)) {
+        {
+            action(&mut self.model.borrow_mut());
+        }
+        // Propagate the coordinate DAG before committing render snapshots. No
+        // model borrow or render batch may span the reactive calculations.
+        self.refresh_computations();
         let _batch = Batch::use_batch("geometry-points");
-        let mut model = self.model.borrow_mut();
-        action(&mut model);
+        let model = self.model.borrow();
         self.sync(&model, false);
     }
 
@@ -223,10 +229,11 @@ impl CanvasState {
         let selected = model.selected.iter().copied().collect::<Vec<_>>();
         let selection_changed = self.selection.get_value_untracked() != selected;
         let can_create = match selected.as_slice() {
-            [a, b] => lookup
-                .get(a)
-                .zip(lookup.get(b))
-                .is_some_and(|(a, b)| a.position != b.position),
+            [a, b] => lookup.get(a).zip(lookup.get(b)).is_some_and(|(a, b)| {
+                a.position != b.position
+                    && a.availability == PointAvailability::Available
+                    && b.availability == PointAvailability::Available
+            }),
             _ => false,
         };
         self.can_create.set(can_create);
@@ -640,5 +647,181 @@ mod tests {
         select(&state, &[1]);
         state.update(Model::delete_selected);
         assert!(state.figures.borrow().is_empty());
+    }
+    #[test]
+    fn derived_generations_recover_during_drag_and_cascade_on_release() {
+        use crate::geometry::computed_point::PointAvailability;
+        let _lock = SIGNAL_TESTS.lock().unwrap();
+        let state = CanvasState::new();
+        for (x, y) in [
+            (0., 100.),
+            (400., 100.),
+            (200., 100.),
+            (200., 200.),
+            (350., 300.),
+            (50., 400.),
+        ] {
+            state.update(|model| model.double_click(Position { x, y }));
+        }
+        select(&state, &[1, 2]);
+        state.create_figure(|id, points| {
+            Box::new(crate::geometry::figure::line::Line { id, points })
+        });
+        select(&state, &[3, 4]);
+        state.create_figure(|id, points| {
+            Box::new(crate::geometry::figure::circle::Circle { id, points })
+        });
+        select(&state, &[1, 2, 3]);
+        assert_eq!(state.associated_figures.get_value_untracked().len(), 1);
+        assert!(state.intersection_previews.get_value_untracked().is_empty());
+        select(&state, &[1, 2, 3, 4]);
+        let preview = state
+            .intersection_previews
+            .get_value_untracked()
+            .into_iter()
+            .find(|p| p.position.x == 100.)
+            .unwrap();
+        let p = state.materialize(preview.id, false).unwrap();
+        assert_eq!(p, PointID::new(7));
+        assert_eq!(state.materialize(preview.id, false), Some(p));
+        select(&state, &[7, 5]);
+        state.create_figure(|id, points| {
+            Box::new(crate::geometry::figure::line::Line { id, points })
+        });
+        select(&state, &[3, 4]);
+        state.create_figure(|id, points| {
+            Box::new(crate::geometry::figure::line::Line { id, points })
+        });
+        select(&state, &[1, 2, 3, 4, 5, 6, 7]);
+        let preview = state
+            .intersection_previews
+            .get_value_untracked()
+            .into_iter()
+            .find(|p| {
+                p.id.figures.first() == FigureID::default().next().next().next()
+                    && p.id.figures.second() == FigureID::default().next().next().next().next()
+            })
+            .unwrap();
+        let q = state.materialize(preview.id, false).unwrap();
+        assert_eq!(q, PointID::new(8));
+        select(&state, &[8, 6]);
+        assert!(state.create_figure(segment));
+        // Derived points refuse dragging.
+        let position = state
+            .model
+            .borrow()
+            .points
+            .iter()
+            .find(|v| v.id == p)
+            .unwrap()
+            .position;
+        state.update(|m| {
+            m.pointer_down(position, 1, false);
+        });
+        state.update(|m| m.pointer_up(Position { x: 150., y: 150. }, 1));
+        assert_eq!(
+            state
+                .model
+                .borrow()
+                .points
+                .iter()
+                .find(|v| v.id == p)
+                .unwrap()
+                .position,
+            position
+        );
+        state.update(|m| {
+            m.pointer_down(Position { x: 0., y: 100. }, 2, false);
+        });
+        state.update(|m| m.pointer_move(Position { x: 0., y: 400. }, 2));
+        for id in [p, q] {
+            assert_eq!(
+                state
+                    .model
+                    .borrow()
+                    .points
+                    .iter()
+                    .find(|v| v.id == id)
+                    .unwrap()
+                    .availability,
+                PointAvailability::Missing
+            );
+            assert_eq!(
+                state.coordinate_signals.borrow()[&id].get_value_untracked(),
+                None
+            );
+        }
+        assert_eq!(state.figures.borrow().len(), 5);
+        state.update(|m| m.pointer_move(Position { x: 0., y: 100. }, 2));
+        assert!(state.pending_invalid_points.borrow().is_empty());
+        assert_eq!(state.model.borrow().points.len(), 8);
+        state.update(|m| m.pointer_move(Position { x: 0., y: 400. }, 2));
+        state.update(|m| m.pointer_up(Position { x: 0., y: 400. }, 2));
+        assert_eq!(state.model.borrow().points.len(), 6);
+        assert_eq!(
+            state
+                .figures
+                .borrow()
+                .iter()
+                .map(|f| f.id())
+                .collect::<Vec<_>>(),
+            vec![
+                FigureID::default().next(),
+                FigureID::default().next().next(),
+                FigureID::default().next().next().next().next()
+            ]
+        );
+        assert!(state.derived_points.borrow().is_empty());
+    }
+    #[test]
+    fn figures_accept_derived_pairs_and_hidden_sources_stay_reactive() {
+        let _lock = SIGNAL_TESTS.lock().unwrap();
+        let state = CanvasState::new();
+        for (x, y) in [(0., 100.), (400., 100.), (200., 100.), (200., 200.)] {
+            state.update(|m| m.double_click(Position { x, y }));
+        }
+        select(&state, &[1, 2]);
+        state.create_figure(|id, points| {
+            Box::new(crate::geometry::figure::line::Line { id, points })
+        });
+        select(&state, &[3, 4]);
+        state.create_figure(|id, points| {
+            Box::new(crate::geometry::figure::circle::Circle { id, points })
+        });
+        let circle = state.figures.borrow()[1].id();
+        select(&state, &[1, 2, 3, 4]);
+        let previews = state.intersection_previews.get_value_untracked();
+        assert_eq!(previews.len(), 2);
+        state.click(previews[0].position, false);
+        state.materialize(previews[1].id, true).unwrap();
+        assert_eq!(state.model.borrow().points.len(), 6);
+        for factory in [
+            segment as fn(FigureID, [PointID; 2]) -> Box<dyn Figure>,
+            |id, points| Box::new(crate::geometry::figure::line::Line { id, points }),
+            |id, points| Box::new(crate::geometry::figure::circle::Circle { id, points }),
+            |id, points| Box::new(crate::geometry::figure::rectangle::Rectangle { id, points }),
+        ] {
+            assert!(state.create_figure(factory));
+        }
+        select(&state, &[]);
+        let source = state.coordinate_signals.borrow()[&PointID::new(4)].clone();
+        let derived = state.coordinate_signals.borrow()[&PointID::new(5)].clone();
+        let before = derived.get_value_untracked().unwrap();
+        source.force(Some(Position { x: 200., y: 250. }));
+        assert_ne!(derived.get_value_untracked().unwrap(), before);
+        // Normal model updates publish sources and refresh every rendered figure.
+        state.update(|m| m.points[3].position.y = 250.);
+        assert_ne!(state.model.borrow().points[4].position, before);
+        assert_eq!(state.figures.borrow().len(), 6);
+        state.delete_figure(circle);
+        assert_eq!(state.model.borrow().points.len(), 4);
+        assert_eq!(state.figures.borrow().len(), 1);
+        assert!(
+            state
+                .coordinate_signals
+                .borrow()
+                .keys()
+                .all(|id| *id < PointID::new(5))
+        );
     }
 }

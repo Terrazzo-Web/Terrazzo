@@ -6,6 +6,9 @@ use super::Figure;
 use super::PointLookup;
 use super::figure_id::FigureID;
 use super::point_label;
+use crate::geometry::intersection::PointCoordinates;
+use crate::geometry::intersection::geometry::IntersectionPart;
+use crate::geometry::intersection::geometry::circle_part;
 use crate::geometry::model::Position;
 use crate::geometry::point_id::PointID;
 use crate::geometry::ui::style;
@@ -43,6 +46,10 @@ impl Figure for Circle {
             point_label(points, self.points[0]),
             point_label(points, self.points[1])
         ))
+    }
+
+    fn intersection_parts(&self, points: &PointCoordinates) -> Vec<IntersectionPart> {
+        vec![circle_part(self.points, points)]
     }
 
     #[html]

@@ -1,5 +1,12 @@
+use terrazzo::html;
+use terrazzo::prelude::*;
+
+use super::CanvasBounds;
+use super::Figure;
+use super::PointLookup;
 use super::figure_id::FigureID;
 use crate::geometry::point_id::PointID;
+use crate::geometry::ui::style;
 
 /// The bounded segment between two endpoints.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -7,14 +14,6 @@ pub struct Segment {
     pub id: FigureID,
     pub endpoints: [PointID; 2],
 }
-
-use terrazzo::html;
-use terrazzo::prelude::*;
-
-use super::CanvasBounds;
-use super::Figure;
-use super::PointLookup;
-use crate::geometry::ui::style;
 
 impl Figure for Segment {
     fn id(&self) -> FigureID {

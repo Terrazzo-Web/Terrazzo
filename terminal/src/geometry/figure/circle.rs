@@ -1,5 +1,14 @@
+use terrazzo::html;
+use terrazzo::prelude::*;
+
+use super::CanvasBounds;
+use super::Figure;
+use super::PointLookup;
 use super::figure_id::FigureID;
+use super::point_label;
+use crate::geometry::model::Position;
 use crate::geometry::point_id::PointID;
+use crate::geometry::ui::style;
 
 /// A circle whose radius is derived from its defining points' positions.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -9,16 +18,6 @@ pub struct Circle {
     /// The order is stored with the figure, independently of current selection.
     pub points: [PointID; 2],
 }
-
-use terrazzo::html;
-use terrazzo::prelude::*;
-
-use super::CanvasBounds;
-use super::Figure;
-use super::PointLookup;
-use super::point_label;
-use crate::geometry::model::Position;
-use crate::geometry::ui::style;
 
 impl Circle {
     fn geometry(&self, points: &PointLookup) -> Option<(Position, f64)> {

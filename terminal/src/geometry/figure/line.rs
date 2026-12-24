@@ -1,5 +1,13 @@
+use terrazzo::html;
+use terrazzo::prelude::*;
+
+use super::CanvasBounds;
+use super::Figure;
+use super::PointLookup;
 use super::figure_id::FigureID;
+use crate::geometry::model::Position;
 use crate::geometry::point_id::PointID;
+use crate::geometry::ui::style;
 
 /// The infinite supporting line through two points.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -7,15 +15,6 @@ pub struct Line {
     pub id: FigureID,
     pub points: [PointID; 2],
 }
-
-use terrazzo::html;
-use terrazzo::prelude::*;
-
-use super::CanvasBounds;
-use super::Figure;
-use super::PointLookup;
-use crate::geometry::model::Position;
-use crate::geometry::ui::style;
 
 impl Figure for Line {
     fn id(&self) -> FigureID {

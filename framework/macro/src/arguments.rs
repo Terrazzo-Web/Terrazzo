@@ -36,7 +36,9 @@ impl MacroArgs {
 
 fn well_known_tags() -> HashSet<syn::Ident> {
     [
+        // Template root tag.
         ["tag"].as_slice(),
+        // HTML tags.
         &["a", "abbr", "address", "area", "article", "aside", "audio"],
         &["b", "base", "bdi", "bdo", "blockquote", "body", "br"],
         &["button", "canvas", "caption", "cite", "code", "col"],
@@ -50,10 +52,12 @@ fn well_known_tags() -> HashSet<syn::Ident> {
         &["optgroup", "option", "output", "p", "param", "picture"],
         &["pre", "progress", "q", "rp", "rt", "ruby", "s", "samp"],
         &["script", "section", "select", "small", "source", "span"],
-        &["strong", "style", "sub", "summary", "sup", "svg", "table"],
+        &["strong", "style", "sub", "summary", "sup", "table"],
         &["tbody", "td", "template", "textarea", "tfoot", "th"],
         &["thead", "time", "title", "tr", "track", "u", "ul", "var"],
         &["video", "wbr"],
+        // SVG tags.
+        &["circle", "g", "svg"],
     ]
     .into_iter()
     .flatten()

@@ -110,6 +110,7 @@ fn geometry_canvas(#[signal] remote: Remote) -> XElement {
     )
 }
 
+// TODO: move PointView, PointSignals, CanvasState to their own terminal/src/geometry/ui/point_view.rs terminal/src/geometry/ui/point_signal.rs terminal/src/geometry/ui/canvas_state.rs. Create a type for the PointSignal that has named fields for the u64 and the XSignal<PointView> and a dedicated type for the struct PointID(u64); Do not make the PointID.0 field pub, implement methods on PointID as a zero-cost abstraction.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct PointView {
     position: Position,

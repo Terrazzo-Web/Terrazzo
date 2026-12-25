@@ -8,6 +8,7 @@ use terrazzo_css::import_style;
 use crate::geometry::state::diagram::Diagram;
 use crate::geometry::state::point::Point;
 use crate::geometry::state::point::PointID;
+use crate::geometry::state::point::Position;
 use crate::geometry::ui::XMLNS_SVG;
 
 use super::FigureID;
@@ -17,8 +18,8 @@ import_style!(style, "segment.scss");
 pub struct Segment {
     id: FigureID,
     diagram: Rc<Diagram>,
-    a: XSignal<Point>,
-    b: XSignal<Point>,
+    a: Point,
+    b: Point,
 }
 
 impl super::Figure for Segment {
@@ -34,27 +35,30 @@ impl super::Figure for Segment {
         &self.diagram
     }
 
-    fn points(&self) -> &[PointID] {
-        &[self.a, self.b].map(|point| point.get_value_untracked().id)
+    fn points(&self) -> Vec<PointID> {
+        vec![self.a.id, self.b.id]
     }
 
     fn render(&self) -> XElement {
-        render(self.a, self.b)
+        render(self.a.position.clone(), self.b.position.clone())
     }
 }
 
 #[template(tag = g)]
 #[html]
-fn render(#[signal] a: Point, #[signal] b: Point) -> XElement {
+fn render(#[signal] a: Option<Position>, #[signal] b: Option<Position>) -> XElement {
+    let (Some(a), Some(b)) = (a, b) else {
+        return tag(xmlns = XMLNS_SVG, class = style::HIDDEN_SEGMENT);
+    };
     tag(
         xmlns = XMLNS_SVG,
+        class = style::SEGMENT,
         line(
             xmlns = XMLNS_SVG,
-            class = style::SEGMENT,
-            x1 = a.position.x.to_string(),
-            y1 = a.position.y.to_string(),
-            x2 = b.position.x.to_string(),
-            y2 = b.position.y.to_string(),
+            x1 = a.x.to_string(),
+            y1 = a.y.to_string(),
+            x2 = b.x.to_string(),
+            y2 = b.y.to_string(),
         ),
     )
 }

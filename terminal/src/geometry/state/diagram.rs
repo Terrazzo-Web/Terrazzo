@@ -6,11 +6,13 @@ use terrazzo::prelude::*;
 use terrazzo::template;
 use terrazzo_css::import_style;
 
-use crate::geometry::state::point::Point;
+use crate::geometry::state::figure::render_figure;
 use crate::geometry::ui::XMLNS_SVG;
 
-use super::figure::Figures;
-use super::point::Points;
+use super::figure::Figure;
+use super::figure::FigureID;
+use super::figures::Figures;
+use super::points::Points;
 
 import_style!(style, "diagram.scss");
 
@@ -21,7 +23,7 @@ pub struct Diagram {
 
 impl Diagram {
     pub fn render(&self) -> XElement {
-        render(self.points, self.figures)
+        render(self.points.clone(), self.figures.clone())
     }
 }
 
@@ -42,8 +44,25 @@ fn render(
             points
                 .borrow()
                 .values()
-                .map(|point| Point::render(point.clone()))
+                .map(|point| point.render())
+                .collect::<Vec<_>>()..,
+        ),
+        g(
+            xmlns = XMLNS_SVG,
+            figures
+                .borrow()
+                .iter()
+                .map(|(id, figure)| render_figure(*id, figure.clone()))
                 .collect::<Vec<_>>()..,
         ),
     )
+}
+
+impl Diagram {
+    pub fn add_figure<F: Figure>(&self, figure: impl FnOnce(FigureID) -> F) {
+        self.figures.update(|figures| {
+            figures.borrow_mut().add(figure);
+            Some(figures.clone())
+        })
+    }
 }

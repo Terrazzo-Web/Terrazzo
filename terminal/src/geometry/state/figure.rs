@@ -1,10 +1,13 @@
 use std::any::Any;
-use std::collections::BTreeMap;
+use std::rc::Rc;
 
-use terrazzo::prelude::XElement;
-use terrazzo::prelude::XSignal;
+use terrazzo::html;
+use terrazzo::prelude::*;
+use terrazzo::template;
+use terrazzo_css::import_style;
 
 use crate::geometry::state::diagram::Diagram;
+use crate::geometry::ui::XMLNS_SVG;
 
 use super::id::IdKind;
 use super::point::PointID;
@@ -12,6 +15,8 @@ use super::point::PointID;
 pub mod circle;
 pub mod line;
 pub mod segment;
+
+import_style!(style, "figure.scss");
 
 pub type FigureID = super::id::ID<dyn Figure>;
 
@@ -26,7 +31,7 @@ pub trait Figure: Any + std::fmt::Debug {
     fn diagram(&self) -> &Diagram;
 
     /// List of points that define the Figure
-    fn points(&self) -> &[PointID];
+    fn points(&self) -> Vec<PointID>;
 
     /// Render from current point positions, clipping to the current viewport.
     fn render(&self) -> XElement;
@@ -38,39 +43,9 @@ impl IdKind for dyn Figure {
     }
 }
 
-pub struct Figures {
-    figures: BTreeMap<FigureID, XSignal<Box<dyn Figure>>>,
-    next_id: FigureID,
-}
-
-impl Figures {
-    pub const fn new() -> Self {
-        Self {
-            figures: BTreeMap::new(),
-            next_id: FigureID::new(),
-        }
-    }
-}
-
-impl Default for Figures {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl Figures {
-    pub fn add<F: Figure>(
-        &mut self,
-        figure: impl FnOnce(FigureID) -> F,
-    ) -> XSignal<Box<dyn Figure>> {
-        let id = self.next_id.next();
-        let figure: XSignal<Box<dyn Figure>> =
-            XSignal::new(format!("Figure:{id}"), Box::new(figure(id)));
-        self.figures.insert(id, figure.clone());
-        return figure;
-    }
-
-    pub fn remove(&mut self, id: FigureID) -> Option<XSignal<Box<dyn Figure>>> {
-        self.figures.remove(&id)
-    }
+#[template(tag = g, key = id.to_string())]
+#[html]
+pub fn render_figure(id: FigureID, #[signal] figure: Rc<dyn Figure>) -> XElement {
+    let _ = id;
+    tag(xmlns = XMLNS_SVG, class = style::FIGURE, figure.render())
 }

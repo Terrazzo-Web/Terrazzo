@@ -43,6 +43,6 @@
         "minimizer-webpack-plugin": "^5.16.2",
         "style-loader": "^4.0.0",
         "webpack": "^5.114.4",
-        "webpack-cli": "^7.3.3"
+        "webpack-cli": "^7.3.4"
     }
 }

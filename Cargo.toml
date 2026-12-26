@@ -98,7 +98,7 @@ axum-server = { version = "0.9.2" }
 base64 = { version = "0.23.1" }
 bitflags = { version = "2.13.2" }
 bytes = { version = "1.12.2" }
-cc = { version = "1.15.0" }
+cc = { version = "1.16.0" }
 clap = { version = "4.6.10", features = ["derive"] }
 cms = { version = "0.2.3" }
 const_format = { version = "0.2.37" }
@@ -117,7 +117,7 @@ hyper = { version = "1.13.1" }
 hyper-util = { version = "0.1.22" }
 include_directory = { version = "0.1.1" }
 instant-acme = { version = "0.8.6" }
-inventory = { version = "0.3.27" }
+inventory = { version = "0.3.29" }
 ipnet = { version = "2.12.3" }
 jiff = { version = "1.1.1" }
 jsonwebtoken = { version = "12.0.0", features = ["aws_lc_rs"] }
@@ -140,8 +140,8 @@ pbkdf2 = { version = "0.13.0" }
 pem = { version = "4.0.1" }
 pin-project = { version = "1.2.0" }
 portpicker = { version = "0.1.1" }
-prettyplease = { version = "0.3.0" }
-proc-macro2 = { version = "1.0.107" }
+prettyplease = { version = "0.3.1" }
+proc-macro2 = { version = "1.0.108" }
 prost = { version = "0.14.6" }
 prost-types = { version = "0.14.6" }
 quick_cache = { version = "0.8.0" }
@@ -160,14 +160,14 @@ rustls-native-certs = { version = "0.8.5" }
 scopeguard = { version = "1.2.0" }
 semver = { version = "1.0.28" }
 serde = { version = "1.0.230", features = ["derive", "rc"] }
-serde-saphyr = { version = "3.1.0" }
+serde-saphyr = { version = "3.2.0" }
 serde-wasm-bindgen = { version = "0.6.5" }
 serde_json = { version = "1.0.157" }
 server_fn = { version = "0.8.13", features = ["browser"] }
 server_fn_macro = { version = "0.8.12" }
 sha2 = { version = "0.11.3" }
 simple_asn1 = { version = "0.6.4" }
-siphasher = { version = "1.0.5" }
+siphasher = { version = "1.0.6" }
 static_assertions = { version = "1.1.0" }
 syn = { version = "3.0.10" }
 sysinfo = { version = "0.40.5", default-features = false, features = [
@@ -199,11 +199,11 @@ unescaper = { version = "0.2.0" }
 url = { version = "2.5.9" }
 uuid = { version = "1.30.0", features = ["fast-rng", "serde", "v4"] }
 walkdir = { version = "3.1.1" }
-wasm-bindgen = { version = "0.2.130" }
-wasm-bindgen-cli = { version = "0.2.130" }
-wasm-bindgen-futures = { version = "0.4.80" }
+wasm-bindgen = { version = "0.2.131" }
+wasm-bindgen-cli = { version = "0.2.131" }
+wasm-bindgen-futures = { version = "0.4.81" }
 wasm-streams = { version = "0.7.1" }
-web-sys = { version = "0.3.107" }
+web-sys = { version = "0.3.108" }
 webrtc = { version = "0.21.5", default-features = false, features = [
   "crypto-ring",
   "runtime-tokio",

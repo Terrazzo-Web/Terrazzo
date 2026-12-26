@@ -12,6 +12,7 @@ use crate::frontend::remotes::Remote;
 use crate::frontend::remotes_ui::show_remote;
 use crate::frontend::resize_bar::ResizeBarProperties;
 use crate::frontend::resize_bar::resize_bar_horz;
+use crate::geometry::state::diagram::Diagram;
 use crate::tiles::signals::TilePtr;
 
 import_style!(pub(super) style, "geometry.scss");
@@ -42,14 +43,11 @@ fn geometry_workspace(#[signal] remote: Remote) -> XElement {
             diagnostics::warn!(%error, "Failed to load geometry");
         }
     });
-    let state = Rc::new(CanvasState::new());
+    let diagram = Rc::new(Diagram::new());
     let resize = MousemoveManager::new();
     tag(
         class = style::WORKSPACE,
-        div(
-            class = style::CANVAS_CONTAINER,
-            geometry_canvas(state.clone()),
-        ),
+        div(class = style::CANVAS_CONTAINER, diagram.render()),
         div(
             class = style::DIVIDER,
             role = "separator",
@@ -61,7 +59,7 @@ fn geometry_workspace(#[signal] remote: Remote) -> XElement {
             class = style::ACTIONS,
             aria_label = "Geometry actions",
             style::width %= pane_width(resize.delta.clone()),
-            actions_panel(state.clone(), state.selection.clone()),
+            //actions_panel(state.clone(), state.selection.clone()),
         ),
     )
 }

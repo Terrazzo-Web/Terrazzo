@@ -5,30 +5,31 @@ use terrazzo::prelude::*;
 use terrazzo::template;
 use terrazzo_css::import_style;
 
+use super::Figure;
+use super::FigureID;
 use crate::geometry::state::diagram::Diagram;
+use crate::geometry::state::figure::FigureKind;
 use crate::geometry::state::point::Point;
 use crate::geometry::state::point::PointID;
 use crate::geometry::state::point::Position;
 use crate::geometry::ui::XMLNS_SVG;
 
-use super::FigureID;
-
 import_style!(style, "segment.scss");
 
 pub struct Segment {
-    id: FigureID,
-    diagram: Rc<Diagram>,
-    a: Point,
-    b: Point,
+    pub id: FigureID,
+    pub diagram: Rc<Diagram>,
+    pub a: Point,
+    pub b: Point,
 }
 
-impl super::Figure for Segment {
+impl Figure for Segment {
     fn id(&self) -> FigureID {
         self.id
     }
 
-    fn kind(&self) -> &'static str {
-        "Segment"
+    fn kind(&self) -> FigureKind {
+        FigureKind::Segment
     }
 
     fn diagram(&self) -> &Diagram {
@@ -41,6 +42,10 @@ impl super::Figure for Segment {
 
     fn render(&self) -> XElement {
         render(self.a.position.clone(), self.b.position.clone())
+    }
+
+    fn intersection(&self, _other: &dyn Figure) -> Vec<Point> {
+        todo!()
     }
 }
 

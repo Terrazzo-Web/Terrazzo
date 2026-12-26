@@ -6,13 +6,14 @@ use terrazzo::prelude::*;
 use terrazzo::template;
 use terrazzo_css::import_style;
 
-use crate::geometry::state::diagram::Diagram;
+use super::diagram::Diagram;
+use super::id::IdKind;
+use super::point::Point;
+use super::point::PointID;
 use crate::geometry::ui::XMLNS_SVG;
 
-use super::id::IdKind;
-use super::point::PointID;
-
 pub mod circle;
+mod dispatch;
 pub mod line;
 pub mod segment;
 
@@ -25,7 +26,7 @@ pub trait Figure: Any + std::fmt::Debug {
     fn id(&self) -> FigureID;
 
     /// Display/grouping label, for example "Line", "Segment", "Circle", or "Rectangle".
-    fn kind(&self) -> &'static str;
+    fn kind(&self) -> FigureKind;
 
     /// The diagram owning the Figure.
     fn diagram(&self) -> &Diagram;
@@ -35,6 +36,16 @@ pub trait Figure: Any + std::fmt::Debug {
 
     /// Render from current point positions, clipping to the current viewport.
     fn render(&self) -> XElement;
+
+    /// Calculates intersection points between two figures.
+    fn intersection(&self, other: &dyn Figure) -> Vec<Point>;
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum FigureKind {
+    Circle,
+    Line,
+    Segment,
 }
 
 impl IdKind for dyn Figure {

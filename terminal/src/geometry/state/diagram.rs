@@ -6,19 +6,27 @@ use terrazzo::prelude::*;
 use terrazzo::template;
 use terrazzo_css::import_style;
 
-use crate::geometry::state::figure::render_figure;
-use crate::geometry::ui::XMLNS_SVG;
-
 use super::figure::Figure;
 use super::figure::FigureID;
+use super::figure::render_figure;
 use super::figures::Figures;
 use super::points::Points;
+use crate::geometry::ui::XMLNS_SVG;
 
 import_style!(style, "diagram.scss");
 
 pub struct Diagram {
     points: XSignal<Rc<RefCell<Points>>>,
     figures: XSignal<Rc<RefCell<Figures>>>,
+}
+
+impl Diagram {
+    pub fn new() -> Self {
+        Self {
+            points: XSignal::new("points", Default::default()),
+            figures: XSignal::new("figures", Default::default()),
+        }
+    }
 }
 
 impl Diagram {

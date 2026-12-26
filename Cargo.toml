@@ -144,7 +144,7 @@ prettyplease = { version = "0.3.1" }
 proc-macro2 = { version = "1.0.108" }
 prost = { version = "0.14.6" }
 prost-types = { version = "0.14.6" }
-quick_cache = { version = "0.8.0" }
+quick_cache = { version = "1.0.0" }
 quote = { version = "1.0.47" }
 rcgen = { version = "0.14.12" }
 regex = { version = "1.13.2" }

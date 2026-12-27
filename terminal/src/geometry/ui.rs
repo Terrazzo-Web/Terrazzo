@@ -62,7 +62,7 @@ fn geometry_workspace(#[signal] remote: Remote) -> XElement {
             class = style::ACTIONS,
             aria_label = "Geometry actions",
             style::width %= pane_width(resize.delta.clone()),
-            actions::actions_panel(diagram.selection(), diagram.selection().selected_points()),
+            actions::actions_panel(diagram.clone(), diagram.selection().selected_points()),
         ),
     )
 }
@@ -78,6 +78,9 @@ fn example_diagram() -> Rc<Diagram> {
     let point_a = diagram.add_point(Position { x: 220.0, y: 240.0 }, None);
     let point_b = diagram.add_point(Position { x: 380.0, y: 180.0 }, None);
     let point_c = diagram.add_point(Position { x: 430.0, y: 360.0 }, None);
+    point_a.set_name("A");
+    point_b.set_name("B");
+    point_c.set_name("C");
     diagram.add_figure(|id| Segment::new(id, diagram.clone(), point_a.clone(), point_b.clone()));
     diagram.add_figure(|id| Segment::new(id, diagram.clone(), point_b.clone(), point_c.clone()));
     diagram.add_figure(|id| Line::new(id, diagram.clone(), point_c.clone(), point_b.clone()));

@@ -27,3 +27,13 @@ circle.hover-ring {
 .hidden-hover-ring {
     display: none;
 }
+
+text.point-name {
+    fill: var(--geometry-blue, #2563eb);
+    font-size: 12px;
+    pointer-events: none;
+
+    &.intersection {
+        fill: var(--geometry-green, #16a34a);
+    }
+}

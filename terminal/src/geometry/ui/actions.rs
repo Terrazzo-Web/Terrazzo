@@ -6,15 +6,19 @@ use terrazzo::template;
 use terrazzo_css::import_style;
 
 use super::XMLNS_SVG;
+use crate::geometry::state::diagram::Diagram;
+use crate::geometry::state::point::Point;
 use crate::geometry::state::point::PointID;
 use crate::geometry::state::selection::PointSelection;
 
 import_style!(style, "actions.scss");
 
+mod point_name;
+
 #[template(tag = div)]
 #[html]
 pub(super) fn actions_panel(
-    selection: Rc<PointSelection>,
+    diagram: Rc<Diagram>,
     #[signal] selected_points: Vec<PointID>,
 ) -> XElement {
     tag(
@@ -30,19 +34,21 @@ pub(super) fn actions_panel(
             aria_label = "Selected points",
             selected_points
                 .iter()
-                .map(|point_id| selected_point_row(selection.clone(), *point_id))
+                .filter_map(|point_id| diagram.point(*point_id))
+                .map(|point| selected_point_row(diagram.selection(), point))
                 .collect::<Vec<_>>()..,
         ),
     )
 }
 
 #[html]
-fn selected_point_row(selection: Rc<PointSelection>, point_id: PointID) -> XElement {
+fn selected_point_row(selection: Rc<PointSelection>, point: Point) -> XElement {
+    let point_id = point.id;
     li(
         key = point_id.to_string(),
         class = style::POINT_ROW,
         data_selected_point_id = point_id.to_string(),
-        span("{point_id}"),
+        point_name::point_name(point),
         button(
             class = style::DESELECT_POINT,
             r#type = "button",

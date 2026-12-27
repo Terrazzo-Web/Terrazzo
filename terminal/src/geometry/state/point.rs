@@ -16,6 +16,7 @@ pub type PointID = super::id::ID<Point>;
 pub struct Point {
     pub id: PointID,
     pub position: XSignal<Option<Position>>,
+    pub name: XSignal<String>,
     pub intersection: Option<[FigureID; 2]>,
 }
 
@@ -44,23 +45,30 @@ impl std::fmt::Display for Point {
 }
 
 impl Point {
+    /// A blank name restores the point's ID in the panel and hides its SVG label.
+    pub fn set_name(&self, name: &str) {
+        self.name.set(name.trim().to_owned());
+    }
+
     pub fn render(&self, selected_points: XSignal<Vec<PointID>>) -> XElement {
         render(
             self.id,
             self.position.clone(),
             self.intersection.is_some(),
             selected_points,
+            self.name.clone(),
         )
     }
 }
 
-#[template(tag = circle, key = id.to_string())]
+#[template(tag = g, key = id.to_string())]
 #[html]
 fn render(
     id: PointID,
     #[signal] position: Option<Position>,
     is_intersection: bool,
     #[signal] selected_points: Vec<PointID>,
+    #[signal] name: String,
 ) -> XElement {
     let Some(position) =
         position.filter(|position| position.x.is_finite() && position.y.is_finite())
@@ -74,17 +82,32 @@ fn render(
     };
     tag(
         xmlns = XMLNS_SVG,
-        class = style::POINT,
-        class = is_intersection.then_some(style::INTERSECTION),
-        data_point_id = id.to_string(),
-        data_point_kind = if is_intersection {
-            "intersection"
-        } else {
-            "native"
-        },
-        cx = position.x.to_string(),
-        cy = position.y.to_string(),
-        r = (diameter / 2.0).to_string(),
+        circle(
+            xmlns = XMLNS_SVG,
+            class = style::POINT,
+            class = is_intersection.then_some(style::INTERSECTION),
+            data_point_id = id.to_string(),
+            data_point_kind = if is_intersection {
+                "intersection"
+            } else {
+                "native"
+            },
+            cx = position.x.to_string(),
+            cy = position.y.to_string(),
+            r = (diameter / 2.0).to_string(),
+        ),
+        (!name.is_empty()).then(|| {
+            text(
+                xmlns = XMLNS_SVG,
+                class = style::POINT_NAME,
+                class = is_intersection.then_some(style::INTERSECTION),
+                x = position.x.to_string(),
+                y = (position.y + 10.0).to_string(),
+                text_anchor = "middle",
+                dominant_baseline = "hanging",
+                "{name}",
+            )
+        })..,
     )
 }
 

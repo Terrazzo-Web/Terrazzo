@@ -41,6 +41,14 @@ impl Diagram {
         render::render(self.clone())
     }
 
+    pub fn point(&self, point_id: PointID) -> Option<Point> {
+        self.points
+            .get_value_untracked()
+            .borrow()
+            .get(&point_id)
+            .cloned()
+    }
+
     pub fn selection(&self) -> Rc<PointSelection> {
         self.selection.clone()
     }

@@ -111,6 +111,7 @@ mod tests {
         Point {
             id: PointID::new(),
             position: XSignal::new(name.to_owned(), None),
+            name: XSignal::new(format!("{name}:name"), String::new()),
             intersection: None,
         }
     }

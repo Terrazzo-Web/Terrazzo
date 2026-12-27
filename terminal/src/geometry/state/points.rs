@@ -52,6 +52,7 @@ impl Points {
         let point = Point {
             id,
             position,
+            name: XSignal::new(format!("{id}:name"), String::new()),
             intersection,
         };
         self.points.insert(id, point.clone());
@@ -68,5 +69,26 @@ impl std::fmt::Debug for Points {
         f.debug_struct("Points")
             .field("count", &self.points.len())
             .finish()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn renaming_is_shared_by_the_stored_point_and_its_clones() {
+        let mut points = Points::new();
+        let point = points.add(Position::default(), None);
+        let same_point = point.clone();
+        assert_eq!(point.name.get_value_untracked(), "");
+        point.set_name("  Origin α  ");
+        assert_eq!(same_point.name.get_value_untracked(), "Origin α");
+        assert_eq!(points[&point.id].name.get_value_untracked(), "Origin α");
+        same_point.set_name("Other name");
+        assert_eq!(point.name.get_value_untracked(), "Other name");
+        same_point.set_name(" \t\n ");
+        assert_eq!(point.name.get_value_untracked(), "");
+        assert_eq!(points.len(), 1);
     }
 }

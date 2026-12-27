@@ -81,9 +81,18 @@ impl Diagram {
         })
     }
 
-    /// Removes a point and all figures defined by it, recursively removing
+    /// Removes a free point and all figures defined by it, recursively removing
     /// intersections of deleted figures. Other defining points are preserved.
+    /// Directly removing an intersection point is a no-op.
     pub fn remove_point(&self, point_to_remove: PointID) {
+        let points = self.points.get_value_untracked();
+        if points
+            .borrow()
+            .get(&point_to_remove)
+            .is_some_and(|point| point.intersection.is_some())
+        {
+            return;
+        }
         self.remove_with_dependents(vec![point_to_remove], vec![]);
     }
 
@@ -393,21 +402,27 @@ mod tests {
     }
 
     #[test]
-    fn deleting_intersection_preserves_its_parent_figures() {
+    fn directly_removing_intersection_is_noop_including_its_dependents() {
         let diagram = Diagram::new();
         let first_intersection_creator = add_test_figure(&diagram, &[], None);
         let second_intersection_creator =
             add_test_figure(&diagram, &[], Some((first_intersection_creator, 1)));
-        let removed_intersection_id =
+        let retained_intersection_id =
             intersection_ids_created_by(&diagram, first_intersection_creator)[0];
-        add_test_figure(&diagram, &[removed_intersection_id], None);
-        diagram.remove_point(removed_intersection_id);
-        assert_eq!(
-            figure_ids(&diagram),
-            vec![first_intersection_creator, second_intersection_creator]
+        add_test_figure(
+            &diagram,
+            &[retained_intersection_id],
+            Some((second_intersection_creator, 1)),
         );
-        assert!(point_ids(&diagram).is_empty());
+        let original_point_ids = point_ids(&diagram);
+        let original_figure_ids = figure_ids(&diagram);
+        diagram.remove_point(retained_intersection_id);
+        diagram.remove_point(retained_intersection_id);
+        assert_eq!(point_ids(&diagram), original_point_ids);
+        assert_eq!(figure_ids(&diagram), original_figure_ids);
+
         diagram.remove_figure(first_intersection_creator);
+        assert!(point_ids(&diagram).is_empty());
         assert_eq!(figure_ids(&diagram), vec![second_intersection_creator]);
     }
 
@@ -471,6 +486,10 @@ mod tests {
             Some([retained_intersection_creator, removed_intersection_creator]),
         );
         add_test_figure(&diagram, &[added_intersection_point.id], None);
+        let original_figure_ids = figure_ids(&diagram);
+        diagram.remove_point(added_intersection_point.id);
+        assert_eq!(point_ids(&diagram), vec![added_intersection_point.id]);
+        assert_eq!(figure_ids(&diagram), original_figure_ids);
         diagram.remove_figure(removed_intersection_creator);
         assert!(point_ids(&diagram).is_empty());
         assert_eq!(figure_ids(&diagram), vec![retained_intersection_creator]);

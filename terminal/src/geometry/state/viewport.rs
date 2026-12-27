@@ -44,8 +44,8 @@ impl Viewport {
             }
             let first_edge = -origin / direction;
             let second_edge = (limit - origin) / direction;
-            entering = entering.max(first_edge.min(second_edge));
-            leaving = leaving.min(first_edge.max(second_edge));
+            entering = f64::max(entering, f64::min(first_edge, second_edge));
+            leaving = f64::min(leaving, f64::max(first_edge, second_edge));
             if entering > leaving {
                 return None;
             }

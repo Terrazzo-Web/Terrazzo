@@ -358,11 +358,13 @@ mod tests {
         let segment_position = segment_intersection.position.get_value_untracked().unwrap();
         let line_position = line_intersection.position.get_value_untracked().unwrap();
         assert!(
-            (segment_position.x - line_position.x).hypot(segment_position.y - line_position.y)
-                < 1e-10
+            f64::hypot(
+                segment_position.x - line_position.x,
+                segment_position.y - line_position.y
+            ) < 1e-10
         );
         assert_ne!(segment_intersection.id, line_intersection.id);
-        assert!((segment_position.x - 380.0).hypot(segment_position.y - 180.0) > 1.0);
+        assert!(f64::hypot(segment_position.x - 380.0, segment_position.y - 180.0) > 1.0);
         diagram.remove_figure(segment.id());
         assert!(diagram.point(segment_intersection.id).is_none());
         assert!(diagram.point(line_intersection.id).is_some());

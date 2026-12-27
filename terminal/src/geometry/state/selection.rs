@@ -32,10 +32,10 @@ impl SelectionDrag {
     pub fn contains(&self, position: Position) -> bool {
         position.x.is_finite()
             && position.y.is_finite()
-            && position.x >= self.start.x.min(self.current.x)
-            && position.x <= self.start.x.max(self.current.x)
-            && position.y >= self.start.y.min(self.current.y)
-            && position.y <= self.start.y.max(self.current.y)
+            && position.x >= f64::min(self.start.x, self.current.x)
+            && position.x <= f64::max(self.start.x, self.current.x)
+            && position.y >= f64::min(self.start.y, self.current.y)
+            && position.y <= f64::max(self.start.y, self.current.y)
     }
 
     pub fn enclosed_points(&self, points: &Points) -> Vec<HoveredPoint> {
@@ -149,7 +149,7 @@ impl PointSelection {
             let mut drag = drag.clone()?;
             drag.current = cursor;
             // Small pointer jitter is still a click, not a rectangle gesture.
-            drag.active |= (cursor.x - drag.start.x).hypot(cursor.y - drag.start.y) >= 3.0;
+            drag.active |= f64::hypot(cursor.x - drag.start.x, cursor.y - drag.start.y) >= 3.0;
             if drag.active {
                 self.clear_hover();
             }
@@ -229,7 +229,7 @@ pub(super) fn nearest_point(points: &Points, cursor: Position) -> Option<Hovered
         .values()
         .filter_map(|point| {
             let position = point.position.get_value_untracked()?;
-            let distance_from_cursor = (position.x - cursor.x).hypot(position.y - cursor.y);
+            let distance_from_cursor = f64::hypot(position.x - cursor.x, position.y - cursor.y);
             (distance_from_cursor <= HOVER_DISTANCE).then_some(HoveredPoint {
                 id: point.id,
                 position,
@@ -253,9 +253,10 @@ pub(super) fn nearest_point(points: &Points, cursor: Position) -> Option<Hovered
         .into_iter()
         .filter(|point| {
             !point.is_intersection
-                && (point.position.x - nearest.position.x)
-                    .hypot(point.position.y - nearest.position.y)
-                    <= 1e-6
+                && f64::hypot(
+                    point.position.x - nearest.position.x,
+                    point.position.y - nearest.position.y,
+                ) <= 1e-6
         })
         .min_by_key(|point| point.id)
         .or(Some(nearest))

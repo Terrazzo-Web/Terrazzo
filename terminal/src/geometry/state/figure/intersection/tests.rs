@@ -77,7 +77,7 @@ fn assert_positions(mut actual: Vec<Position>, expected: &[(f64, f64)]) {
         "actual={actual:?}, expected={expected:?}"
     );
     for (actual, expected) in actual.into_iter().zip(expected) {
-        let scale = length(expected).max(1e-300);
+        let scale = f64::max(length(expected), 1e-300);
         assert!(
             length(difference(actual, expected)) <= 1e-10 * scale,
             "actual={actual:?}, expected={expected:?}"

@@ -69,7 +69,7 @@ fn geometry_workspace(#[signal] remote: Remote) -> XElement {
 
 #[template(wrap = true)]
 fn pane_width(#[signal] delta: Option<ResizePosition>) -> XAttributeValue {
-    format!("{}px", (280 - delta.unwrap_or_default().x).max(100))
+    format!("{}px", i32::max(280 - delta.unwrap_or_default().x, 100))
 }
 
 /// A, B and C define the initial construction shown when opening the canvas.

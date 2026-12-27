@@ -181,8 +181,8 @@ fn selection_overlay(
         rect(
             xmlns = XMLNS_SVG,
             class = style::SELECTION_RECTANGLE,
-            x = drag.start.x.min(drag.current.x).to_string(),
-            y = drag.start.y.min(drag.current.y).to_string(),
+            x = f64::min(drag.start.x, drag.current.x).to_string(),
+            y = f64::min(drag.start.y, drag.current.y).to_string(),
             width = (drag.current.x - drag.start.x).abs().to_string(),
             height = (drag.current.y - drag.start.y).abs().to_string(),
         ),

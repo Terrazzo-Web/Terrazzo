@@ -81,7 +81,7 @@ fn render(
     let (Some(center), Some(radius_point)) = (center, radius_point) else {
         return tag(xmlns = XMLNS_SVG, class = style::HIDDEN_CIRCLE);
     };
-    let radius = (radius_point.x - center.x).hypot(radius_point.y - center.y);
+    let radius = f64::hypot(radius_point.x - center.x, radius_point.y - center.y);
     if !center.x.is_finite() || !center.y.is_finite() || !radius.is_finite() {
         return tag(xmlns = XMLNS_SVG, class = style::HIDDEN_CIRCLE);
     }

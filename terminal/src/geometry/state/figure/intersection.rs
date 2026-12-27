@@ -70,7 +70,7 @@ pub fn circle_circle(first_circle: &Circle, second_circle: &Circle) -> Vec<Posit
     }
 
     // Normalize lengths before squaring to avoid overflow for large circles.
-    let scale = first.radius.max(second.radius).max(center_distance);
+    let scale = f64::max(f64::max(first.radius, second.radius), center_distance);
     let first_radius = first.radius / scale;
     let second_radius = second.radius / scale;
     let distance = center_distance / scale;
@@ -86,9 +86,9 @@ pub fn circle_circle(first_circle: &Circle, second_circle: &Circle) -> Vec<Posit
     // when a small circle intersects a much larger circle.
     let radius_sum = first_radius + second_radius;
     let radius_difference = first_radius - second_radius;
-    let outer_factor = (radius_sum + distance).sqrt() * (radius_sum - distance).max(0.0).sqrt();
-    let inner_factor = (distance + radius_difference).max(0.0).sqrt()
-        * (distance - radius_difference).max(0.0).sqrt();
+    let outer_factor = (radius_sum + distance).sqrt() * f64::max(radius_sum - distance, 0.0).sqrt();
+    let inner_factor = f64::max(distance + radius_difference, 0.0).sqrt()
+        * f64::max(distance - radius_difference, 0.0).sqrt();
     let half_chord = outer_factor * (inner_factor / (2.0 * distance)) * scale;
     let direction = Position {
         x: center_offset.x / center_distance,
@@ -121,7 +121,7 @@ pub(super) fn add_intersection_points(
         .iter()
         .chain(&second_defining_points)
         .filter_map(|id| points.get(id)?.position.get_value_untracked())
-        .map(|position| position.x.abs().max(position.y.abs()))
+        .map(|position| f64::max(position.x.abs(), position.y.abs()))
         .fold(f64::MIN_POSITIVE, f64::max);
     let shared_positions: Vec<_> = first_defining_points
         .into_iter()
@@ -136,10 +136,10 @@ pub(super) fn add_intersection_points(
                 // Allow the same roundoff as the intersection calculations. Only
                 // shared point IDs are excluded, never merely coincident points.
                 let scale = position.x.abs();
-                let scale = position.y.abs().max(scale);
-                let scale = shared.x.abs().max(scale);
-                let scale = shared.y.abs().max(scale);
-                let scale = geometry_scale.max(scale);
+                let scale = f64::max(position.y.abs(), scale);
+                let scale = f64::max(shared.x.abs(), scale);
+                let scale = f64::max(shared.y.abs(), scale);
+                let scale = f64::max(geometry_scale, scale);
                 f64::hypot(position.x - shared.x, position.y - shared.y) <= TOLERANCE * scale
             })
         })
@@ -157,7 +157,7 @@ impl CircleGeometry {
         let distance_to_center = length(difference(position, self.center));
         distance_to_center.is_finite()
             && (distance_to_center - self.radius).abs()
-                <= TOLERANCE * distance_to_center.max(self.radius)
+                <= TOLERANCE * f64::max(distance_to_center, self.radius)
     }
 }
 
@@ -170,7 +170,7 @@ struct LinearPath {
 
 impl LinearPath {
     fn contains_distance(&self, distance_from_start: f64) -> bool {
-        let tolerance = TOLERANCE * self.length.max(distance_from_start.abs());
+        let tolerance = TOLERANCE * f64::max(self.length, distance_from_start.abs());
         distance_from_start.is_finite()
             && (!self.bounded
                 || (-tolerance..=self.length + tolerance).contains(&distance_from_start))
@@ -250,7 +250,7 @@ fn intersect_circle_and_path(
     }
     let distance_to_projection = dot(center_offset, path.direction);
     let distance_to_line = cross(center_offset, path.direction).abs();
-    let tolerance = TOLERANCE * circle.radius.max(distance_to_line);
+    let tolerance = TOLERANCE * f64::max(circle.radius, distance_to_line);
     if !distance_to_line.is_finite() || distance_to_line > circle.radius + tolerance {
         return vec![];
     }
@@ -315,11 +315,12 @@ fn intersect_paths(
         let second_start_distance = dot(start_offset, first.direction);
         let second_end_distance =
             second_start_distance + second.length * dot(second.direction, first.direction);
-        let overlap_start = 0.0_f64.max(second_start_distance.min(second_end_distance));
-        let overlap_end = first
-            .length
-            .min(second_start_distance.max(second_end_distance));
-        let tolerance = TOLERANCE * first.length.max(second.length);
+        let overlap_start = f64::max(0.0, f64::min(second_start_distance, second_end_distance));
+        let overlap_end = f64::min(
+            first.length,
+            f64::max(second_start_distance, second_end_distance),
+        );
+        let tolerance = TOLERANCE * f64::max(first.length, second.length);
         return if (overlap_end - overlap_start).abs() <= tolerance {
             finite_positions(vec![translated(
                 first.start,
@@ -377,7 +378,7 @@ fn cross(first: Position, second: Position) -> f64 {
     first.x * second.y - first.y * second.x
 }
 fn length(vector: Position) -> f64 {
-    vector.x.hypot(vector.y)
+    f64::hypot(vector.x, vector.y)
 }
 
 #[cfg(test)]

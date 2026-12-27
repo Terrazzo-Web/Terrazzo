@@ -95,6 +95,8 @@ pub fn text_editor(tile: TilePtr) -> XElement {
 fn text_editor_impl(tile: TilePtr, #[signal] remote: Remote) -> XElement {
     let manager = Ptr::new(TextEditorManager {
         flush_editor: Default::default(),
+        git_branches: XSignal::new("git-branches", Default::default()),
+        git_branch: XSignal::new("git-branch", None),
         git_changes: XSignal::new("git-changes", None),
         viewed_paths: Default::default(),
         tile,
@@ -144,6 +146,7 @@ fn text_editor_impl(tile: TilePtr, #[signal] remote: Remote) -> XElement {
         key = "text-editor",
         class = style::TEXT_EDITOR,
         keydown = search_shortcut,
+        mouseenter = super::git::ui::refresh_branches_on_enter(manager.clone()),
         mousemove = super::git::ui::refresh_on_mouse_activity(manager.clone()),
         #[cfg(not(feature = "client-prod"))]
         class = "text-editor-app",
@@ -177,6 +180,7 @@ fn text_editor_impl(tile: TilePtr, #[signal] remote: Remote) -> XElement {
             show_remote(manager.tile.remote.clone()),
         ),
         editor_body(manager.clone()),
+        super::git::ui::status_bar(manager.git_branches.clone(), manager.is_git_repo.clone()),
         #[cfg(feature = "terminal")]
         manager.terminal_panel(),
         after_render = move |_| {
@@ -554,6 +558,9 @@ impl TextEditorManager {
                         this.search_side_view.force(None);
                         this.git_side_view.force(None);
                         this.git_changes.force(None);
+                        this.is_git_repo.set(false);
+                        this.git_branch.set(None);
+                        this.git_branches.set(super::git::Branches::default());
                         this.viewed_paths.borrow_mut().clear();
                         this.file_history.set(vec![]);
                         this.path.file.force(ROOT_FILE_PATH.clone());
@@ -669,7 +676,8 @@ impl TextEditorManager {
                     .get_value_untracked()
                     .filter(|(selected_path, _)| *selected_path == path)
                     .map(|(_, cursor)| cursor);
-                let data = fsio::client::load_file(this.remote.clone(), path.clone())
+                let branch = this.git_branch.get_value_untracked();
+                let data = super::git::ui::load_file(&this, path.clone())
                     .await
                     .unwrap_or_else(|error| Some(fsio::File::Error(error.to_string())))
                     .map(Arc::new);
@@ -700,7 +708,9 @@ impl TextEditorManager {
                     _ => None,
                 };
 
-                if this.path.as_ref().map(|s| s.get_value_untracked()) != path {
+                if this.path.as_ref().map(|s| s.get_value_untracked()) != path
+                    || this.git_branch.get_value_untracked() != branch
+                {
                     debug!("Ignoring stale file load for {:?}", path);
                     drop(loading);
                     return;

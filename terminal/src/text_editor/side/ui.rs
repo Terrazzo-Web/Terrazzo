@@ -227,10 +227,12 @@ fn show_side_view_file(
     metadata: &FileMetadata,
 ) -> XElement {
     let name = &metadata.name;
+    let deleted = manager.side_view_mode.get_value_untracked() == SideViewMode::Git
+        && metadata.size.is_none();
     div(
         key = "file",
         class = style::FILE,
-        draggable = true,
+        draggable = if deleted { "false" } else { "true" },
         dragstart = on_move_dragstart(path),
         #[cfg(not(feature = "client-prod"))]
         data_file_path = path.file.to_owned_string(),
@@ -240,10 +242,16 @@ fn show_side_view_file(
         ),
         div(
             class %= selected_item(manager.path.file.clone(), path.file.clone()),
-            span(class = name_display_class(properties), "{name}"),
+            span(
+                class = name_display_class(properties),
+                class = deleted.then_some(style::DELETED_FILE),
+                "{name}",
+            ),
             click = move |_| {
                 autoclone!(manager, path);
-                manager.path.file.force(path.file.clone())
+                if !deleted {
+                    manager.path.file.force(path.file.clone());
+                }
             },
         ),
         close_icon(manager, path, RemoveBehavior::Hard),

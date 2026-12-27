@@ -35,6 +35,8 @@ test.describe('Editor terminal', () => {
 
     test.afterEach(async ({ page }) => {
         if (await panel(page).isVisible()) {
+            // Restored panels appear before PTY discovery finishes; early closes are ignored.
+            await command(page, 'echo EDITOR_CLEANUP_READY', 'EDITOR_CLEANUP_READY');
             await toggle(page).click();
             await expect(panel(page)).toBeHidden();
         }

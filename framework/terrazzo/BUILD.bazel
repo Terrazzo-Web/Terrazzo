@@ -82,6 +82,6 @@ scss_rule(
 
 scss_rule(
     name = "common_debug_scss",
-    output = "common-debug.scss",
     debug = True,
+    output = "common-debug.scss",
 )

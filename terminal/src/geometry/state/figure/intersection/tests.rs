@@ -4,6 +4,7 @@ use super::*;
 use crate::geometry::state::diagram::Diagram;
 use crate::geometry::state::figure::Figure;
 use crate::geometry::state::figure::FigureID;
+use crate::geometry::state::point::Point;
 
 struct TestFigures {
     diagram: Rc<Diagram>,

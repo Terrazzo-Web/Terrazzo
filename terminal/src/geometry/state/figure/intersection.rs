@@ -109,11 +109,11 @@ pub fn circle_circle(first_circle: &Circle, second_circle: &Circle) -> Vec<Posit
     }
 }
 
-pub(super) fn add_intersection_points(
-    points: &mut Points,
+pub(super) fn exclude_shared_defining_points(
+    points: &Points,
     creating_figures: [&dyn Figure; 2],
     intersection_positions: Vec<Position>,
-) -> Vec<Point> {
+) -> Vec<Position> {
     let [first, second] = creating_figures;
     let first_defining_points = first.points();
     let second_defining_points = second.points();
@@ -128,7 +128,6 @@ pub(super) fn add_intersection_points(
         .filter(|id| second_defining_points.contains(id))
         .filter_map(|id| points.get(&id)?.position.get_value_untracked())
         .collect();
-    let creating_figure_ids = [first.id(), second.id()];
     intersection_positions
         .into_iter()
         .filter(|position| {
@@ -143,7 +142,6 @@ pub(super) fn add_intersection_points(
                 f64::hypot(position.x - shared.x, position.y - shared.y) <= TOLERANCE * scale
             })
         })
-        .map(|position| points.add(position, Some(creating_figure_ids)))
         .collect()
 }
 

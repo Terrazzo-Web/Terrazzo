@@ -49,6 +49,11 @@ impl std::fmt::Display for Point {
 }
 
 impl Point {
+    pub(super) fn set_position(&self, position: Option<Position>) {
+        self.position
+            .update(|current| (*current != position).then_some(position));
+    }
+
     /// A blank name restores the point's ID in the panel and hides its SVG label.
     pub fn set_name(&self, name: &str) {
         self.name.set(name.trim().to_owned());

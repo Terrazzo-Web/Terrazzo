@@ -63,13 +63,13 @@ impl Figure for Line {
         )
     }
 
-    fn intersection(&self, points: &mut Points, other: &dyn Figure) -> Vec<Point> {
+    fn intersection_positions(&self, points: &Points, other: &dyn Figure) -> Vec<Position> {
         let intersection_positions = Dispatch::default()
             .circle(|other_circle| intersection::circle_line(other_circle, self))
             .line(|other_line| intersection::line_line(self, other_line))
             .segment(|other_segment| intersection::line_segment(self, other_segment))
             .apply(other);
-        intersection::add_intersection_points(points, [self, other], intersection_positions)
+        intersection::exclude_shared_defining_points(points, [self, other], intersection_positions)
     }
 }
 

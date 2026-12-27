@@ -18,10 +18,12 @@ use super::Position;
 use super::Viewport;
 use super::style;
 use crate::geometry::state::figure::render_figure;
+use crate::geometry::state::point::PointID;
 use crate::geometry::state::point::hover_ring;
 use crate::geometry::state::point::hover_ring_element;
 use crate::geometry::state::selection::PointSelection;
 use crate::geometry::state::selection::SelectionDrag;
+use crate::geometry::state::selection::nearest_point;
 use crate::geometry::ui::XMLNS_SVG;
 
 #[autoclone]
@@ -31,6 +33,7 @@ pub(super) fn render(diagram: Rc<Diagram>) -> XElement {
     let viewport = diagram.viewport();
     let selection = diagram.selection();
     let suppress_click = Rc::new(Cell::new(false));
+    let point_drag = Rc::new(RefCell::new(None::<PointDrag>));
     svg(
         xmlns = XMLNS_SVG,
         class = style::DIAGRAM,
@@ -47,7 +50,7 @@ pub(super) fn render(diagram: Rc<Diagram>) -> XElement {
             }
         },
         pointerdown = move |event: PointerEvent| {
-            autoclone!(selection, suppress_click);
+            autoclone!(diagram, selection, suppress_click, point_drag);
             if event.button() != 0 || !event.is_primary() {
                 return;
             }
@@ -59,16 +62,38 @@ pub(super) fn render(diagram: Rc<Diagram>) -> XElement {
                 {
                     let _ = canvas.set_pointer_capture(event.pointer_id());
                 }
-                selection.begin_drag(cursor, event.shift_key());
+                let nearest = nearest_point(&diagram.points.get_value_untracked().borrow(), cursor);
+                *point_drag.borrow_mut() =
+                    nearest
+                        .filter(|point| !point.is_intersection)
+                        .map(|point| PointDrag {
+                            point_id: point.id,
+                            pointer_start: cursor,
+                            point_start: point.position,
+                            active: false,
+                        });
+                selection.cancel_drag();
+                if point_drag.borrow().is_none() {
+                    selection.begin_drag(cursor, event.shift_key());
+                }
             }
         },
         pointermove = move |event: PointerEvent| {
-            autoclone!(diagram, selection);
+            autoclone!(diagram, selection, point_drag);
             if !event.is_primary() {
                 return;
             }
             if let Some(cursor) = canvas_position(&event) {
-                if selection.drag().get_value_untracked().is_some() {
+                if point_drag.borrow().is_some() {
+                    let movement = point_drag
+                        .borrow_mut()
+                        .as_mut()
+                        .and_then(|drag| drag.update(cursor));
+                    if let Some((point_id, position)) = movement {
+                        diagram.move_point(point_id, position);
+                    }
+                    selection.update_hover(&diagram.points.get_value_untracked().borrow(), cursor);
+                } else if selection.drag().get_value_untracked().is_some() {
                     selection.update_drag(cursor);
                 } else {
                     selection.update_hover(&diagram.points.get_value_untracked().borrow(), cursor);
@@ -76,25 +101,36 @@ pub(super) fn render(diagram: Rc<Diagram>) -> XElement {
             }
         },
         pointerup = move |event: PointerEvent| {
-            autoclone!(diagram, selection, suppress_click);
+            autoclone!(diagram, selection, suppress_click, point_drag);
             if event.button() != 0 || !event.is_primary() {
                 return;
             }
             if let Some(cursor) = canvas_position(&event) {
-                suppress_click.set(
-                    selection.finish_drag(&diagram.points.get_value_untracked().borrow(), cursor),
-                );
+                let finished_point_drag = point_drag.borrow_mut().take();
+                if let Some(mut drag) = finished_point_drag {
+                    if let Some((point_id, position)) = drag.update(cursor) {
+                        diagram.move_point(point_id, position);
+                    }
+                    suppress_click.set(drag.active);
+                } else {
+                    suppress_click.set(
+                        selection
+                            .finish_drag(&diagram.points.get_value_untracked().borrow(), cursor),
+                    );
+                }
                 selection.update_hover(&diagram.points.get_value_untracked().borrow(), cursor);
             }
         },
         pointercancel = move |_| {
-            autoclone!(selection, suppress_click);
+            autoclone!(selection, suppress_click, point_drag);
+            point_drag.borrow_mut().take();
             selection.cancel_drag();
             selection.clear_hover();
             suppress_click.set(true);
         },
         lostpointercapture = move |_| {
-            autoclone!(selection);
+            autoclone!(selection, point_drag);
+            point_drag.borrow_mut().take();
             selection.cancel_drag();
         },
         mouseleave = move |_| {
@@ -125,6 +161,32 @@ pub(super) fn render(diagram: Rc<Diagram>) -> XElement {
             }
         },
     )
+}
+
+/// Keep the initial cursor offset so grabbing a point's hit disk does not snap
+/// its center to the cursor. An ordinary click must not move the point at all.
+struct PointDrag {
+    point_id: PointID,
+    pointer_start: Position,
+    point_start: Position,
+    active: bool,
+}
+
+impl PointDrag {
+    fn update(&mut self, cursor: Position) -> Option<(PointID, Position)> {
+        let delta = Position {
+            x: cursor.x - self.pointer_start.x,
+            y: cursor.y - self.pointer_start.y,
+        };
+        self.active |= f64::hypot(delta.x, delta.y) >= 3.0;
+        self.active.then_some((
+            self.point_id,
+            Position {
+                x: self.point_start.x + delta.x,
+                y: self.point_start.y + delta.y,
+            },
+        ))
+    }
 }
 
 /// No viewBox or transform: SVG user units are CSS pixels.
@@ -224,5 +286,32 @@ impl ViewportObserver {
 impl Drop for ViewportObserver {
     fn drop(&mut self) {
         self.observer.disconnect();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn point_drag_preserves_cursor_offset_and_ignores_click_jitter() {
+        let point_id = PointID::new();
+        let mut drag = PointDrag {
+            point_id,
+            pointer_start: Position { x: 20.0, y: 30.0 },
+            point_start: Position { x: 10.0, y: 10.0 },
+            active: false,
+        };
+        assert!(drag.update(Position { x: 21.0, y: 31.0 }).is_none());
+        assert!(!drag.active);
+        assert_eq!(
+            drag.update(Position { x: 25.0, y: 35.0 }),
+            Some((point_id, Position { x: 15.0, y: 15.0 }))
+        );
+        assert!(drag.active);
+        assert_eq!(
+            drag.update(Position { x: 20.0, y: 30.0 }),
+            Some((point_id, Position { x: 10.0, y: 10.0 }))
+        );
     }
 }

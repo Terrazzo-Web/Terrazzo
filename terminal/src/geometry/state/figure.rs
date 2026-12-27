@@ -10,6 +10,7 @@ use super::diagram::Diagram;
 use super::id::IdKind;
 use super::point::Point;
 use super::point::PointID;
+use super::point::Position;
 use super::points::Points;
 use crate::geometry::ui::XMLNS_SVG;
 
@@ -44,7 +45,15 @@ pub trait Figure: Any + std::fmt::Debug {
 
     /// Adds the isolated intersections at the figures' current positions to `points`.
     /// Shared defining points are excluded. Overlapping curves have no isolated intersections.
-    fn intersection(&self, points: &mut Points, other: &dyn Figure) -> Vec<Point>;
+    fn intersection(&self, points: &mut Points, other: &dyn Figure) -> Vec<Point> {
+        self.intersection_positions(points, other)
+            .into_iter()
+            .map(|position| points.add(position, Some([self.id(), other.id()])))
+            .collect()
+    }
+
+    /// Evaluates geometry without creating point identities.
+    fn intersection_positions(&self, points: &Points, other: &dyn Figure) -> Vec<Position>;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

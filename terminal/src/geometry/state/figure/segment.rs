@@ -59,13 +59,13 @@ impl Figure for Segment {
         render(self.a.position.clone(), self.b.position.clone())
     }
 
-    fn intersection(&self, points: &mut Points, other: &dyn Figure) -> Vec<Point> {
+    fn intersection_positions(&self, points: &Points, other: &dyn Figure) -> Vec<Position> {
         let intersection_positions = Dispatch::default()
             .circle(|other_circle| intersection::circle_segment(other_circle, self))
             .line(|other_line| intersection::line_segment(other_line, self))
             .segment(|other_segment| intersection::segment_segment(self, other_segment))
             .apply(other);
-        intersection::add_intersection_points(points, [self, other], intersection_positions)
+        intersection::exclude_shared_defining_points(points, [self, other], intersection_positions)
     }
 }
 

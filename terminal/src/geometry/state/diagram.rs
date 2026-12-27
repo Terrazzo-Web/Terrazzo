@@ -89,6 +89,110 @@ impl Diagram {
         })
     }
 
+    /// Updates the construction in one notification batch. Figures already
+    /// subscribe to their defining point positions, so no redraw is needed here.
+    pub fn move_point(&self, point_to_move: PointID, position: Position) {
+        if !position.x.is_finite() || !position.y.is_finite() {
+            return;
+        }
+        let Some(point) = self.point(point_to_move) else {
+            return;
+        };
+        if point.intersection.is_some() || point.position.get_value_untracked() == Some(position) {
+            return;
+        }
+        let _batch = Batch::use_batch("Move geometry point");
+        point.set_position(Some(position));
+        let points = self.points.get_value_untracked();
+        let figures: Vec<_> = self
+            .figures
+            .get_value_untracked()
+            .borrow()
+            .values()
+            .map(XSignal::get_value_untracked)
+            .collect();
+        let mut points_added = false;
+        {
+            let mut points = points.borrow_mut();
+            // A figure can only use points that already exist when it is added.
+            // Thus its creating intersections precede it in figure ID order.
+            for (index, figure) in figures.iter().enumerate() {
+                for other in &figures[..index] {
+                    let positions = figure.intersection_positions(&points, &**other);
+                    points_added |= Self::update_intersections(
+                        &mut points,
+                        [figure.id(), other.id()],
+                        positions,
+                    );
+                }
+            }
+        }
+        if points_added {
+            self.points.force(points);
+        }
+    }
+
+    fn update_intersections(
+        points: &mut Points,
+        creating_figures: [FigureID; 2],
+        positions: Vec<Position>,
+    ) -> bool {
+        let mut existing: Vec<_> = points
+            .values()
+            .filter(|point| {
+                point.intersection.is_some_and(|parents| {
+                    parents == creating_figures
+                        || parents == [creating_figures[1], creating_figures[0]]
+                })
+            })
+            .cloned()
+            .collect();
+        let mut points_added = false;
+        let mut positions: Vec<_> = positions.into_iter().map(Some).collect();
+        // Match visible branches first. Otherwise a previously missing branch
+        // could steal the identity of the still-visible root when it reappears.
+        loop {
+            let closest = existing
+                .iter()
+                .enumerate()
+                .flat_map(|(point_index, point)| {
+                    let old = point.position.get_value_untracked();
+                    positions
+                        .iter()
+                        .enumerate()
+                        .filter_map(move |(position_index, position)| {
+                            let old = old?;
+                            let position = (*position)?;
+                            Some((
+                                point_index,
+                                position_index,
+                                f64::hypot(old.x - position.x, old.y - position.y),
+                                point.id,
+                            ))
+                        })
+                })
+                .min_by(|first, second| first.2.total_cmp(&second.2).then(first.3.cmp(&second.3)));
+            let Some((point_index, position_index, _, _)) = closest else {
+                break;
+            };
+            existing
+                .remove(point_index)
+                .set_position(positions[position_index].take());
+        }
+        for position in positions.into_iter().flatten() {
+            if existing.is_empty() {
+                points.add(position, Some(creating_figures));
+                points_added = true;
+            } else {
+                existing.remove(0).set_position(Some(position));
+            }
+        }
+        for missing_intersection in existing {
+            missing_intersection.set_position(None);
+        }
+        points_added
+    }
+
     /// Removes a free point and all figures defined by it, recursively removing
     /// intersections of deleted figures. Other defining points are preserved.
     /// Directly removing an intersection point is a no-op.
@@ -260,7 +364,7 @@ mod tests {
         fn render(&self) -> XElement {
             panic!("not used by state operations")
         }
-        fn intersection(&self, points: &mut Points, other: &dyn Figure) -> Vec<Point> {
+        fn intersection_positions(&self, _points: &Points, other: &dyn Figure) -> Vec<Position> {
             let Some((intersecting_figure_id, intersection_count)) = self.intersection_with_figure
             else {
                 return vec![];
@@ -268,9 +372,7 @@ mod tests {
             if intersecting_figure_id != other.id() {
                 return vec![];
             }
-            (0..intersection_count)
-                .map(|_| points.add(Position::default(), Some([self.id, intersecting_figure_id])))
-                .collect()
+            vec![Position::default(); intersection_count]
         }
     }
 
@@ -321,6 +423,226 @@ mod tests {
             &diagram.points.get_value_untracked().borrow(),
             creating_figure_id,
         )
+    }
+
+    fn intersection_between(diagram: &Diagram, first: FigureID, second: FigureID) -> Point {
+        diagram
+            .points
+            .get_value_untracked()
+            .borrow()
+            .values()
+            .find(|point| {
+                point
+                    .intersection
+                    .is_some_and(|parents| parents.contains(&first) && parents.contains(&second))
+            })
+            .unwrap()
+            .clone()
+    }
+
+    fn assert_position(point: &Point, x: f64, y: f64) {
+        let position = point.position.get_value_untracked().unwrap();
+        assert!(
+            f64::hypot(position.x - x, position.y - y) < 1e-9,
+            "{position:?} != ({x}, {y})"
+        );
+    }
+
+    #[test]
+    fn moving_a_native_point_propagates_through_multiple_intersection_generations() {
+        use crate::geometry::state::figure::line::Line;
+        use crate::geometry::state::figure::segment::Segment;
+        let diagram = Rc::new(Diagram::new());
+        let point = |x, y| diagram.add_point(Position { x, y }, None);
+        let line = |start: Point, end: Point| {
+            diagram
+                .add_figure(|id| Line::new(id, diagram.clone(), start, end))
+                .get_value_untracked()
+        };
+        let baseline = line(point(0.0, 0.0), point(10.0, 0.0));
+        let moved_native = point(2.0, -5.0);
+        let crossing = line(moved_native.clone(), point(2.0, 5.0));
+        let first_intersection = intersection_between(&diagram, baseline.id(), crossing.id());
+        let first_dependent = line(first_intersection.clone(), point(4.0, 2.0));
+        let horizontal = line(point(-10.0, 1.0), point(10.0, 1.0));
+        let second_intersection =
+            intersection_between(&diagram, first_dependent.id(), horizontal.id());
+        let second_dependent = line(second_intersection.clone(), point(5.0, 4.0));
+        let vertical = line(point(6.0, 0.0), point(6.0, 10.0));
+        let third_intersection =
+            intersection_between(&diagram, second_dependent.id(), vertical.id());
+        let tail = point(7.0, 8.0);
+        let final_dependent = diagram
+            .add_figure(|id| {
+                Segment::new(
+                    id,
+                    diagram.clone(),
+                    third_intersection.clone(),
+                    tail.clone(),
+                )
+            })
+            .get_value_untracked();
+        third_intersection.set_name("Deep intersection");
+        let original_ids = [
+            first_intersection.id,
+            second_intersection.id,
+            third_intersection.id,
+        ];
+        assert_position(&third_intersection, 6.0, 5.5);
+
+        diagram.move_point(moved_native.id, Position { x: 3.0, y: -5.0 });
+
+        assert_position(&first_intersection, 2.5, 0.0);
+        assert_position(&second_intersection, 3.25, 1.0);
+        assert_position(&third_intersection, 6.0, 40.0 / 7.0);
+        assert_eq!(
+            third_intersection.name.get_value_untracked(),
+            "Deep intersection"
+        );
+        for id in original_ids {
+            assert!(diagram.point(id).is_some());
+        }
+        assert!(final_dependent.points().contains(&third_intersection.id));
+        // Figure math reads the updated signals shared with its defining point.
+        let final_intersections = final_dependent
+            .intersection_positions(&diagram.points.get_value_untracked().borrow(), &*vertical);
+        assert_eq!(final_intersections.len(), 1);
+        assert!(
+            f64::hypot(
+                final_intersections[0].x - 6.0,
+                final_intersections[0].y - 40.0 / 7.0
+            ) < 1e-9
+        );
+    }
+
+    #[test]
+    fn vanished_intersections_and_their_dependents_reappear_with_the_same_signals() {
+        use crate::geometry::state::figure::circle::Circle;
+        use crate::geometry::state::figure::line::Line;
+        let diagram = Rc::new(Diagram::new());
+        let point = |x, y| diagram.add_point(Position { x, y }, None);
+        let center = point(0.0, 0.0);
+        let radius = point(5.0, 0.0);
+        let circle = diagram
+            .add_figure(|id| Circle::new(id, diagram.clone(), center.clone(), radius.clone()))
+            .get_value_untracked();
+        let start = point(-10.0, 0.0);
+        let end = point(10.0, 0.0);
+        let moving_line = diagram
+            .add_figure(|id| Line::new(id, diagram.clone(), start.clone(), end.clone()))
+            .get_value_untracked();
+        let root = intersection_between(&diagram, circle.id(), moving_line.id());
+        root.set_name("Retained root");
+        let anchor = point(0.0, 2.0);
+        let dependent = diagram
+            .add_figure(|id| Line::new(id, diagram.clone(), root.clone(), anchor.clone()))
+            .get_value_untracked();
+        let horizontal_start = point(-10.0, 1.0);
+        let horizontal_end = point(10.0, 1.0);
+        let horizontal = diagram
+            .add_figure(|id| {
+                Line::new(
+                    id,
+                    diagram.clone(),
+                    horizontal_start.clone(),
+                    horizontal_end.clone(),
+                )
+            })
+            .get_value_untracked();
+        let child = intersection_between(&diagram, dependent.id(), horizontal.id());
+        let root_before = root.position.get_value_untracked();
+        let child_before = child.position.get_value_untracked();
+        diagram.move_point(start.id, Position { x: -10.0, y: 10.0 });
+        diagram.move_point(end.id, Position { x: 10.0, y: 10.0 });
+        assert!(root.position.get_value_untracked().is_none());
+        assert!(child.position.get_value_untracked().is_none());
+        assert!(diagram.point(root.id).is_some());
+        assert!(diagram.point(child.id).is_some());
+        diagram.move_point(start.id, Position { x: -10.0, y: 0.0 });
+        diagram.move_point(end.id, Position { x: 10.0, y: 0.0 });
+        assert_eq!(root.position.get_value_untracked(), root_before);
+        assert_eq!(child.position.get_value_untracked(), child_before);
+        assert_eq!(root.name.get_value_untracked(), "Retained root");
+    }
+
+    #[test]
+    fn a_reappearing_segment_intersection_does_not_replace_the_visible_branch() {
+        use crate::geometry::state::figure::circle::Circle;
+        use crate::geometry::state::figure::segment::Segment;
+        let diagram = Rc::new(Diagram::new());
+        let point = |x, y| diagram.add_point(Position { x, y }, None);
+        let center = point(0.0, 0.0);
+        let radius = point(5.0, 0.0);
+        let circle = diagram
+            .add_figure(|id| Circle::new(id, diagram.clone(), center.clone(), radius.clone()))
+            .get_value_untracked();
+        let start = point(-10.0, 0.0);
+        let end = point(10.0, 0.0);
+        let segment = diagram
+            .add_figure(|id| Segment::new(id, diagram.clone(), start.clone(), end.clone()))
+            .get_value_untracked();
+        let roots: Vec<_> = diagram
+            .points
+            .get_value_untracked()
+            .borrow()
+            .values()
+            .filter(|point| {
+                point.intersection.is_some_and(|parents| {
+                    parents.contains(&circle.id()) && parents.contains(&segment.id())
+                })
+            })
+            .cloned()
+            .collect();
+        assert_eq!(roots.len(), 2);
+        let left = roots
+            .iter()
+            .find(|point| point.position.get_value_untracked().unwrap().x < 0.0)
+            .unwrap();
+        let right = roots
+            .iter()
+            .find(|point| point.position.get_value_untracked().unwrap().x > 0.0)
+            .unwrap();
+        diagram.move_point(start.id, Position { x: 0.0, y: 0.0 });
+        assert!(left.position.get_value_untracked().is_none());
+        assert_position(right, 5.0, 0.0);
+        diagram.move_point(start.id, Position { x: -10.0, y: 0.0 });
+        assert_position(left, -5.0, 0.0);
+        assert_position(right, 5.0, 0.0);
+    }
+
+    #[test]
+    fn movement_creates_new_intersections_and_rejects_moving_derived_points() {
+        use crate::geometry::state::figure::line::Line;
+        let diagram = Rc::new(Diagram::new());
+        let point = |x, y| diagram.add_point(Position { x, y }, None);
+        let lower_start = point(0.0, 0.0);
+        let lower_end = point(10.0, 0.0);
+        let upper_start = point(0.0, 5.0);
+        let upper_end = point(10.0, 5.0);
+        let lower = diagram
+            .add_figure(|id| Line::new(id, diagram.clone(), lower_start.clone(), lower_end.clone()))
+            .get_value_untracked();
+        let upper = diagram
+            .add_figure(|id| Line::new(id, diagram.clone(), upper_start.clone(), upper_end.clone()))
+            .get_value_untracked();
+        assert_eq!(point_ids(&diagram).len(), 4);
+        diagram.move_point(upper_start.id, Position { x: 0.0, y: -5.0 });
+        let intersection = intersection_between(&diagram, lower.id(), upper.id());
+        assert_eq!(point_ids(&diagram).len(), 5);
+        assert_position(&intersection, 5.0, 0.0);
+        diagram.move_point(intersection.id, Position { x: 99.0, y: 99.0 });
+        assert_position(&intersection, 5.0, 0.0);
+        diagram.move_point(upper_start.id, Position { x: 0.0, y: -10.0 });
+        assert_position(&intersection, 20.0 / 3.0, 0.0);
+        assert_eq!(point_ids(&diagram).len(), 5);
+        diagram.move_point(
+            upper_start.id,
+            Position {
+                x: f64::NAN,
+                y: 1.0,
+            },
+        );
+        assert_position(&upper_start, 0.0, -10.0);
     }
 
     #[test]

@@ -337,6 +337,12 @@ test.describe('Converter', () => {
         await expect(tabbedTile).toBeVisible();
         await expect(tabTitles).toHaveCount(2);
         await expect(tabItems).toHaveCount(2);
+        // A stylesheet can load successfully while using the other build mode's
+        // class names. Check that the shared tab list reset actually applies.
+        const titles = page.locator('.tile-tab-titles > ul').first();
+        await expect(titles).toHaveCSS('list-style-type', 'none');
+        await expect(titles).toHaveCSS('padding-left', '0px');
+        await expect(titles).toHaveCSS('margin-top', '0px');
         await expect(tabTitles.first()).toContainText('New tile');
         await expect(tabItems.first().locator('.app-menu-trigger')).toBeAttached();
         await expect(tabbedTile.locator('.converter-input')).toBeAttached();

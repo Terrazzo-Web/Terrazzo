@@ -5,8 +5,11 @@ use terrazzo::prelude::*;
 use terrazzo::template;
 use terrazzo_css::import_style;
 
+use super::super::points::Points;
+use super::Dispatch;
 use super::Figure;
 use super::FigureID;
+use super::intersection;
 use crate::geometry::state::diagram::Diagram;
 use crate::geometry::state::figure::FigureKind;
 use crate::geometry::state::point::Point;
@@ -19,8 +22,19 @@ import_style!(style, "circle.scss");
 pub struct Circle {
     id: FigureID,
     diagram: Rc<Diagram>,
-    center: Point,
-    p: Point,
+    pub(super) center: Point,
+    pub(super) radius_point: Point,
+}
+
+impl Circle {
+    pub fn new(id: FigureID, diagram: Rc<Diagram>, center: Point, radius_point: Point) -> Self {
+        Self {
+            id,
+            diagram,
+            center,
+            radius_point,
+        }
+    }
 }
 
 impl Figure for Circle {
@@ -37,19 +51,23 @@ impl Figure for Circle {
     }
 
     fn points(&self) -> Vec<PointID> {
-        vec![self.center.id, self.p.id]
+        vec![self.center.id, self.radius_point.id]
     }
 
     fn render(&self) -> XElement {
-        render(self.center.position.clone(), self.p.position.clone())
+        render(
+            self.center.position.clone(),
+            self.radius_point.position.clone(),
+        )
     }
 
-    fn intersection(
-        &self,
-        _points: &mut super::super::points::Points,
-        _other: &dyn Figure,
-    ) -> Vec<Point> {
-        todo!()
+    fn intersection(&self, points: &mut Points, other: &dyn Figure) -> Vec<Point> {
+        let intersection_positions = Dispatch::default()
+            .circle(|other_circle| intersection::circle_circle(self, other_circle))
+            .line(|other_line| intersection::circle_line(self, other_line))
+            .segment(|other_segment| intersection::circle_segment(self, other_segment))
+            .apply(other);
+        intersection::add_intersection_points(points, [self.id, other.id()], intersection_positions)
     }
 }
 
@@ -76,8 +94,8 @@ impl std::fmt::Debug for Circle {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Circle")
             .field("id", &self.id)
-            .field("a", &self.center)
-            .field("b", &self.p)
+            .field("center", &self.center)
+            .field("radius_point", &self.radius_point)
             .finish()
     }
 }

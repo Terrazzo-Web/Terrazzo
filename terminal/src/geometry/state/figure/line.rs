@@ -5,8 +5,11 @@ use terrazzo::prelude::*;
 use terrazzo::template;
 use terrazzo_css::import_style;
 
+use super::super::points::Points;
+use super::Dispatch;
 use super::Figure;
 use super::FigureID;
+use super::intersection;
 use crate::geometry::state::diagram::Diagram;
 use crate::geometry::state::figure::FigureKind;
 use crate::geometry::state::point::Point;
@@ -19,8 +22,19 @@ import_style!(style, "line.scss");
 pub struct Line {
     id: FigureID,
     diagram: Rc<Diagram>,
-    a: Point,
-    b: Point,
+    pub(super) a: Point,
+    pub(super) b: Point,
+}
+
+impl Line {
+    pub fn new(id: FigureID, diagram: Rc<Diagram>, start: Point, end: Point) -> Self {
+        Self {
+            id,
+            diagram,
+            a: start,
+            b: end,
+        }
+    }
 }
 
 impl Figure for Line {
@@ -44,12 +58,13 @@ impl Figure for Line {
         render(self.a.position.clone(), self.b.position.clone())
     }
 
-    fn intersection(
-        &self,
-        _points: &mut super::super::points::Points,
-        _other: &dyn Figure,
-    ) -> Vec<Point> {
-        todo!()
+    fn intersection(&self, points: &mut Points, other: &dyn Figure) -> Vec<Point> {
+        let intersection_positions = Dispatch::default()
+            .circle(|other_circle| intersection::circle_line(other_circle, self))
+            .line(|other_line| intersection::line_line(self, other_line))
+            .segment(|other_segment| intersection::line_segment(self, other_segment))
+            .apply(other);
+        intersection::add_intersection_points(points, [self.id, other.id()], intersection_positions)
     }
 }
 

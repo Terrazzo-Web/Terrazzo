@@ -475,4 +475,70 @@ mod tests {
         assert!(point_ids(&diagram).is_empty());
         assert_eq!(figure_ids(&diagram), vec![retained_intersection_creator]);
     }
+
+    #[test]
+    fn real_intersections_and_figures_defined_by_them_are_removed_with_their_creator() {
+        use crate::geometry::state::figure::circle::Circle;
+        use crate::geometry::state::figure::line::Line;
+        use crate::geometry::state::figure::segment::Segment;
+
+        for remove_creating_point in [false, true] {
+            let diagram = Rc::new(Diagram::new());
+            let circle_center = diagram.add_point(Position { x: 0.0, y: 0.0 }, None);
+            let circle_radius_point = diagram.add_point(Position { x: 5.0, y: 0.0 }, None);
+            let line_start = diagram.add_point(Position { x: -10.0, y: 0.0 }, None);
+            let line_end = diagram.add_point(Position { x: 10.0, y: 0.0 }, None);
+            let segment_end = diagram.add_point(Position { x: 0.0, y: 2.0 }, None);
+            let creating_circle = diagram
+                .add_figure(|id| {
+                    Circle::new(
+                        id,
+                        diagram.clone(),
+                        circle_center.clone(),
+                        circle_radius_point.clone(),
+                    )
+                })
+                .get_value_untracked();
+            let retained_line = diagram
+                .add_figure(|id| {
+                    Line::new(id, diagram.clone(), line_start.clone(), line_end.clone())
+                })
+                .get_value_untracked();
+            let created_intersection_ids =
+                intersection_ids_created_by(&diagram, creating_circle.id());
+            assert_eq!(created_intersection_ids.len(), 2);
+            let intersection_start =
+                diagram.points.get_value_untracked().borrow()[&created_intersection_ids[0]].clone();
+            assert_eq!(
+                intersection_start.position.get_value_untracked(),
+                Some(Position { x: -5.0, y: 0.0 })
+            );
+            let figure_defined_by_intersection = diagram
+                .add_figure(|id| {
+                    Segment::new(id, diagram.clone(), intersection_start, segment_end.clone())
+                })
+                .get_value_untracked();
+            assert_eq!(figure_ids(&diagram).len(), 3);
+            assert!(
+                !intersection_ids_created_by(&diagram, figure_defined_by_intersection.id())
+                    .is_empty()
+            );
+
+            let mut retained_point_ids = vec![
+                circle_center.id,
+                circle_radius_point.id,
+                line_start.id,
+                line_end.id,
+                segment_end.id,
+            ];
+            if remove_creating_point {
+                diagram.remove_point(circle_center.id);
+                retained_point_ids.remove(0);
+            } else {
+                diagram.remove_figure(creating_circle.id());
+            }
+            assert_eq!(figure_ids(&diagram), vec![retained_line.id()]);
+            assert_eq!(point_ids(&diagram), retained_point_ids);
+        }
+    }
 }

@@ -1,0 +1,358 @@
+//! Isolated intersections at the figures' current point positions.
+//!
+//! Segment endpoints are included. Missing/non-finite positions and undefined
+//! lines (identical defining positions) produce no intersections. A zero-length
+//! segment or zero-radius circle is a point. Coincident curves and segments
+//! overlapping over a positive length have no isolated intersections.
+
+use super::FigureID;
+use super::circle::Circle;
+use super::line::Line;
+use super::segment::Segment;
+use crate::geometry::state::point::Point;
+use crate::geometry::state::point::Position;
+use crate::geometry::state::points::Points;
+
+// Relative roundoff allowance, applied to lengths or normalized directions.
+const TOLERANCE: f64 = 64.0 * f64::EPSILON;
+
+pub fn circle_line(circle: &Circle, line: &Line) -> Vec<Position> {
+    intersect_circle_and_path(circle_geometry(circle), line_geometry(line))
+}
+
+pub fn circle_segment(circle: &Circle, segment: &Segment) -> Vec<Position> {
+    intersect_circle_and_path(circle_geometry(circle), segment_geometry(segment))
+}
+
+pub fn line_segment(line: &Line, segment: &Segment) -> Vec<Position> {
+    intersect_paths(line_geometry(line), segment_geometry(segment))
+}
+
+pub fn line_line(first_line: &Line, second_line: &Line) -> Vec<Position> {
+    intersect_paths(line_geometry(first_line), line_geometry(second_line))
+}
+
+pub fn segment_segment(first_segment: &Segment, second_segment: &Segment) -> Vec<Position> {
+    intersect_paths(
+        segment_geometry(first_segment),
+        segment_geometry(second_segment),
+    )
+}
+
+pub fn circle_circle(first_circle: &Circle, second_circle: &Circle) -> Vec<Position> {
+    let (Some(first), Some(second)) = (
+        circle_geometry(first_circle),
+        circle_geometry(second_circle),
+    ) else {
+        return vec![];
+    };
+    let center_offset = difference(second.center, first.center);
+    let center_distance = length(center_offset);
+    if !center_distance.is_finite() {
+        return vec![];
+    }
+    if first.radius == 0.0 {
+        return if second.contains_point(first.center) {
+            vec![first.center]
+        } else {
+            vec![]
+        };
+    }
+    if second.radius == 0.0 {
+        return if first.contains_point(second.center) {
+            vec![second.center]
+        } else {
+            vec![]
+        };
+    }
+    if center_distance == 0.0 {
+        return vec![];
+    }
+
+    // Normalize lengths before squaring to avoid overflow for large circles.
+    let scale = first.radius.max(second.radius).max(center_distance);
+    let first_radius = first.radius / scale;
+    let second_radius = second.radius / scale;
+    let distance = center_distance / scale;
+    if distance > first_radius + second_radius + TOLERANCE
+        || distance < (first_radius - second_radius).abs() - TOLERANCE
+    {
+        return vec![];
+    }
+    let distance_to_chord = (distance * distance
+        + (first_radius - second_radius) * (first_radius + second_radius))
+        / (2.0 * distance);
+    // Heron's factored area formula avoids subtracting nearly equal squares
+    // when a small circle intersects a much larger circle.
+    let radius_sum = first_radius + second_radius;
+    let radius_difference = first_radius - second_radius;
+    let outer_factor = (radius_sum + distance).sqrt() * (radius_sum - distance).max(0.0).sqrt();
+    let inner_factor = (distance + radius_difference).max(0.0).sqrt()
+        * (distance - radius_difference).max(0.0).sqrt();
+    let half_chord = outer_factor * (inner_factor / (2.0 * distance)) * scale;
+    let direction = Position {
+        x: center_offset.x / center_distance,
+        y: center_offset.y / center_distance,
+    };
+    let chord_center = translated(first.center, direction, distance_to_chord * scale);
+    if half_chord == 0.0 {
+        finite_positions(vec![chord_center])
+    } else {
+        let perpendicular = Position {
+            x: -direction.y,
+            y: direction.x,
+        };
+        finite_positions(vec![
+            translated(chord_center, perpendicular, half_chord),
+            translated(chord_center, perpendicular, -half_chord),
+        ])
+    }
+}
+
+pub(super) fn add_intersection_points(
+    points: &mut Points,
+    creating_figure_ids: [FigureID; 2],
+    intersection_positions: Vec<Position>,
+) -> Vec<Point> {
+    intersection_positions
+        .into_iter()
+        .map(|position| points.add(position, Some(creating_figure_ids)))
+        .collect()
+}
+
+struct CircleGeometry {
+    center: Position,
+    radius: f64,
+}
+
+impl CircleGeometry {
+    fn contains_point(&self, position: Position) -> bool {
+        let distance_to_center = length(difference(position, self.center));
+        distance_to_center.is_finite()
+            && (distance_to_center - self.radius).abs()
+                <= TOLERANCE * distance_to_center.max(self.radius)
+    }
+}
+
+struct LinearPath {
+    start: Position,
+    direction: Position,
+    length: f64,
+    bounded: bool,
+}
+
+impl LinearPath {
+    fn contains_distance(&self, distance_from_start: f64) -> bool {
+        let tolerance = TOLERANCE * self.length.max(distance_from_start.abs());
+        distance_from_start.is_finite()
+            && (!self.bounded
+                || (-tolerance..=self.length + tolerance).contains(&distance_from_start))
+    }
+
+    fn contains_point(&self, position: Position) -> bool {
+        let offset = difference(position, self.start);
+        if !is_finite(offset) {
+            return false;
+        }
+        if self.length == 0.0 {
+            return length(offset) == 0.0;
+        }
+        cross(offset, self.direction).abs() <= TOLERANCE * length(offset)
+            && self.contains_distance(dot(offset, self.direction))
+    }
+}
+
+fn circle_geometry(circle: &Circle) -> Option<CircleGeometry> {
+    let center = position(&circle.center)?;
+    let radius_point = position(&circle.radius_point)?;
+    let radius = length(difference(radius_point, center));
+    radius
+        .is_finite()
+        .then_some(CircleGeometry { center, radius })
+}
+
+fn line_geometry(line: &Line) -> Option<LinearPath> {
+    linear_path(&line.a, &line.b, false)
+}
+
+fn segment_geometry(segment: &Segment) -> Option<LinearPath> {
+    linear_path(&segment.a, &segment.b, true)
+}
+
+fn linear_path(start: &Point, end: &Point, bounded: bool) -> Option<LinearPath> {
+    let start = position(start)?;
+    let end = position(end)?;
+    let offset = difference(end, start);
+    let length = length(offset);
+    if !length.is_finite() || (length == 0.0 && !bounded) {
+        return None;
+    }
+    let direction = if length == 0.0 {
+        Position::default()
+    } else {
+        Position {
+            x: offset.x / length,
+            y: offset.y / length,
+        }
+    };
+    Some(LinearPath {
+        start,
+        direction,
+        length,
+        bounded,
+    })
+}
+
+fn intersect_circle_and_path(
+    circle: Option<CircleGeometry>,
+    path: Option<LinearPath>,
+) -> Vec<Position> {
+    let (Some(circle), Some(path)) = (circle, path) else {
+        return vec![];
+    };
+    if path.length == 0.0 {
+        return if circle.contains_point(path.start) {
+            vec![path.start]
+        } else {
+            vec![]
+        };
+    }
+    let center_offset = difference(circle.center, path.start);
+    if !is_finite(center_offset) {
+        return vec![];
+    }
+    let distance_to_projection = dot(center_offset, path.direction);
+    let distance_to_line = cross(center_offset, path.direction).abs();
+    let tolerance = TOLERANCE * circle.radius.max(distance_to_line);
+    if !distance_to_line.is_finite() || distance_to_line > circle.radius + tolerance {
+        return vec![];
+    }
+    let projection = translated(path.start, path.direction, distance_to_projection);
+    if (distance_to_line - circle.radius).abs() <= tolerance {
+        return if path.contains_distance(distance_to_projection) {
+            finite_positions(vec![projection])
+        } else {
+            vec![]
+        };
+    }
+    let distance_ratio = distance_to_line / circle.radius;
+    let half_chord_length =
+        circle.radius * ((1.0 - distance_ratio) * (1.0 + distance_ratio)).sqrt();
+    let intersection_distances = [
+        distance_to_projection - half_chord_length,
+        distance_to_projection + half_chord_length,
+    ];
+    finite_positions(
+        intersection_distances
+            .into_iter()
+            .filter(|distance| path.contains_distance(*distance))
+            .map(|distance| translated(path.start, path.direction, distance))
+            .collect(),
+    )
+}
+
+fn intersect_paths(
+    first_path: Option<LinearPath>,
+    second_path: Option<LinearPath>,
+) -> Vec<Position> {
+    let (Some(first), Some(second)) = (first_path, second_path) else {
+        return vec![];
+    };
+    if first.length == 0.0 {
+        return if second.contains_point(first.start) {
+            vec![first.start]
+        } else {
+            vec![]
+        };
+    }
+    if second.length == 0.0 {
+        return if first.contains_point(second.start) {
+            vec![second.start]
+        } else {
+            vec![]
+        };
+    }
+    let start_offset = difference(second.start, first.start);
+    if !is_finite(start_offset) {
+        return vec![];
+    }
+    let direction_cross = cross(first.direction, second.direction);
+    if direction_cross.abs() <= TOLERANCE {
+        if !first.bounded
+            || !second.bounded
+            || cross(start_offset, first.direction).abs() > TOLERANCE * length(start_offset)
+        {
+            return vec![];
+        }
+        // Collinear segments have an isolated intersection only when they touch.
+        let second_start_distance = dot(start_offset, first.direction);
+        let second_end_distance =
+            second_start_distance + second.length * dot(second.direction, first.direction);
+        let overlap_start = 0.0_f64.max(second_start_distance.min(second_end_distance));
+        let overlap_end = first
+            .length
+            .min(second_start_distance.max(second_end_distance));
+        let tolerance = TOLERANCE * first.length.max(second.length);
+        return if (overlap_end - overlap_start).abs() <= tolerance {
+            finite_positions(vec![translated(
+                first.start,
+                first.direction,
+                overlap_start,
+            )])
+        } else {
+            vec![]
+        };
+    }
+    let first_distance = cross(start_offset, second.direction) / direction_cross;
+    let second_distance = cross(start_offset, first.direction) / direction_cross;
+    if !first.contains_distance(first_distance) || !second.contains_distance(second_distance) {
+        return vec![];
+    }
+    finite_positions(vec![translated(
+        first.start,
+        first.direction,
+        first_distance,
+    )])
+}
+
+fn position(point: &Point) -> Option<Position> {
+    point
+        .position
+        .get_value_untracked()
+        .filter(|position| is_finite(*position))
+}
+
+fn is_finite(position: Position) -> bool {
+    position.x.is_finite() && position.y.is_finite()
+}
+fn finite_positions(positions: Vec<Position>) -> Vec<Position> {
+    positions
+        .into_iter()
+        .filter(|position| is_finite(*position))
+        .collect()
+}
+fn difference(end: Position, start: Position) -> Position {
+    Position {
+        x: end.x - start.x,
+        y: end.y - start.y,
+    }
+}
+fn translated(start: Position, direction: Position, distance: f64) -> Position {
+    Position {
+        x: start.x + direction.x * distance,
+        y: start.y + direction.y * distance,
+    }
+}
+fn dot(first: Position, second: Position) -> f64 {
+    first.x * second.x + first.y * second.y
+}
+fn cross(first: Position, second: Position) -> f64 {
+    first.x * second.y - first.y * second.x
+}
+fn length(vector: Position) -> f64 {
+    vector.x.hypot(vector.y)
+}
+
+#[cfg(test)]
+#[path = "intersection/tests.rs"]
+mod tests;

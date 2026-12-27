@@ -15,8 +15,11 @@ use crate::geometry::ui::XMLNS_SVG;
 
 pub mod circle;
 mod dispatch;
+pub mod intersection;
 pub mod line;
 pub mod segment;
+
+pub use dispatch::Dispatch;
 
 import_style!(style, "figure.scss");
 
@@ -38,7 +41,8 @@ pub trait Figure: Any + std::fmt::Debug {
     /// Render from current point positions, clipping to the current viewport.
     fn render(&self) -> XElement;
 
-    /// Calculates intersection points between two figures.
+    /// Adds the isolated intersections at the figures' current positions to `points`.
+    /// Overlapping curves have no isolated intersections.
     fn intersection(&self, points: &mut Points, other: &dyn Figure) -> Vec<Point>;
 }
 

@@ -22,5 +22,17 @@ fn main() {
         println!("cargo::warning=Can't enable both 'client' and 'server' features");
     }
 
-    terrazzo_build::build_css(env::var(DEBUG_FEATURE).is_ok());
+    let debug = env::var(DEBUG_FEATURE).is_ok();
+    if debug {
+        // Release builds also generate common.scss. Keep the live debug asset
+        // separate so a release build cannot replace its debug class names.
+        let status = std::process::Command::new("terrazzo-css")
+            .current_dir(env::var("CARGO_MANIFEST_DIR").unwrap())
+            .args(["--debug", "--output-file", "target/css/common-debug.scss", "."])
+            .status()
+            .expect("generate shared debug styles");
+        assert!(status.success());
+    } else {
+        terrazzo_build::build_css(false);
+    }
 }

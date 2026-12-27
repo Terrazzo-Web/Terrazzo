@@ -75,12 +75,11 @@ impl<R, C: FnOnce(&Circle) -> R, L: FnOnce(&Line) -> R, S: FnOnce(&Segment) -> R
 mod tests {
     use terrazzo::prelude::XSignal;
 
+    use super::*;
     use crate::geometry::state::diagram::Diagram;
     use crate::geometry::state::figure::FigureID;
     use crate::geometry::state::point::Point;
     use crate::geometry::state::point::PointID;
-
-    use super::*;
 
     #[test]
     fn dispatch() {
@@ -112,6 +111,7 @@ mod tests {
         Point {
             id: PointID::new(),
             position: XSignal::new(name.to_owned(), None),
+            intersection: None,
         }
     }
 }

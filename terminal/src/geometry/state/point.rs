@@ -3,6 +3,7 @@ use terrazzo::prelude::*;
 use terrazzo::template;
 use terrazzo_css::import_style;
 
+use super::figure::FigureID;
 use crate::geometry::ui::XMLNS_SVG;
 
 import_style!(style, "point.scss");
@@ -13,6 +14,7 @@ pub type PointID = super::id::ID<Point>;
 pub struct Point {
     pub id: PointID,
     pub position: XSignal<Option<Position>>,
+    pub intersection: Option<[FigureID; 2]>,
 }
 
 impl super::id::IdKind for Point {

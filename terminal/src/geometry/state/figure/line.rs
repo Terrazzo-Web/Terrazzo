@@ -44,7 +44,11 @@ impl Figure for Line {
         render(self.a.position.clone(), self.b.position.clone())
     }
 
-    fn intersection(&self, _other: &dyn Figure) -> Vec<Point> {
+    fn intersection(
+        &self,
+        _points: &mut super::super::points::Points,
+        _other: &dyn Figure,
+    ) -> Vec<Point> {
         todo!()
     }
 }

@@ -10,6 +10,7 @@ use super::diagram::Diagram;
 use super::id::IdKind;
 use super::point::Point;
 use super::point::PointID;
+use super::points::Points;
 use crate::geometry::ui::XMLNS_SVG;
 
 pub mod circle;
@@ -38,7 +39,7 @@ pub trait Figure: Any + std::fmt::Debug {
     fn render(&self) -> XElement;
 
     /// Calculates intersection points between two figures.
-    fn intersection(&self, other: &dyn Figure) -> Vec<Point>;
+    fn intersection(&self, points: &mut Points, other: &dyn Figure) -> Vec<Point>;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

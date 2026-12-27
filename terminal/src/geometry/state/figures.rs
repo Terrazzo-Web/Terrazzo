@@ -51,10 +51,6 @@ impl Figures {
         self.figures.insert(id, figure.clone());
         return figure;
     }
-
-    pub fn remove(&mut self, id: FigureID) -> Option<XSignal<Rc<dyn Figure>>> {
-        self.figures.remove(&id)
-    }
 }
 
 impl std::fmt::Debug for Figures {

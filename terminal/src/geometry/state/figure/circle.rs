@@ -44,7 +44,11 @@ impl Figure for Circle {
         render(self.center.position.clone(), self.p.position.clone())
     }
 
-    fn intersection(&self, _other: &dyn Figure) -> Vec<Point> {
+    fn intersection(
+        &self,
+        _points: &mut super::super::points::Points,
+        _other: &dyn Figure,
+    ) -> Vec<Point> {
         todo!()
     }
 }

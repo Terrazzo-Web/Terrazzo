@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use terrazzo::prelude::*;
 
+use super::figure::FigureID;
 use super::point::Point;
 use super::point::PointID;
 use super::point::Position;
@@ -41,10 +42,18 @@ impl std::ops::DerefMut for Points {
 }
 
 impl Points {
-    pub fn add(&mut self, position: impl Into<Option<Position>>) -> Point {
+    pub fn add(
+        &mut self,
+        position: impl Into<Option<Position>>,
+        intersection: Option<[FigureID; 2]>,
+    ) -> Point {
         let id = self.next_id.next();
         let position = XSignal::new(id.to_string(), position.into());
-        let point = Point { id, position };
+        let point = Point {
+            id,
+            position,
+            intersection,
+        };
         self.points.insert(id, point.clone());
         return point;
     }

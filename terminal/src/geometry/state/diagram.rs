@@ -10,6 +10,9 @@ use super::figure::Figure;
 use super::figure::FigureID;
 use super::figure::render_figure;
 use super::figures::Figures;
+use super::point::Point;
+use super::point::PointID;
+use super::point::Position;
 use super::points::Points;
 use crate::geometry::ui::XMLNS_SVG;
 
@@ -67,10 +70,409 @@ fn render(
 }
 
 impl Diagram {
-    pub fn add_figure<F: Figure>(&self, figure: impl FnOnce(FigureID) -> F) {
-        self.figures.update(|figures| {
-            figures.borrow_mut().add(figure);
-            Some(figures.clone())
+    pub fn add_point(
+        &self,
+        position: Position,
+        intersecting_figure_ids: Option<[FigureID; 2]>,
+    ) -> Point {
+        self.points.update(|points| {
+            let added_point = points.borrow_mut().add(position, intersecting_figure_ids);
+            Some(points.clone()).and_return(added_point)
         })
+    }
+
+    /// Removes a point and all figures defined by it, recursively removing
+    /// intersections of deleted figures. Other defining points are preserved.
+    pub fn remove_point(&self, point_to_remove: PointID) {
+        self.remove_with_dependents(vec![point_to_remove], vec![]);
+    }
+
+    /// Removes a figure and its intersections, including figures defined by
+    /// those intersections. The figure's defining points are preserved.
+    pub fn remove_figure(&self, figure_to_remove: FigureID) {
+        self.remove_with_dependents(vec![], vec![figure_to_remove]);
+    }
+
+    fn remove_with_dependents(
+        &self,
+        mut points_to_remove: Vec<PointID>,
+        mut figures_to_remove: Vec<FigureID>,
+    ) {
+        let points = self.points.get_value_untracked();
+        let figures = self.figures.get_value_untracked();
+        let mut points_changed = false;
+        let mut figures_changed = false;
+        {
+            let mut points = points.borrow_mut();
+            let mut figures = figures.borrow_mut();
+            while !points_to_remove.is_empty() || !figures_to_remove.is_empty() {
+                while let Some(removed_point_id) = points_to_remove.pop() {
+                    if points.remove(removed_point_id).is_none() {
+                        continue;
+                    }
+                    points_changed = true;
+                    figures_to_remove
+                        .extend(Self::figures_defined_by_point(&figures, removed_point_id));
+                }
+                while let Some(removed_figure_id) = figures_to_remove.pop() {
+                    if figures.remove(&removed_figure_id).is_none() {
+                        continue;
+                    }
+                    figures_changed = true;
+                    points_to_remove.extend(Self::intersections_created_by_figure(
+                        &points,
+                        removed_figure_id,
+                    ));
+                }
+            }
+        }
+        // Both collections must be consistent and unborrowed before notifying observers.
+        if points_changed {
+            self.points.force(points);
+        }
+        if figures_changed {
+            self.figures.force(figures);
+        }
+    }
+
+    fn figures_defined_by_point(figures: &Figures, defining_point_id: PointID) -> Vec<FigureID> {
+        figures
+            .iter()
+            .filter_map(|(dependent_figure_id, dependent_figure)| {
+                dependent_figure
+                    .get_value_untracked()
+                    .points()
+                    .contains(&defining_point_id)
+                    .then_some(*dependent_figure_id)
+            })
+            .collect()
+    }
+
+    fn intersections_created_by_figure(
+        points: &Points,
+        creating_figure_id: FigureID,
+    ) -> Vec<PointID> {
+        points
+            .values()
+            .filter_map(|intersection_point| {
+                intersection_point
+                    .intersection
+                    .is_some_and(|creating_figure_ids| {
+                        creating_figure_ids.contains(&creating_figure_id)
+                    })
+                    .then_some(intersection_point.id)
+            })
+            .collect()
+    }
+
+    pub fn add_figure<F: Figure>(
+        &self,
+        create_figure: impl FnOnce(FigureID) -> F,
+    ) -> XSignal<Rc<dyn Figure + 'static>> {
+        let points = self.points.get_value_untracked();
+        let figures = self.figures.get_value_untracked();
+        let (added_figure, intersections_added) = {
+            let mut points = points.borrow_mut();
+            let mut figures = figures.borrow_mut();
+            let added_figure = figures.add(create_figure);
+            let intersections_added = Self::add_intersections_with_existing_figures(
+                &mut points,
+                &figures,
+                &*added_figure.get_value_untracked(),
+            );
+            (added_figure, intersections_added)
+        };
+        self.figures.force(figures);
+        if intersections_added {
+            self.points.force(points);
+        }
+        added_figure
+    }
+
+    fn add_intersections_with_existing_figures(
+        points: &mut Points,
+        figures: &Figures,
+        added_figure: &dyn Figure,
+    ) -> bool {
+        let mut intersections_added = false;
+        for (existing_figure_id, existing_figure) in figures.iter() {
+            if *existing_figure_id == added_figure.id() {
+                continue;
+            }
+            let intersection_points =
+                added_figure.intersection(points, &*existing_figure.get_value_untracked());
+            for mut intersection_point in intersection_points {
+                intersection_point.intersection = Some([added_figure.id(), *existing_figure_id]);
+                points.insert(intersection_point.id, intersection_point);
+                intersections_added = true;
+            }
+        }
+        intersections_added
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::geometry::state::figure::FigureKind;
+
+    // Controlled intersections isolate diagram bookkeeping from geometry calculations.
+    #[derive(Debug)]
+    struct TestFigure {
+        id: FigureID,
+        defining_point_ids: Vec<PointID>,
+        intersection_with_figure: Option<(FigureID, usize)>,
+    }
+
+    impl Figure for TestFigure {
+        fn id(&self) -> FigureID {
+            self.id
+        }
+        fn kind(&self) -> FigureKind {
+            FigureKind::Segment
+        }
+        fn diagram(&self) -> &Diagram {
+            panic!("not used by state operations")
+        }
+        fn points(&self) -> Vec<PointID> {
+            self.defining_point_ids.clone()
+        }
+        fn render(&self) -> XElement {
+            panic!("not used by state operations")
+        }
+        fn intersection(&self, points: &mut Points, other: &dyn Figure) -> Vec<Point> {
+            let Some((intersecting_figure_id, intersection_count)) = self.intersection_with_figure
+            else {
+                return vec![];
+            };
+            if intersecting_figure_id != other.id() {
+                return vec![];
+            }
+            (0..intersection_count)
+                .map(|_| points.add(Position::default(), Some([self.id, intersecting_figure_id])))
+                .collect()
+        }
+    }
+
+    fn add_defining_point(diagram: &Diagram) -> Point {
+        diagram.add_point(Position { x: 1.0, y: 2.0 }, None)
+    }
+
+    fn add_test_figure(
+        diagram: &Diagram,
+        defining_point_ids: &[PointID],
+        intersection_with_figure: Option<(FigureID, usize)>,
+    ) -> FigureID {
+        diagram
+            .add_figure(|id| TestFigure {
+                id,
+                defining_point_ids: defining_point_ids.to_vec(),
+                intersection_with_figure,
+            })
+            .get_value_untracked()
+            .id()
+    }
+
+    fn point_ids(diagram: &Diagram) -> Vec<PointID> {
+        diagram
+            .points
+            .get_value_untracked()
+            .borrow()
+            .keys()
+            .copied()
+            .collect()
+    }
+
+    fn figure_ids(diagram: &Diagram) -> Vec<FigureID> {
+        diagram
+            .figures
+            .get_value_untracked()
+            .borrow()
+            .keys()
+            .copied()
+            .collect()
+    }
+
+    fn intersection_ids_created_by(
+        diagram: &Diagram,
+        creating_figure_id: FigureID,
+    ) -> Vec<PointID> {
+        Diagram::intersections_created_by_figure(
+            &diagram.points.get_value_untracked().borrow(),
+            creating_figure_id,
+        )
+    }
+
+    #[test]
+    fn add_and_remove_points() {
+        let diagram = Diagram::new();
+        let removed_point = add_defining_point(&diagram);
+        let retained_point = add_defining_point(&diagram);
+        assert_ne!(removed_point.id, retained_point.id);
+        assert_eq!(
+            removed_point.position.get_value_untracked(),
+            Some(Position { x: 1.0, y: 2.0 })
+        );
+        diagram.remove_point(removed_point.id);
+        diagram.remove_point(removed_point.id);
+        assert_eq!(point_ids(&diagram), vec![retained_point.id]);
+        let added_point = add_defining_point(&diagram);
+        assert_ne!(added_point.id, removed_point.id);
+        assert_eq!(point_ids(&diagram), vec![retained_point.id, added_point.id]);
+    }
+
+    #[test]
+    fn remove_figure_preserves_defining_points_and_other_figures() {
+        let diagram = Diagram::new();
+        let exclusive_defining_point = add_defining_point(&diagram);
+        let shared_defining_point = add_defining_point(&diagram);
+        let removed_figure = add_test_figure(
+            &diagram,
+            &[exclusive_defining_point.id, shared_defining_point.id],
+            None,
+        );
+        let retained_figure = add_test_figure(&diagram, &[shared_defining_point.id], None);
+        diagram.remove_figure(removed_figure);
+        diagram.remove_figure(removed_figure);
+        assert_eq!(figure_ids(&diagram), vec![retained_figure]);
+        assert_eq!(
+            point_ids(&diagram),
+            vec![exclusive_defining_point.id, shared_defining_point.id]
+        );
+        let added_figure = add_test_figure(&diagram, &[exclusive_defining_point.id], None);
+        assert_ne!(added_figure, removed_figure);
+        assert_eq!(figure_ids(&diagram), vec![retained_figure, added_figure]);
+    }
+
+    #[test]
+    fn remove_point_removes_all_dependent_figures_only() {
+        let diagram = Diagram::new();
+        let removed_defining_point = add_defining_point(&diagram);
+        let retained_defining_point = add_defining_point(&diagram);
+        add_test_figure(
+            &diagram,
+            &[removed_defining_point.id, retained_defining_point.id],
+            None,
+        );
+        add_test_figure(&diagram, &[removed_defining_point.id], None);
+        let independent_figure = add_test_figure(&diagram, &[retained_defining_point.id], None);
+        diagram.remove_point(removed_defining_point.id);
+        assert_eq!(point_ids(&diagram), vec![retained_defining_point.id]);
+        assert_eq!(figure_ids(&diagram), vec![independent_figure]);
+    }
+
+    #[test]
+    fn remove_figure_cascades_through_multiple_intersections() {
+        let diagram = Diagram::new();
+        let retained_defining_point = add_defining_point(&diagram);
+        let removed_intersection_creator =
+            add_test_figure(&diagram, &[retained_defining_point.id], None);
+        let retained_intersection_creator =
+            add_test_figure(&diagram, &[], Some((removed_intersection_creator, 2)));
+        let removed_intersection_ids =
+            intersection_ids_created_by(&diagram, removed_intersection_creator);
+        assert_eq!(removed_intersection_ids.len(), 2);
+        for intersection_point_id in &removed_intersection_ids {
+            assert_eq!(
+                diagram.points.get_value_untracked().borrow()[intersection_point_id].intersection,
+                Some([retained_intersection_creator, removed_intersection_creator])
+            );
+        }
+        let figure_defined_by_removed_intersections = add_test_figure(
+            &diagram,
+            &removed_intersection_ids,
+            Some((retained_intersection_creator, 1)),
+        );
+        assert_eq!(point_ids(&diagram).len(), 4);
+        diagram.remove_figure(removed_intersection_creator);
+        assert_eq!(point_ids(&diagram), vec![retained_defining_point.id]);
+        assert_eq!(figure_ids(&diagram), vec![retained_intersection_creator]);
+        diagram.remove_figure(figure_defined_by_removed_intersections);
+        diagram.remove_figure(retained_intersection_creator);
+        assert!(figure_ids(&diagram).is_empty());
+    }
+
+    #[test]
+    fn deleting_intersection_preserves_its_parent_figures() {
+        let diagram = Diagram::new();
+        let first_intersection_creator = add_test_figure(&diagram, &[], None);
+        let second_intersection_creator =
+            add_test_figure(&diagram, &[], Some((first_intersection_creator, 1)));
+        let removed_intersection_id =
+            intersection_ids_created_by(&diagram, first_intersection_creator)[0];
+        add_test_figure(&diagram, &[removed_intersection_id], None);
+        diagram.remove_point(removed_intersection_id);
+        assert_eq!(
+            figure_ids(&diagram),
+            vec![first_intersection_creator, second_intersection_creator]
+        );
+        assert!(point_ids(&diagram).is_empty());
+        diagram.remove_figure(first_intersection_creator);
+        assert_eq!(figure_ids(&diagram), vec![second_intersection_creator]);
+    }
+
+    #[test]
+    fn deleting_defining_point_cascades_and_preserves_unrelated_intersections() {
+        let diagram = Diagram::new();
+        let removed_defining_point = add_defining_point(&diagram);
+        let retained_defining_point = add_defining_point(&diagram);
+        let figure_defined_by_removed_point = add_test_figure(
+            &diagram,
+            &[removed_defining_point.id, retained_defining_point.id],
+            None,
+        );
+        let retained_intersection_creator = add_test_figure(
+            &diagram,
+            &[retained_defining_point.id],
+            Some((figure_defined_by_removed_point, 1)),
+        );
+        let removed_intersection_id =
+            intersection_ids_created_by(&diagram, figure_defined_by_removed_point)[0];
+        let figure_defined_by_removed_intersection = add_test_figure(
+            &diagram,
+            &[removed_intersection_id],
+            Some((retained_intersection_creator, 1)),
+        );
+        let unrelated_figure = add_test_figure(
+            &diagram,
+            &[retained_defining_point.id],
+            Some((retained_intersection_creator, 1)),
+        );
+        let retained_intersection_id = intersection_ids_created_by(&diagram, unrelated_figure)[0];
+        diagram.remove_point(removed_defining_point.id);
+        assert_eq!(
+            figure_ids(&diagram),
+            vec![retained_intersection_creator, unrelated_figure]
+        );
+        assert_eq!(
+            point_ids(&diagram),
+            vec![retained_defining_point.id, retained_intersection_id]
+        );
+        diagram.remove_figure(figure_defined_by_removed_intersection);
+        diagram.remove_point(PointID::new());
+        diagram.remove_figure(FigureID::new());
+        assert_eq!(
+            figure_ids(&diagram),
+            vec![retained_intersection_creator, unrelated_figure]
+        );
+        assert_eq!(
+            point_ids(&diagram),
+            vec![retained_defining_point.id, retained_intersection_id]
+        );
+    }
+
+    #[test]
+    fn manually_added_intersections_are_removed_with_their_parent() {
+        let diagram = Diagram::new();
+        let retained_intersection_creator = add_test_figure(&diagram, &[], None);
+        let removed_intersection_creator = add_test_figure(&diagram, &[], None);
+        let added_intersection_point = diagram.add_point(
+            Position::default(),
+            Some([retained_intersection_creator, removed_intersection_creator]),
+        );
+        add_test_figure(&diagram, &[added_intersection_point.id], None);
+        diagram.remove_figure(removed_intersection_creator);
+        assert!(point_ids(&diagram).is_empty());
+        assert_eq!(figure_ids(&diagram), vec![retained_intersection_creator]);
     }
 }

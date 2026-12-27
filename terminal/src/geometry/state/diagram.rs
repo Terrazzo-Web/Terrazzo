@@ -62,10 +62,8 @@ impl Diagram {
     /// Double-clicking an existing hit disk removes its nearest point; empty
     /// canvas creates a free point. Intersection deletion remains a no-op.
     pub(super) fn double_click_point(&self, cursor: Position) {
-        let nearest_point = super::selection::nearest_point(
-            &self.points.get_value_untracked().borrow(),
-            cursor,
-        );
+        let nearest_point =
+            super::selection::nearest_point(&self.points.get_value_untracked().borrow(), cursor);
         if let Some(point_to_remove) = nearest_point {
             self.remove_point(point_to_remove.id);
         } else {
@@ -101,6 +99,7 @@ impl Diagram {
 
     /// Removes a figure and its intersections, including figures defined by
     /// those intersections. The figure's defining points are preserved.
+    #[expect(unused)]
     pub fn remove_figure(&self, figure_to_remove: FigureID) {
         self.remove_with_dependents(vec![], vec![figure_to_remove]);
     }
@@ -334,10 +333,8 @@ mod tests {
         let diagram = Diagram::new();
         let first_creator = add_test_figure(&diagram, &[], None);
         let second_creator = add_test_figure(&diagram, &[], None);
-        let intersection = diagram.add_point(
-            Position::default(),
-            Some([first_creator, second_creator]),
-        );
+        let intersection =
+            diagram.add_point(Position::default(), Some([first_creator, second_creator]));
         diagram.double_click_point(Position::default());
         assert_eq!(point_ids(&diagram), vec![intersection.id]);
         assert_eq!(figure_ids(&diagram).len(), 2);

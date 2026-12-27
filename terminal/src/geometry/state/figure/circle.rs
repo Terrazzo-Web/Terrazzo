@@ -21,6 +21,7 @@ import_style!(style, "circle.scss");
 
 pub struct Circle {
     id: FigureID,
+    #[expect(unused)]
     diagram: Rc<Diagram>,
     pub(super) center: Point,
     pub(super) radius_point: Point,

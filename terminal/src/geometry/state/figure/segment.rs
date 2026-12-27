@@ -21,6 +21,7 @@ import_style!(style, "segment.scss");
 
 pub struct Segment {
     pub id: FigureID,
+    #[expect(unused)]
     pub diagram: Rc<Diagram>,
     pub a: Point,
     pub b: Point,

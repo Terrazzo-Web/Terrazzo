@@ -33,6 +33,7 @@ pub trait Figure: Any + std::fmt::Debug {
     fn kind(&self) -> FigureKind;
 
     /// The diagram owning the Figure.
+    #[expect(unused)]
     fn diagram(&self) -> &Diagram;
 
     /// List of points that define the Figure

@@ -6,6 +6,7 @@ use terrazzo::template;
 use terrazzo_css::import_style;
 
 use super::XMLNS_SVG;
+use crate::assets::icons;
 use crate::geometry::state::diagram::Diagram;
 use crate::geometry::state::point::Point;
 use crate::geometry::state::point::PointID;
@@ -43,6 +44,7 @@ pub(super) fn actions_panel(
 #[html]
 fn selected_point_row(diagram: Rc<Diagram>, point: Point) -> XElement {
     let point_id = point.id;
+    let can_delete = point.intersection.is_none();
     let selection = diagram.selection();
     li(
         key = point_id.to_string(),
@@ -65,25 +67,18 @@ fn selected_point_row(diagram: Rc<Diagram>, point: Point) -> XElement {
             ),
             click = move |_| selection.deselect(point_id),
         ),
-        button(
+        can_delete.then(|| button(
             class = style::DELETE_POINT,
             r#type = "button",
             aria_label = format!("Delete {point_id}"),
             title = "Delete point",
-            svg(
-                xmlns = XMLNS_SVG,
-                class = style::CROSS_ICON,
-                width = "12",
-                height = "12",
+            img(
+                class = style::TRASH_ICON,
+                src = icons::trash(),
+                alt = "",
                 aria_hidden = "true",
-                line(xmlns = XMLNS_SVG, x1 = "1", y1 = "3", x2 = "11", y2 = "3"),
-                line(xmlns = XMLNS_SVG, x1 = "4", y1 = "1", x2 = "8", y2 = "1"),
-                line(xmlns = XMLNS_SVG, x1 = "3", y1 = "3", x2 = "3", y2 = "11"),
-                line(xmlns = XMLNS_SVG, x1 = "9", y1 = "3", x2 = "9", y2 = "11"),
-                line(xmlns = XMLNS_SVG, x1 = "3", y1 = "11", x2 = "9", y2 = "11"),
-                line(xmlns = XMLNS_SVG, x1 = "6", y1 = "5", x2 = "6", y2 = "9"),
             ),
             click = move |_| diagram.remove_point(point_id),
-        ),
+        ))..,
     )
 }

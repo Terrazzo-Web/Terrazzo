@@ -79,7 +79,7 @@ declare_icon!(split_horz, "/icons/arrows-expand-vertical.svg");
 declare_icon!(split_vert, "/icons/arrows-expand.svg");
 declare_icon!(terminal, "/icons/terminal-dash.svg"; feature = "terminal");
 declare_icon!(text_editor, "/icons/layout-text-sidebar-reverse.svg"; feature = "text-editor");
-declare_icon!(trash, "/icons/trash3.svg"; any(feature = "port-forward", feature = "text-editor"));
+declare_icon!(trash, "/icons/trash3.svg"; any(feature = "port-forward", feature = "text-editor", feature = "geometry"));
 declare_icon!(window_stack, "/icons/window-stack.svg");
 
 // Material Icon Theme; see assets/icons/MATERIAL-ICONS.md.

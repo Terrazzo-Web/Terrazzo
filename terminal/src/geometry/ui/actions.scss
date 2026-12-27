@@ -85,3 +85,9 @@
     background: var(--background-color);
     border: 1px solid var(--color);
 }
+
+.trash-icon {
+    @include trz-icon($size: 14px);
+    width: 14px;
+    pointer-events: none;
+}

@@ -53,12 +53,14 @@ fn selected_point_row(diagram: Rc<Diagram>, point: Point) -> XElement {
         div(
             class = style::POINT_DETAILS,
             point_name::point_name(point),
-            creating_figures.map(|[first, second]| {
-                span(
+            creating_figures.and_then(|[first, second]| {
+                let first = diagram.figure_label(first)?;
+                let second = diagram.figure_label(second)?;
+                Some(span(
                     class = style::INTERSECTION_FIGURES,
                     title = "Figures defining this intersection",
                     "{first} ∩ {second}",
-                )
+                ))
             })..,
         ),
         button(

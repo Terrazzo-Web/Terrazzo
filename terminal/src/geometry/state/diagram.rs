@@ -49,6 +49,13 @@ impl Diagram {
             .cloned()
     }
 
+    pub fn figure_label(&self, figure_id: FigureID) -> Option<String> {
+        let figures = self.figures.get_value_untracked();
+        let figures = figures.borrow();
+        let figure = figures.get(&figure_id)?.get_value_untracked();
+        Some(format!("{:?}:{}", figure.kind(), figure_id.number()))
+    }
+
     pub fn selection(&self) -> Rc<PointSelection> {
         self.selection.clone()
     }

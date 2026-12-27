@@ -7,6 +7,10 @@ impl<K: IdKind + ?Sized> ID<K> {
         Self(0, PhantomData)
     }
 
+    pub const fn number(self) -> u64 {
+        self.0
+    }
+
     pub fn next(&mut self) -> Self {
         self.0 += 1;
         *self

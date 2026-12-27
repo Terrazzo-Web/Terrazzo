@@ -28,7 +28,12 @@ fn main() {
         // separate so a release build cannot replace its debug class names.
         let status = std::process::Command::new("terrazzo-css")
             .current_dir(env::var("CARGO_MANIFEST_DIR").unwrap())
-            .args(["--debug", "--output-file", "target/css/common-debug.scss", "."])
+            .args([
+                "--debug",
+                "--output-file",
+                "target/css/common-debug.scss",
+                ".",
+            ])
             .status()
             .expect("generate shared debug styles");
         assert!(status.success());

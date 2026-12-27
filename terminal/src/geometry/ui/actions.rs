@@ -67,18 +67,20 @@ fn selected_point_row(diagram: Rc<Diagram>, point: Point) -> XElement {
             ),
             click = move |_| selection.deselect(point_id),
         ),
-        can_delete.then(|| button(
-            class = style::DELETE_POINT,
-            r#type = "button",
-            aria_label = format!("Delete {point_id}"),
-            title = "Delete point",
-            img(
-                class = style::TRASH_ICON,
-                src = icons::trash(),
-                alt = "",
-                aria_hidden = "true",
-            ),
-            click = move |_| diagram.remove_point(point_id),
-        ))..,
+        can_delete.then(|| {
+            button(
+                class = style::DELETE_POINT,
+                r#type = "button",
+                aria_label = format!("Delete {point_id}"),
+                title = "Delete point",
+                img(
+                    class = style::TRASH_ICON,
+                    src = icons::trash(),
+                    alt = "",
+                    aria_hidden = "true",
+                ),
+                click = move |_| diagram.remove_point(point_id),
+            )
+        })..,
     )
 }

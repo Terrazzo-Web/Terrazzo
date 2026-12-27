@@ -148,7 +148,11 @@ fn install_icons() {
         install_icon(super::icons::port_forward_synchronized());
     }
 
-    #[cfg(any(feature = "port-forward", feature = "text-editor", feature = "geometry"))]
+    #[cfg(any(
+        feature = "port-forward",
+        feature = "text-editor",
+        feature = "geometry"
+    ))]
     install_icon(super::icons::trash());
 
     #[cfg(feature = "logs-panel")]

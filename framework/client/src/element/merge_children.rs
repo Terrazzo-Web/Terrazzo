@@ -277,6 +277,13 @@ fn create_new_element(
                 return Some(xmlns.as_str());
             }) {
         document.create_element_ns(Some(xmlns), tag_name)
+    } else if tag_name == "svg"
+        || (element.namespace_uri().as_deref() == Some("http://www.w3.org/2000/svg")
+            && element.local_name() != "foreignObject")
+    {
+        // Reactive templates have no static attributes at creation time. Infer SVG
+        // roots and inherit the parent's SVG namespace for their descendants.
+        document.create_element_ns(Some("http://www.w3.org/2000/svg"), tag_name)
     } else {
         document.create_element(tag_name)
     };

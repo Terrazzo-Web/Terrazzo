@@ -113,19 +113,16 @@ mod tests {
             ..Throttle::new(async |x: i32| Some(x * x))
         });
 
-        let a = async {
-            tokio::time::sleep(Duration::from_millis(100)).await;
-            throttle.run(1).await
-        };
-        let b = async {
-            tokio::time::sleep(Duration::from_millis(200)).await;
-            throttle.run(2).await
-        };
-        let c = async {
-            tokio::time::sleep(Duration::from_millis(300)).await;
-            throttle.run(3).await
-        };
-        let (a, b, c) = tokio::join!(a, b, c);
-        assert_eq!((Some(1), None, Some(9)), (a, b, c));
+        assert_eq!(Some(1), throttle.run(1).await);
+
+        // Poll each queued call in order rather than relying on wall-clock
+        // timers to be scheduled before the cooldown under a busy test runner.
+        let mut superseded_run = std::pin::pin!(throttle.run(2));
+        assert!(futures::poll!(&mut superseded_run).is_pending());
+        let mut latest_run = std::pin::pin!(throttle.run(3));
+        assert!(futures::poll!(&mut latest_run).is_pending());
+
+        assert_eq!(None, superseded_run.await);
+        assert_eq!(Some(9), latest_run.await);
     }
 }

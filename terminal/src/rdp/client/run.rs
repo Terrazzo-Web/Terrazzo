@@ -315,11 +315,15 @@ fn reactivation_frame(stage: &mut ActiveStage, frame: Vec<u8>) -> Result<Vec<u8>
     use std::borrow::Cow;
 
     use ironrdp::core::encode_vec;
-    use ironrdp::pdu::mcs::{SendDataIndication, decode_send_data_indication};
-    use ironrdp::pdu::rdp::headers::{
-        CompressionFlags, ShareControlHeader, ShareControlPdu, ShareDataHeader, ShareDataPdu,
-        decode_share_control, decode_share_data,
-    };
+    use ironrdp::pdu::mcs::SendDataIndication;
+    use ironrdp::pdu::mcs::decode_send_data_indication;
+    use ironrdp::pdu::rdp::headers::CompressionFlags;
+    use ironrdp::pdu::rdp::headers::ShareControlHeader;
+    use ironrdp::pdu::rdp::headers::ShareControlPdu;
+    use ironrdp::pdu::rdp::headers::ShareDataHeader;
+    use ironrdp::pdu::rdp::headers::ShareDataPdu;
+    use ironrdp::pdu::rdp::headers::decode_share_control;
+    use ironrdp::pdu::rdp::headers::decode_share_data;
     use ironrdp::pdu::x224::X224;
 
     let mcs = decode_send_data_indication(&frame).map_err(|error| error.to_string())?;
@@ -433,15 +437,20 @@ mod tests {
     fn resize_font_map_is_decompressed_before_connector_finalization() {
         use std::borrow::Cow;
 
+        use ironrdp::connector::ConnectionFinalizationSequence;
+        use ironrdp::connector::ConnectionFinalizationState;
         use ironrdp::connector::Sequence as _;
-        use ironrdp::connector::{ConnectionFinalizationSequence, ConnectionFinalizationState};
-        use ironrdp::core::{WriteBuf, encode_vec};
+        use ironrdp::core::WriteBuf;
+        use ironrdp::core::encode_vec;
         use ironrdp::pdu::mcs::SendDataIndication;
         use ironrdp::pdu::rdp::client_info::CompressionType;
-        use ironrdp::pdu::rdp::headers::{
-            CompressionFlags, ShareControlHeader, ShareControlPdu, ShareDataHeader, ShareDataPdu,
-            ShareDataPduType, StreamPriority,
-        };
+        use ironrdp::pdu::rdp::headers::CompressionFlags;
+        use ironrdp::pdu::rdp::headers::ShareControlHeader;
+        use ironrdp::pdu::rdp::headers::ShareControlPdu;
+        use ironrdp::pdu::rdp::headers::ShareDataHeader;
+        use ironrdp::pdu::rdp::headers::ShareDataPdu;
+        use ironrdp::pdu::rdp::headers::ShareDataPduType;
+        use ironrdp::pdu::rdp::headers::StreamPriority;
         use ironrdp::pdu::x224::X224;
 
         let pdu =

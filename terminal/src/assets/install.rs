@@ -148,7 +148,11 @@ fn install_icons() {
         install_icon(super::icons::port_forward_synchronized());
     }
 
-    #[cfg(any(feature = "port-forward", feature = "text-editor"))]
+    #[cfg(any(
+        feature = "port-forward",
+        feature = "text-editor",
+        feature = "geometry"
+    ))]
     install_icon(super::icons::trash());
 
     #[cfg(feature = "logs-panel")]
@@ -169,6 +173,11 @@ fn install_icons() {
     install_icon(super::icons::split_horz());
     install_icon(super::icons::split_vert());
     install_icon(super::icons::window_stack());
+
+    #[cfg(feature = "geometry")]
+    {
+        install_icon(super::icons::geometry());
+    }
 }
 
 fn install_xterm() {

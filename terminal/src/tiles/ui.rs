@@ -333,6 +333,8 @@ pub(crate) fn app_node(tile: TilePtr, app: App) -> XElement {
 
         #[cfg(feature = "rdp")]
         App::Rdp => crate::rdp::ui::rdp(tile),
+        #[cfg(feature = "geometry")]
+        App::Geometry => crate::geometry::ui::geometry(tile),
     };
     node.key = XKey::Named(key.into());
     sticky_node(node)

@@ -1,0 +1,22 @@
+svg.diagram {
+    --geometry-blue: #2563eb;
+    --geometry-green: #16a34a;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    user-select: none;
+    touch-action: none;
+    outline-offset: -2px;
+}
+
+.selection-overlay {
+    pointer-events: none;
+}
+
+.selection-rectangle {
+    fill: none;
+    stroke: var(--geometry-blue);
+    stroke-width: 1px;
+    stroke-dasharray: 5 4;
+}

@@ -237,6 +237,8 @@ impl App {
             App::Metrics => icons::bar_chart(),
             #[cfg(feature = "rdp-client")]
             App::Rdp => icons::rdp(),
+            #[cfg(feature = "geometry-client")]
+            App::Geometry => icons::geometry(),
         }
     }
 }

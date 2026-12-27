@@ -1,0 +1,59 @@
+circle.point {
+    fill: var(--geometry-blue, #2563eb);
+    stroke: none;
+    pointer-events: none;
+
+    &.intersection {
+        fill: var(--geometry-green, #16a34a);
+    }
+}
+
+.hidden-point {
+    display: none;
+}
+
+circle.hover-ring {
+    fill: none;
+    stroke: var(--geometry-blue, #2563eb);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+
+    &.intersection {
+        stroke: var(--geometry-green, #16a34a);
+    }
+}
+
+.hidden-hover-ring {
+    display: none;
+}
+
+.point-label {
+    pointer-events: none;
+
+    &.highlighted .point-name-border {
+        stroke: var(--geometry-blue, #2563eb);
+    }
+
+    &.intersection {
+        .point-name {
+            fill: var(--geometry-green, #16a34a);
+        }
+
+        &.highlighted .point-name-border {
+            stroke: var(--geometry-green, #16a34a);
+        }
+    }
+}
+
+.point-name-border {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+}
+
+text.point-name {
+    fill: var(--geometry-blue, #2563eb);
+    font-size: 12px;
+}

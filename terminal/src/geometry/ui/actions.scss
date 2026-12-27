@@ -1,0 +1,108 @@
+.actions-content {
+    padding: 14px;
+
+    h2 {
+        margin: 0 0 12px;
+        font-size: 15px;
+    }
+}
+
+.hint {
+    font-size: 12px;
+    line-height: 1.5;
+    opacity: 0.75;
+}
+
+.point-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.point-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 0;
+    font-size: 13px;
+}
+
+.deselect-point,
+.delete-point {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 5px;
+    border: 0;
+    border-radius: 3px;
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+        background: var(--selected-background-color);
+    }
+}
+
+.point-name-editor {
+    flex: 0 1 160px;
+    min-width: 0;
+}
+
+.point-name-label {
+    display: inline-block;
+    cursor: text;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    border: 1px solid currentColor;
+    padding: 2px 3px;
+
+    &:hover,
+    &:focus-visible {
+        border-color: currentColor;
+    }
+}
+
+.point-name-input {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 3px 5px;
+    font: inherit;
+    color: var(--color);
+    background: var(--background-color);
+    border: 1px solid var(--color);
+}
+
+.action-icon {
+    @include trz-icon($size: 14px, $filter: none);
+    width: 14px;
+    opacity: 0.83;
+    pointer-events: none;
+}
+
+.deselect-point,
+.delete-point {
+    &:hover .action-icon,
+    &:focus-visible .action-icon {
+        filter: invert(1);
+        opacity: 1;
+    }
+}
+
+.point-details {
+    flex: 1 1 160px;
+    min-width: 0;
+}
+
+.intersection-figures {
+    display: block;
+    margin-top: 4px;
+    font-size: 11px;
+    opacity: 0.75;
+    overflow-wrap: anywhere;
+}

@@ -19,7 +19,7 @@ impl<T> XSignal<T> {
     ) -> XSignal<U>
     where
         T: Debug + 'static,
-        U: Debug + Eq + 'static,
+        U: Debug + PartialEq + 'static,
     {
         let main = self;
         let main_weak = main.downgrade();
@@ -93,7 +93,7 @@ impl<T> XSignal<T> {
                     return;
                 };
                 let t = to(main.0.current_value.lock().or_throw("main").value());
-                derived.set(t);
+                derived.update(|old| (old != &t).then_some(t));
             });
             // If derived is dropped there is no need to try to update it.
             let mut on_drop = derived.0.on_drop.lock().or_throw("on_drop");
@@ -106,7 +106,7 @@ impl<T> XSignal<T> {
     pub fn view<U>(&self, name: impl Into<XString>, to: impl Fn(&T) -> U + 'static) -> XSignal<U>
     where
         T: Debug + 'static,
-        U: Debug + Eq + 'static,
+        U: Debug + PartialEq + 'static,
     {
         self.derive(name, to, |_, _| None)
     }
@@ -207,4 +207,21 @@ pub fn if_change<T: Eq, U>(
     from: impl Fn(&T, &U) -> Option<T> + 'static,
 ) -> impl Fn(&T, &U) -> Option<T> + 'static {
     move |old_t, u| from(old_t, u).filter(|new_t| new_t != old_t)
+}
+
+#[cfg(test)]
+mod partial_equality_tests {
+    use super::*;
+
+    #[test]
+    fn float_coordinates_can_drive_read_only_derived_signals() {
+        let _lock = super::super::batch::TEST_LOCK.lock().unwrap();
+        let source = XSignal::new("float-source", Some(1.5_f64));
+        let derived = source.view("float-derived", |position| position.map(|x| x * 2.0));
+        assert_eq!(derived.get_value_untracked(), Some(3.0));
+        source.update(|_| Some(Some(2.5)));
+        assert_eq!(derived.get_value_untracked(), Some(5.0));
+        source.update(|_| Some(None));
+        assert_eq!(derived.get_value_untracked(), None);
+    }
 }

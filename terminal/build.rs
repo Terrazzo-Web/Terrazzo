@@ -45,6 +45,10 @@ enum Feature {
     RdpClient,
     RdpServer,
 
+    Geometry,
+    GeometryClient,
+    GeometryServer,
+
     Metrics,
     MetricsClient,
     MetricsServer,

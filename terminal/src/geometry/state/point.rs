@@ -44,18 +44,33 @@ impl std::fmt::Display for Point {
 }
 
 impl Point {
-    pub fn render(&self) -> XElement {
-        render(self.id, self.position.clone(), self.intersection.is_some())
+    pub fn render(&self, selected_points: XSignal<Vec<PointID>>) -> XElement {
+        render(
+            self.id,
+            self.position.clone(),
+            self.intersection.is_some(),
+            selected_points,
+        )
     }
 }
 
 #[template(tag = circle, key = id.to_string())]
 #[html]
-fn render(id: PointID, #[signal] position: Option<Position>, is_intersection: bool) -> XElement {
+fn render(
+    id: PointID,
+    #[signal] position: Option<Position>,
+    is_intersection: bool,
+    #[signal] selected_points: Vec<PointID>,
+) -> XElement {
     let Some(position) =
         position.filter(|position| position.x.is_finite() && position.y.is_finite())
     else {
         return tag(xmlns = XMLNS_SVG, class = style::HIDDEN_POINT);
+    };
+    let diameter = if selected_points.contains(&id) {
+        POINT_DIAMETER * 2.0
+    } else {
+        POINT_DIAMETER
     };
     tag(
         xmlns = XMLNS_SVG,
@@ -69,7 +84,7 @@ fn render(id: PointID, #[signal] position: Option<Position>, is_intersection: bo
         },
         cx = position.x.to_string(),
         cy = position.y.to_string(),
-        r = (POINT_DIAMETER / 2.0).to_string(),
+        r = (diameter / 2.0).to_string(),
     )
 }
 

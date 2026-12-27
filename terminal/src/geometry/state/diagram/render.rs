@@ -16,6 +16,7 @@ use super::Position;
 use super::Viewport;
 use super::style;
 use crate::geometry::state::figure::render_figure;
+use crate::geometry::state::point::PointID;
 use crate::geometry::state::point::hover_ring;
 use crate::geometry::ui::XMLNS_SVG;
 
@@ -32,7 +33,7 @@ pub(super) fn render(diagram: Rc<Diagram>) -> XElement {
         aria_label = "Geometry canvas",
         tabindex = "0",
         render_figures(diagram.figures.clone()),
-        render_points(diagram.points.clone()),
+        render_points(diagram.points.clone(), selection.selected_points()),
         hover_ring(selection.hovered_point()),
         after_render = move |canvas: &Element| {
             if viewport_observer.borrow().is_none() {
@@ -96,7 +97,10 @@ fn render_figures(#[signal] figures: Rc<RefCell<Figures>>) -> XElement {
 
 #[template(tag = g)]
 #[html]
-fn render_points(#[signal] points: Rc<RefCell<Points>>) -> XElement {
+fn render_points(
+    #[signal] points: Rc<RefCell<Points>>,
+    selected_points: XSignal<Vec<PointID>>,
+) -> XElement {
     let points = points.borrow();
     // Native points stay visible when an intersection shares their coordinates.
     let intersection_points = points.values().filter(|point| point.intersection.is_some());
@@ -105,7 +109,7 @@ fn render_points(#[signal] points: Rc<RefCell<Points>>) -> XElement {
         xmlns = XMLNS_SVG,
         intersection_points
             .chain(native_points)
-            .map(|point| point.render())
+            .map(|point| point.render(selected_points.clone()))
             .collect::<Vec<_>>()..,
     )
 }

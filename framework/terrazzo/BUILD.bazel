@@ -46,7 +46,10 @@ rust_rules_matrix(
     assets = [
         "README.md",
         {
-            "targets": ":common_scss",
+            "targets": [
+                ":common_scss",
+                ":common_debug_scss",
+            ],
             "prefix": "target/css",
         },
     ],
@@ -75,4 +78,10 @@ rust_rules_matrix(
 scss_rule(
     name = "common_scss",
     output = "common.scss",
+)
+
+scss_rule(
+    name = "common_debug_scss",
+    output = "common-debug.scss",
+    debug = True,
 )

@@ -102,8 +102,8 @@ mod tests {
                 return "circle";
             });
         let result = dispatch.apply(figure);
-        assert_eq!(true, called_segment);
-        assert_eq!(false, called_circle);
+        assert!(called_segment);
+        assert!(!called_circle);
         assert_eq!("segment", result);
     }
 

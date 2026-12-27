@@ -49,7 +49,7 @@ impl<K: IdKind + ?Sized> Eq for ID<K> {}
 
 impl<K: IdKind + ?Sized> PartialOrd for ID<K> {
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        PartialOrd::partial_cmp(&self.0, &other.0)
+        Some(self.cmp(other))
     }
 }
 

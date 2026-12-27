@@ -21,7 +21,7 @@ impl<K: IdKind + ?Sized> Default for ID<K> {
 
 impl<K: IdKind + ?Sized> Clone for ID<K> {
     fn clone(&self) -> Self {
-        Self(self.0, PhantomData)
+        *self
     }
 }
 

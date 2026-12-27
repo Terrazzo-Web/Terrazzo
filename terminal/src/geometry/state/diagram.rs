@@ -99,7 +99,7 @@ impl Diagram {
 
     /// Removes a figure and its intersections, including figures defined by
     /// those intersections. The figure's defining points are preserved.
-    #[expect(unused)]
+    #[cfg_attr(not(test), expect(unused))]
     pub fn remove_figure(&self, figure_to_remove: FigureID) {
         self.remove_with_dependents(vec![], vec![figure_to_remove]);
     }

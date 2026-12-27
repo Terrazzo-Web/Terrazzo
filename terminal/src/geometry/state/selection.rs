@@ -114,7 +114,7 @@ impl PointSelection {
 
 /// The invisible hit disks are evaluated together so overlapping disks cannot
 /// intercept one another's events. Only the nearest point can be hovered/clicked.
-fn nearest_point(points: &Points, cursor: Position) -> Option<HoveredPoint> {
+pub(super) fn nearest_point(points: &Points, cursor: Position) -> Option<HoveredPoint> {
     if !cursor.x.is_finite() || !cursor.y.is_finite() {
         return None;
     }

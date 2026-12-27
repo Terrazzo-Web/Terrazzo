@@ -27,7 +27,8 @@
     font-size: 13px;
 }
 
-.deselect-point {
+.deselect-point,
+.delete-point {
     flex: 0 0 auto;
     display: inline-flex;
     align-items: center;

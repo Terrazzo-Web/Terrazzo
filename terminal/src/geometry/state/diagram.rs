@@ -59,6 +59,20 @@ impl Diagram {
 }
 
 impl Diagram {
+    /// Double-clicking an existing hit disk removes its nearest point; empty
+    /// canvas creates a free point. Intersection deletion remains a no-op.
+    pub(super) fn double_click_point(&self, cursor: Position) {
+        let nearest_point = super::selection::nearest_point(
+            &self.points.get_value_untracked().borrow(),
+            cursor,
+        );
+        if let Some(point_to_remove) = nearest_point {
+            self.remove_point(point_to_remove.id);
+        } else {
+            self.add_point(cursor, None);
+        }
+    }
+
     pub fn add_point(
         &self,
         position: Position,
@@ -301,6 +315,32 @@ mod tests {
             &diagram.points.get_value_untracked().borrow(),
             creating_figure_id,
         )
+    }
+
+    #[test]
+    fn double_click_creates_on_empty_canvas_and_deletes_only_the_nearest_point() {
+        let diagram = Diagram::new();
+        let cursor = Position { x: 100.0, y: 100.0 };
+        diagram.double_click_point(cursor);
+        let created_point = point_ids(&diagram)[0];
+        let retained_point = diagram.add_point(Position { x: 120.0, y: 100.0 }, None);
+        diagram.double_click_point(Position { x: 101.0, y: 100.0 });
+        assert!(diagram.point(created_point).is_none());
+        assert_eq!(point_ids(&diagram), vec![retained_point.id]);
+    }
+
+    #[test]
+    fn double_clicking_an_intersection_neither_deletes_it_nor_adds_a_point() {
+        let diagram = Diagram::new();
+        let first_creator = add_test_figure(&diagram, &[], None);
+        let second_creator = add_test_figure(&diagram, &[], None);
+        let intersection = diagram.add_point(
+            Position::default(),
+            Some([first_creator, second_creator]),
+        );
+        diagram.double_click_point(Position::default());
+        assert_eq!(point_ids(&diagram), vec![intersection.id]);
+        assert_eq!(figure_ids(&diagram).len(), 2);
     }
 
     #[test]

@@ -65,7 +65,7 @@ pub(super) fn render(diagram: Rc<Diagram>) -> XElement {
             event.prevent_default();
             event.stop_propagation();
             if let Some(cursor) = canvas_position(&event) {
-                diagram.add_point(cursor, None);
+                diagram.double_click_point(cursor);
                 selection.update_hover(&diagram.points.get_value_untracked().borrow(), cursor);
             }
         },

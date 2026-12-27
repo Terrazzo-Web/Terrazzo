@@ -44,12 +44,23 @@ pub(super) fn actions_panel(
 fn selected_point_row(diagram: Rc<Diagram>, point: Point) -> XElement {
     let point_id = point.id;
     let can_delete = point.intersection.is_none();
+    let creating_figures = point.intersection;
     let selection = diagram.selection();
     li(
         key = point_id.to_string(),
         class = style::POINT_ROW,
         data_selected_point_id = point_id.to_string(),
-        point_name::point_name(point),
+        div(
+            class = style::POINT_DETAILS,
+            point_name::point_name(point),
+            creating_figures.map(|[first, second]| {
+                span(
+                    class = style::INTERSECTION_FIGURES,
+                    title = "Figures defining this intersection",
+                    "{first} ∩ {second}",
+                )
+            })..,
+        ),
         button(
             class = style::DESELECT_POINT,
             r#type = "button",

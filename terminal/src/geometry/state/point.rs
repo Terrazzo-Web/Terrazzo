@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use terrazzo::html;
 use terrazzo::prelude::*;
 use terrazzo::template;
@@ -6,6 +8,8 @@ use terrazzo_css::import_style;
 use super::figure::FigureID;
 use super::selection::HoveredPoint;
 use super::selection::POINT_DIAMETER;
+use super::selection::PointSelection;
+use super::selection::SelectionDrag;
 use crate::geometry::ui::XMLNS_SVG;
 
 import_style!(style, "point.scss");
@@ -50,12 +54,14 @@ impl Point {
         self.name.set(name.trim().to_owned());
     }
 
-    pub fn render(&self, selected_points: XSignal<Vec<PointID>>) -> XElement {
+    pub fn render(&self, selection: Rc<PointSelection>) -> XElement {
         render(
             self.id,
             self.position.clone(),
             self.intersection.is_some(),
-            selected_points,
+            selection.selected_points(),
+            selection.hovered_point(),
+            selection.drag(),
             self.name.clone(),
         )
     }
@@ -68,6 +74,8 @@ fn render(
     #[signal] position: Option<Position>,
     is_intersection: bool,
     #[signal] selected_points: Vec<PointID>,
+    #[signal] hovered_point: Option<HoveredPoint>,
+    #[signal] drag: Option<SelectionDrag>,
     #[signal] name: String,
 ) -> XElement {
     let Some(position) =
@@ -75,7 +83,11 @@ fn render(
     else {
         return tag(xmlns = XMLNS_SVG, class = style::HIDDEN_POINT);
     };
-    let diameter = if selected_points.contains(&id) {
+    let selected = selected_points.contains(&id);
+    let highlighted = selected
+        || hovered_point.is_some_and(|point| point.id == id)
+        || drag.is_some_and(|drag| drag.active && drag.contains(position));
+    let diameter = if selected {
         POINT_DIAMETER * 2.0
     } else {
         POINT_DIAMETER
@@ -97,15 +109,20 @@ fn render(
             r = (diameter / 2.0).to_string(),
         ),
         (!name.is_empty()).then(|| {
-            text(
+            foreignObject(
                 xmlns = XMLNS_SVG,
-                class = style::POINT_NAME,
-                class = is_intersection.then_some(style::INTERSECTION),
+                class = style::POINT_LABEL,
                 x = position.x.to_string(),
                 y = (position.y + 10.0).to_string(),
-                text_anchor = "middle",
-                dominant_baseline = "hanging",
-                "{name}",
+                width = "1",
+                height = "1",
+                span(
+                    xmlns = "http://www.w3.org/1999/xhtml",
+                    class = style::POINT_NAME,
+                    class = is_intersection.then_some(style::INTERSECTION),
+                    class = highlighted.then_some(style::HIGHLIGHTED),
+                    "{name}",
+                ),
             )
         })..,
     )
@@ -117,7 +134,12 @@ pub(super) fn hover_ring(#[signal] hovered_point: Option<HoveredPoint>) -> XElem
     let Some(hovered_point) = hovered_point else {
         return tag(xmlns = XMLNS_SVG, class = style::HIDDEN_HOVER_RING);
     };
-    tag(
+    hover_ring_element(hovered_point)
+}
+
+#[html]
+pub(super) fn hover_ring_element(hovered_point: HoveredPoint) -> XElement {
+    circle(
         xmlns = XMLNS_SVG,
         class = style::HOVER_RING,
         class = hovered_point.is_intersection.then_some(style::INTERSECTION),

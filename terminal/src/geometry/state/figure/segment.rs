@@ -65,7 +65,7 @@ impl Figure for Segment {
             .line(|other_line| intersection::line_segment(other_line, self))
             .segment(|other_segment| intersection::segment_segment(self, other_segment))
             .apply(other);
-        intersection::add_intersection_points(points, [self.id, other.id()], intersection_positions)
+        intersection::add_intersection_points(points, [self, other], intersection_positions)
     }
 }
 

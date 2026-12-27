@@ -5,7 +5,7 @@
 //! segment or zero-radius circle is a point. Coincident curves and segments
 //! overlapping over a positive length have no isolated intersections.
 
-use super::FigureID;
+use super::Figure;
 use super::circle::Circle;
 use super::line::Line;
 use super::segment::Segment;
@@ -111,11 +111,38 @@ pub fn circle_circle(first_circle: &Circle, second_circle: &Circle) -> Vec<Posit
 
 pub(super) fn add_intersection_points(
     points: &mut Points,
-    creating_figure_ids: [FigureID; 2],
+    creating_figures: [&dyn Figure; 2],
     intersection_positions: Vec<Position>,
 ) -> Vec<Point> {
+    let [first, second] = creating_figures;
+    let first_defining_points = first.points();
+    let second_defining_points = second.points();
+    let geometry_scale = first_defining_points
+        .iter()
+        .chain(&second_defining_points)
+        .filter_map(|id| points.get(id)?.position.get_value_untracked())
+        .map(|position| position.x.abs().max(position.y.abs()))
+        .fold(f64::MIN_POSITIVE, f64::max);
+    let shared_positions: Vec<_> = first_defining_points
+        .into_iter()
+        .filter(|id| second_defining_points.contains(id))
+        .filter_map(|id| points.get(&id)?.position.get_value_untracked())
+        .collect();
+    let creating_figure_ids = [first.id(), second.id()];
     intersection_positions
         .into_iter()
+        .filter(|position| {
+            !shared_positions.iter().any(|shared| {
+                // Allow the same roundoff as the intersection calculations. Only
+                // shared point IDs are excluded, never merely coincident points.
+                let scale = position.x.abs();
+                let scale = position.y.abs().max(scale);
+                let scale = shared.x.abs().max(scale);
+                let scale = shared.y.abs().max(scale);
+                let scale = geometry_scale.max(scale);
+                f64::hypot(position.x - shared.x, position.y - shared.y) <= TOLERANCE * scale
+            })
+        })
         .map(|position| points.add(position, Some(creating_figure_ids)))
         .collect()
 }

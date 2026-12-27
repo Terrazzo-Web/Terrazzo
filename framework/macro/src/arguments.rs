@@ -57,7 +57,15 @@ fn well_known_tags() -> HashSet<syn::Ident> {
         &["thead", "time", "title", "tr", "track", "u", "ul", "var"],
         &["video", "wbr"],
         // SVG tags.
-        &["circle", "g", "line", "rect", "svg", "text"],
+        &[
+            "circle",
+            "foreignObject",
+            "g",
+            "line",
+            "rect",
+            "svg",
+            "text",
+        ],
     ]
     .into_iter()
     .flatten()

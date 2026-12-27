@@ -58,11 +58,12 @@
     cursor: text;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
-    border-bottom: 1px dashed transparent;
+    border: 1px solid currentColor;
+    padding: 2px 3px;
 
     &:hover,
     &:focus-visible {
-        border-bottom-color: currentColor;
+        border-color: currentColor;
     }
 }
 
@@ -91,4 +92,17 @@
         filter: invert(1);
         opacity: 1;
     }
+}
+
+.point-details {
+    flex: 1 1 160px;
+    min-width: 0;
+}
+
+.intersection-figures {
+    display: block;
+    margin-top: 4px;
+    font-size: 11px;
+    opacity: 0.75;
+    overflow-wrap: anywhere;
 }

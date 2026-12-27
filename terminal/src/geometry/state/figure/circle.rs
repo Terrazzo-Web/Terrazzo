@@ -68,7 +68,7 @@ impl Figure for Circle {
             .line(|other_line| intersection::circle_line(self, other_line))
             .segment(|other_segment| intersection::circle_segment(self, other_segment))
             .apply(other);
-        intersection::add_intersection_points(points, [self.id, other.id()], intersection_positions)
+        intersection::add_intersection_points(points, [self, other], intersection_positions)
     }
 }
 

@@ -3,6 +3,7 @@ use std::rc::Rc;
 use super::*;
 use crate::geometry::state::diagram::Diagram;
 use crate::geometry::state::figure::Figure;
+use crate::geometry::state::figure::FigureID;
 
 struct TestFigures {
     diagram: Rc<Diagram>,

@@ -43,7 +43,7 @@ pub trait Figure: Any + std::fmt::Debug {
     fn render(&self) -> XElement;
 
     /// Adds the isolated intersections at the figures' current positions to `points`.
-    /// Overlapping curves have no isolated intersections.
+    /// Shared defining points are excluded. Overlapping curves have no isolated intersections.
     fn intersection(&self, points: &mut Points, other: &dyn Figure) -> Vec<Point>;
 }
 

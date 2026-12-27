@@ -317,6 +317,88 @@ mod tests {
     }
 
     #[test]
+    fn shared_defining_points_are_excluded_but_distinct_figure_pairs_remain() {
+        use crate::geometry::state::figure::circle::Circle;
+        use crate::geometry::state::figure::line::Line;
+        use crate::geometry::state::figure::segment::Segment;
+
+        let diagram = Rc::new(Diagram::new());
+        let a = diagram.add_point(Position { x: 220.0, y: 240.0 }, None);
+        let b = diagram.add_point(Position { x: 380.0, y: 180.0 }, None);
+        let c = diagram.add_point(Position { x: 430.0, y: 360.0 }, None);
+        diagram.add_figure(|id| Segment::new(id, diagram.clone(), a.clone(), b.clone()));
+        let segment = diagram
+            .add_figure(|id| Segment::new(id, diagram.clone(), b.clone(), c.clone()))
+            .get_value_untracked();
+        let line = diagram
+            .add_figure(|id| Line::new(id, diagram.clone(), c.clone(), b.clone()))
+            .get_value_untracked();
+        assert_eq!(point_ids(&diagram), vec![a.id, b.id, c.id]);
+        let circle = diagram
+            .add_figure(|id| Circle::new(id, diagram.clone(), a.clone(), b.clone()))
+            .get_value_untracked();
+        let intersections: Vec<_> = diagram
+            .points
+            .get_value_untracked()
+            .borrow()
+            .values()
+            .filter(|point| point.intersection.is_some())
+            .cloned()
+            .collect();
+        assert_eq!(intersections.len(), 2);
+        assert_eq!(point_ids(&diagram).len(), 5);
+        let segment_intersection = intersections
+            .iter()
+            .find(|point| point.intersection == Some([circle.id(), segment.id()]))
+            .unwrap();
+        let line_intersection = intersections
+            .iter()
+            .find(|point| point.intersection == Some([circle.id(), line.id()]))
+            .unwrap();
+        let segment_position = segment_intersection.position.get_value_untracked().unwrap();
+        let line_position = line_intersection.position.get_value_untracked().unwrap();
+        assert!(
+            (segment_position.x - line_position.x).hypot(segment_position.y - line_position.y)
+                < 1e-10
+        );
+        assert_ne!(segment_intersection.id, line_intersection.id);
+        assert!((segment_position.x - 380.0).hypot(segment_position.y - 180.0) > 1.0);
+        diagram.remove_figure(segment.id());
+        assert!(diagram.point(segment_intersection.id).is_none());
+        assert!(diagram.point(line_intersection.id).is_some());
+    }
+
+    #[test]
+    fn an_existing_point_is_still_an_intersection_when_only_one_figure_uses_it() {
+        use crate::geometry::state::figure::line::Line;
+        use crate::geometry::state::figure::segment::Segment;
+        let diagram = Rc::new(Diagram::new());
+        let endpoint = diagram.add_point(Position::default(), None);
+        let segment_start = diagram.add_point(Position { x: -1.0, y: 0.0 }, None);
+        let line_start = diagram.add_point(Position { x: 0.0, y: -1.0 }, None);
+        let line_end = diagram.add_point(Position { x: 0.0, y: 1.0 }, None);
+        diagram.add_figure(|id| {
+            Segment::new(id, diagram.clone(), segment_start.clone(), endpoint.clone())
+        });
+        diagram
+            .add_figure(|id| Line::new(id, diagram.clone(), line_start.clone(), line_end.clone()));
+        let intersections: Vec<_> = diagram
+            .points
+            .get_value_untracked()
+            .borrow()
+            .values()
+            .filter(|point| point.intersection.is_some())
+            .cloned()
+            .collect();
+        assert_eq!(intersections.len(), 1);
+        assert_ne!(intersections[0].id, endpoint.id);
+        assert_eq!(
+            intersections[0].position.get_value_untracked(),
+            Some(Position::default())
+        );
+    }
+
+    #[test]
     fn double_click_creates_on_empty_canvas_and_deletes_only_the_nearest_point() {
         let diagram = Diagram::new();
         let cursor = Position { x: 100.0, y: 100.0 };
@@ -603,9 +685,9 @@ mod tests {
         {
             let points = diagram.points.get_value_untracked();
             let points = points.borrow();
-            selection.toggle_nearest(&points, Position::default());
-            selection.toggle_nearest(&points, Position { x: 100.0, y: 0.0 });
-            selection.toggle_nearest(&points, Position { x: 200.0, y: 0.0 });
+            selection.click_nearest(&points, Position::default(), true);
+            selection.click_nearest(&points, Position { x: 100.0, y: 0.0 }, true);
+            selection.click_nearest(&points, Position { x: 200.0, y: 0.0 }, true);
             selection.update_hover(&points, Position::default());
         }
         assert_eq!(

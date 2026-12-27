@@ -4,6 +4,8 @@ use terrazzo::template;
 use terrazzo_css::import_style;
 
 use super::figure::FigureID;
+use super::selection::HoveredPoint;
+use super::selection::POINT_DIAMETER;
 use crate::geometry::ui::XMLNS_SVG;
 
 import_style!(style, "point.scss");
@@ -67,7 +69,25 @@ fn render(id: PointID, #[signal] position: Option<Position>, is_intersection: bo
         },
         cx = position.x.to_string(),
         cy = position.y.to_string(),
-        r = "1.5",
+        r = (POINT_DIAMETER / 2.0).to_string(),
+    )
+}
+
+#[template(tag = circle)]
+#[html]
+pub(super) fn hover_ring(#[signal] hovered_point: Option<HoveredPoint>) -> XElement {
+    let Some(hovered_point) = hovered_point else {
+        return tag(xmlns = XMLNS_SVG, class = style::HIDDEN_HOVER_RING);
+    };
+    tag(
+        xmlns = XMLNS_SVG,
+        class = style::HOVER_RING,
+        class = hovered_point.is_intersection.then_some(style::INTERSECTION),
+        data_hover_point_id = hovered_point.id.to_string(),
+        aria_hidden = "true",
+        cx = hovered_point.position.x.to_string(),
+        cy = hovered_point.position.y.to_string(),
+        r = (hovered_point.diameter() / 2.0).to_string(),
     )
 }
 

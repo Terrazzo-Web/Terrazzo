@@ -11,3 +11,19 @@ circle.point {
 .hidden-point {
     display: none;
 }
+
+circle.hover-ring {
+    fill: none;
+    stroke: var(--geometry-blue, #2563eb);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+
+    &.intersection {
+        stroke: var(--geometry-green, #16a34a);
+    }
+}
+
+.hidden-hover-ring {
+    display: none;
+}

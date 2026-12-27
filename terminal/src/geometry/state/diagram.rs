@@ -11,6 +11,7 @@ use super::point::Point;
 use super::point::PointID;
 use super::point::Position;
 use super::points::Points;
+use super::selection::PointSelection;
 use super::viewport::Viewport;
 
 mod render;
@@ -21,6 +22,7 @@ pub struct Diagram {
     points: XSignal<Rc<RefCell<Points>>>,
     figures: XSignal<Rc<RefCell<Figures>>>,
     viewport: XSignal<Viewport>,
+    selection: Rc<PointSelection>,
 }
 
 impl Diagram {
@@ -29,6 +31,7 @@ impl Diagram {
             points: XSignal::new("points", Default::default()),
             figures: XSignal::new("figures", Default::default()),
             viewport: XSignal::new("geometry-viewport", Viewport::default()),
+            selection: Rc::new(PointSelection::new()),
         }
     }
 }
@@ -36,6 +39,10 @@ impl Diagram {
 impl Diagram {
     pub fn render(self: &Rc<Self>) -> XElement {
         render::render(self.clone())
+    }
+
+    pub fn selection(&self) -> Rc<PointSelection> {
+        self.selection.clone()
     }
 
     pub(super) fn viewport(&self) -> XSignal<Viewport> {
@@ -111,6 +118,8 @@ impl Diagram {
         }
         // Both collections must be consistent and unborrowed before notifying observers.
         if points_changed {
+            let existing_point_ids = points.borrow().keys().copied().collect();
+            self.selection.retain_existing(&existing_point_ids);
             self.points.force(points);
         }
         if figures_changed {
@@ -533,5 +542,42 @@ mod tests {
             assert_eq!(figure_ids(&diagram), vec![retained_line.id()]);
             assert_eq!(point_ids(&diagram), retained_point_ids);
         }
+    }
+
+    #[test]
+    fn cascading_deletion_clears_removed_points_from_selection_and_hover() {
+        let diagram = Diagram::new();
+        let removed_defining_point = diagram.add_point(Position { x: 100.0, y: 0.0 }, None);
+        let retained_point = diagram.add_point(Position { x: 200.0, y: 0.0 }, None);
+        let removed_intersection_creator =
+            add_test_figure(&diagram, &[removed_defining_point.id], None);
+        add_test_figure(&diagram, &[], Some((removed_intersection_creator, 1)));
+        let removed_intersection_id =
+            intersection_ids_created_by(&diagram, removed_intersection_creator)[0];
+        let selection = diagram.selection();
+        {
+            let points = diagram.points.get_value_untracked();
+            let points = points.borrow();
+            selection.toggle_nearest(&points, Position::default());
+            selection.toggle_nearest(&points, Position { x: 100.0, y: 0.0 });
+            selection.toggle_nearest(&points, Position { x: 200.0, y: 0.0 });
+            selection.update_hover(&points, Position::default());
+        }
+        assert_eq!(
+            selection.selected_points().get_value_untracked(),
+            vec![
+                removed_intersection_id,
+                removed_defining_point.id,
+                retained_point.id
+            ]
+        );
+        diagram.remove_point(removed_intersection_id);
+        assert_eq!(selection.selected_points().get_value_untracked().len(), 3);
+        diagram.remove_point(removed_defining_point.id);
+        assert_eq!(
+            selection.selected_points().get_value_untracked(),
+            vec![retained_point.id]
+        );
+        assert!(selection.hovered_point().get_value_untracked().is_none());
     }
 }

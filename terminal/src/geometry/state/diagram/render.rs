@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use terrazzo::autoclone;
 use terrazzo::html;
 use terrazzo::prelude::*;
 use terrazzo::template;
@@ -15,12 +16,15 @@ use super::Position;
 use super::Viewport;
 use super::style;
 use crate::geometry::state::figure::render_figure;
+use crate::geometry::state::point::hover_ring;
 use crate::geometry::ui::XMLNS_SVG;
 
+#[autoclone]
 #[html]
 pub(super) fn render(diagram: Rc<Diagram>) -> XElement {
     let viewport_observer = Rc::new(RefCell::new(None::<ViewportObserver>));
     let viewport = diagram.viewport();
+    let selection = diagram.selection();
     svg(
         xmlns = XMLNS_SVG,
         class = style::DIAGRAM,
@@ -29,30 +33,52 @@ pub(super) fn render(diagram: Rc<Diagram>) -> XElement {
         tabindex = "0",
         render_figures(diagram.figures.clone()),
         render_points(diagram.points.clone()),
+        hover_ring(selection.hovered_point()),
         after_render = move |canvas: &Element| {
             if viewport_observer.borrow().is_none() {
                 *viewport_observer.borrow_mut() = ViewportObserver::watch(canvas, viewport.clone());
             }
         },
+        mousemove = move |event: MouseEvent| {
+            autoclone!(diagram, selection);
+            if let Some(cursor) = canvas_position(&event) {
+                selection.update_hover(&diagram.points.get_value_untracked().borrow(), cursor);
+            }
+        },
+        mouseleave = move |_| {
+            autoclone!(selection);
+            selection.clear_hover();
+        },
+        click = move |event: MouseEvent| {
+            autoclone!(diagram, selection);
+            if event.button() != 0 || event.detail() > 1 {
+                return;
+            }
+            event.stop_propagation();
+            if let Some(cursor) = canvas_position(&event) {
+                selection.toggle_nearest(&diagram.points.get_value_untracked().borrow(), cursor);
+            }
+        },
         dblclick = move |event: MouseEvent| {
+            autoclone!(diagram, selection);
             event.prevent_default();
             event.stop_propagation();
-            let Some(canvas) = event
-                .current_target()
-                .and_then(|target| target.dyn_into::<Element>().ok())
-            else {
-                return;
-            };
-            let bounds = canvas.get_bounding_client_rect();
-            diagram.add_point(
-                Position {
-                    x: f64::from(event.client_x()) - bounds.left(),
-                    y: f64::from(event.client_y()) - bounds.top(),
-                },
-                None,
-            );
+            if let Some(cursor) = canvas_position(&event) {
+                diagram.add_point(cursor, None);
+                selection.update_hover(&diagram.points.get_value_untracked().borrow(), cursor);
+            }
         },
     )
+}
+
+/// No viewBox or transform: SVG user units are CSS pixels.
+fn canvas_position(event: &MouseEvent) -> Option<Position> {
+    let canvas = event.current_target()?.dyn_into::<Element>().ok()?;
+    let bounds = canvas.get_bounding_client_rect();
+    Some(Position {
+        x: f64::from(event.client_x()) - bounds.left(),
+        y: f64::from(event.client_y()) - bounds.top(),
+    })
 }
 
 #[template(tag = g)]

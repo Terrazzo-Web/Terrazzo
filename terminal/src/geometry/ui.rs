@@ -22,7 +22,6 @@ use crate::tiles::signals::TilePtr;
 import_style!(pub(super) style, "geometry.scss");
 
 mod actions;
-mod canvas;
 
 pub const XMLNS_SVG: &str = "http://www.w3.org/2000/svg";
 
@@ -63,7 +62,7 @@ fn geometry_workspace(#[signal] remote: Remote) -> XElement {
             class = style::ACTIONS,
             aria_label = "Geometry actions",
             style::width %= pane_width(resize.delta.clone()),
-            //actions_panel(state.clone(), state.selection.clone()),
+            actions::actions_panel(diagram.selection(), diagram.selection().selected_points()),
         ),
     )
 }

@@ -29,25 +29,31 @@ circle.hover-ring {
 }
 
 .point-label {
-    overflow: visible;
     pointer-events: none;
-}
 
-.point-name {
-    display: inline-block;
-    transform: translateX(-50%);
-    white-space: pre;
-    font-size: 12px;
-    line-height: 1.2;
-    color: var(--geometry-blue, #2563eb);
-    border: 1px solid transparent;
-    padding: 2px 3px;
+    &.highlighted .point-name-border {
+        stroke: var(--geometry-blue, #2563eb);
+    }
 
     &.intersection {
-        color: var(--geometry-green, #16a34a);
-    }
+        .point-name {
+            fill: var(--geometry-green, #16a34a);
+        }
 
-    &.highlighted {
-        border-color: currentColor;
+        &.highlighted .point-name-border {
+            stroke: var(--geometry-green, #16a34a);
+        }
     }
+}
+
+.point-name-border {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+}
+
+text.point-name {
+    fill: var(--geometry-blue, #2563eb);
+    font-size: 12px;
 }

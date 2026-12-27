@@ -109,23 +109,48 @@ fn render(
             r = (diameter / 2.0).to_string(),
         ),
         (!name.is_empty()).then(|| {
-            foreignObject(
+            g(
                 xmlns = XMLNS_SVG,
                 class = style::POINT_LABEL,
-                x = position.x.to_string(),
-                y = (position.y + 10.0).to_string(),
-                width = "1",
-                height = "1",
-                span(
-                    xmlns = "http://www.w3.org/1999/xhtml",
+                class = is_intersection.then_some(style::INTERSECTION),
+                class = highlighted.then_some(style::HIGHLIGHTED),
+                data_point_label_id = id.to_string(),
+                rect(xmlns = XMLNS_SVG, class = style::POINT_NAME_BORDER),
+                text(
+                    xmlns = XMLNS_SVG,
                     class = style::POINT_NAME,
-                    class = is_intersection.then_some(style::INTERSECTION),
-                    class = highlighted.then_some(style::HIGHLIGHTED),
+                    x = position.x.to_string(),
+                    y = (position.y + 10.0).to_string(),
+                    text_anchor = "middle",
+                    dominant_baseline = "hanging",
                     "{name}",
+                    after_render = size_label_border,
                 ),
             )
         })..,
     )
+}
+
+/// SVG text paints reliably without an HTML foreignObject viewport. Measure
+/// its bounds after each render so the border also follows edits to the name.
+fn size_label_border(text: &Element) {
+    let Some(border) = text.previous_element_sibling() else {
+        return;
+    };
+    let Some(canvas) = text.closest("svg").ok().flatten() else {
+        return;
+    };
+    // The canvas has no viewBox or transform: its user units are CSS pixels.
+    let bounds = text.get_bounding_client_rect();
+    let canvas_bounds = canvas.get_bounding_client_rect();
+    for (attribute, value) in [
+        ("x", bounds.left() - canvas_bounds.left() - 3.0),
+        ("y", bounds.top() - canvas_bounds.top() - 2.0),
+        ("width", bounds.width() + 6.0),
+        ("height", bounds.height() + 4.0),
+    ] {
+        let _ = border.set_attribute(attribute, &value.to_string());
+    }
 }
 
 #[template(tag = circle)]

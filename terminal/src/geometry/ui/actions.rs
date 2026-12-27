@@ -5,7 +5,6 @@ use terrazzo::prelude::*;
 use terrazzo::template;
 use terrazzo_css::import_style;
 
-use super::XMLNS_SVG;
 use crate::assets::icons;
 use crate::geometry::state::diagram::Diagram;
 use crate::geometry::state::point::Point;
@@ -56,14 +55,11 @@ fn selected_point_row(diagram: Rc<Diagram>, point: Point) -> XElement {
             r#type = "button",
             aria_label = format!("Deselect {point_id}"),
             title = "Remove from selection",
-            svg(
-                xmlns = XMLNS_SVG,
-                class = style::CROSS_ICON,
-                width = "12",
-                height = "12",
+            img(
+                class = style::ACTION_ICON,
+                src = icons::close_tab(),
+                alt = "",
                 aria_hidden = "true",
-                line(xmlns = XMLNS_SVG, x1 = "2", y1 = "2", x2 = "10", y2 = "10"),
-                line(xmlns = XMLNS_SVG, x1 = "10", y1 = "2", x2 = "2", y2 = "10"),
             ),
             click = move |_| selection.deselect(point_id),
         ),
@@ -74,7 +70,7 @@ fn selected_point_row(diagram: Rc<Diagram>, point: Point) -> XElement {
                 aria_label = format!("Delete {point_id}"),
                 title = "Delete point",
                 img(
-                    class = style::TRASH_ICON,
+                    class = style::ACTION_ICON,
                     src = icons::trash(),
                     alt = "",
                     aria_hidden = "true",

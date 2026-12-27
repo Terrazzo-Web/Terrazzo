@@ -48,15 +48,6 @@
     }
 }
 
-.cross-icon {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.5px;
-    width: 12px;
-    height: 12px;
-    pointer-events: none;
-}
-
 .point-name-editor {
     flex: 0 1 160px;
     min-width: 0;
@@ -86,8 +77,18 @@
     border: 1px solid var(--color);
 }
 
-.trash-icon {
-    @include trz-icon($size: 14px);
+.action-icon {
+    @include trz-icon($size: 14px, $filter: none);
     width: 14px;
+    opacity: 0.83;
     pointer-events: none;
+}
+
+.deselect-point,
+.delete-point {
+    &:hover .action-icon,
+    &:focus-visible .action-icon {
+        filter: invert(1);
+        opacity: 1;
+    }
 }

@@ -6,6 +6,7 @@ use terrazzo::template;
 use terrazzo_css::import_style;
 
 use super::super::points::Points;
+use super::super::viewport::Viewport;
 use super::Dispatch;
 use super::Figure;
 use super::FigureID;
@@ -55,7 +56,11 @@ impl Figure for Line {
     }
 
     fn render(&self) -> XElement {
-        render(self.a.position.clone(), self.b.position.clone())
+        render(
+            self.a.position.clone(),
+            self.b.position.clone(),
+            self.diagram.viewport(),
+        )
     }
 
     fn intersection(&self, points: &mut Points, other: &dyn Figure) -> Vec<Point> {
@@ -68,22 +73,26 @@ impl Figure for Line {
     }
 }
 
-#[template(tag = g)]
+#[template(tag = line)]
 #[html]
-fn render(#[signal] a: Option<Position>, #[signal] b: Option<Position>) -> XElement {
-    let (Some(a), Some(b)) = (a, b) else {
+fn render(
+    #[signal] defining_start: Option<Position>,
+    #[signal] defining_end: Option<Position>,
+    #[signal] viewport: Viewport,
+) -> XElement {
+    let endpoints = defining_start
+        .zip(defining_end)
+        .and_then(|(start, end)| viewport.clip_line(start, end));
+    let Some([visible_start, visible_end]) = endpoints else {
         return tag(xmlns = XMLNS_SVG, class = style::HIDDEN_LINE);
     };
     tag(
         xmlns = XMLNS_SVG,
         class = style::LINE,
-        line(
-            xmlns = XMLNS_SVG,
-            x1 = a.x.to_string(),
-            y1 = a.y.to_string(),
-            x2 = b.x.to_string(),
-            y2 = b.y.to_string(),
-        ),
+        x1 = visible_start.x.to_string(),
+        y1 = visible_start.y.to_string(),
+        x2 = visible_end.x.to_string(),
+        y2 = visible_end.y.to_string(),
     )
 }
 

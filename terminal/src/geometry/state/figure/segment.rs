@@ -68,22 +68,25 @@ impl Figure for Segment {
     }
 }
 
-#[template(tag = g)]
+#[template(tag = line)]
 #[html]
-fn render(#[signal] a: Option<Position>, #[signal] b: Option<Position>) -> XElement {
-    let (Some(a), Some(b)) = (a, b) else {
+fn render(#[signal] start: Option<Position>, #[signal] end: Option<Position>) -> XElement {
+    let (Some(start), Some(end)) = (start, end) else {
         return tag(xmlns = XMLNS_SVG, class = style::HIDDEN_SEGMENT);
     };
+    if ![start.x, start.y, end.x, end.y]
+        .into_iter()
+        .all(f64::is_finite)
+    {
+        return tag(xmlns = XMLNS_SVG, class = style::HIDDEN_SEGMENT);
+    }
     tag(
         xmlns = XMLNS_SVG,
         class = style::SEGMENT,
-        line(
-            xmlns = XMLNS_SVG,
-            x1 = a.x.to_string(),
-            y1 = a.y.to_string(),
-            x2 = b.x.to_string(),
-            y2 = b.y.to_string(),
-        ),
+        x1 = start.x.to_string(),
+        y1 = start.y.to_string(),
+        x2 = end.x.to_string(),
+        y2 = end.y.to_string(),
     )
 }
 

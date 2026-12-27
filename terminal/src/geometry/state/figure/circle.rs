@@ -71,22 +71,25 @@ impl Figure for Circle {
     }
 }
 
-#[template(tag = g)]
+#[template(tag = circle)]
 #[html]
-fn render(#[signal] center: Option<Position>, #[signal] p: Option<Position>) -> XElement {
-    let (Some(a), Some(b)) = (center, p) else {
+fn render(
+    #[signal] center: Option<Position>,
+    #[signal] radius_point: Option<Position>,
+) -> XElement {
+    let (Some(center), Some(radius_point)) = (center, radius_point) else {
         return tag(xmlns = XMLNS_SVG, class = style::HIDDEN_CIRCLE);
     };
+    let radius = (radius_point.x - center.x).hypot(radius_point.y - center.y);
+    if !center.x.is_finite() || !center.y.is_finite() || !radius.is_finite() {
+        return tag(xmlns = XMLNS_SVG, class = style::HIDDEN_CIRCLE);
+    }
     tag(
         xmlns = XMLNS_SVG,
         class = style::CIRCLE,
-        line(
-            xmlns = XMLNS_SVG,
-            x1 = a.x.to_string(),
-            y1 = a.y.to_string(),
-            x2 = b.x.to_string(),
-            y2 = b.y.to_string(),
-        ),
+        cx = center.x.to_string(),
+        cy = center.y.to_string(),
+        r = radius.to_string(),
     )
 }
 

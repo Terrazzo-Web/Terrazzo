@@ -43,27 +43,31 @@ impl std::fmt::Display for Point {
 
 impl Point {
     pub fn render(&self) -> XElement {
-        render(self.id, self.position.clone())
+        render(self.id, self.position.clone(), self.intersection.is_some())
     }
 }
 
-#[template(tag = g, key = id.to_string())]
+#[template(tag = circle, key = id.to_string())]
 #[html]
-fn render(id: PointID, #[signal] position: Option<Position>) -> XElement {
-    let _ = id;
-    let Some(position) = position else {
+fn render(id: PointID, #[signal] position: Option<Position>, is_intersection: bool) -> XElement {
+    let Some(position) =
+        position.filter(|position| position.x.is_finite() && position.y.is_finite())
+    else {
         return tag(xmlns = XMLNS_SVG, class = style::HIDDEN_POINT);
     };
     tag(
         xmlns = XMLNS_SVG,
         class = style::POINT,
-        circle(
-            xmlns = XMLNS_SVG,
-            class = style::DOT,
-            cx = position.x.to_string(),
-            cy = position.y.to_string(),
-            r = "1",
-        ),
+        class = is_intersection.then_some(style::INTERSECTION),
+        data_point_id = id.to_string(),
+        data_point_kind = if is_intersection {
+            "intersection"
+        } else {
+            "native"
+        },
+        cx = position.x.to_string(),
+        cy = position.y.to_string(),
+        r = "1.5",
     )
 }
 

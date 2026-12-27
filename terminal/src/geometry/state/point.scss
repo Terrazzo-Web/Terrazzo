@@ -1,9 +1,13 @@
-g.point {
-    circle.dot {
-        fill: currentColor;
+circle.point {
+    fill: var(--geometry-blue, #2563eb);
+    stroke: none;
+    pointer-events: none;
+
+    &.intersection {
+        fill: var(--geometry-green, #16a34a);
     }
 }
 
-g.hidden-point {
+.hidden-point {
     display: none;
 }

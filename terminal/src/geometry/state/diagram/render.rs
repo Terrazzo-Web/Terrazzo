@@ -45,7 +45,7 @@ pub(super) fn render(diagram: Rc<Diagram>) -> XElement {
         tabindex = "0",
         render_figures(diagram.figures.clone(), diagram.hovered_figure.clone()),
         render_points(diagram.points.clone(), selection.clone()),
-        hover_ring(selection.hovered_point()),
+        hover_ring(selection.hovered_point.clone()),
         selection_overlay(selection.drag(), diagram.points.clone()),
         after_render = move |canvas: &Element| {
             if viewport_observer.borrow().is_none() {
@@ -358,22 +358,22 @@ mod tests {
             diagram.add_figure(|id| Segment::new(id, diagram.clone(), a.clone(), b.clone()));
         let id = figure.get_value_untracked().id();
         for cursor in [Position::default(), Position { x: 20.0, y: 0.0 }] {
-            diagram.selection().selected_points().set(vec![]);
+            diagram.selection().selected_points.set(vec![]);
             select_at(&diagram, cursor, Some(id), false);
             assert_eq!(
-                diagram.selection().selected_points().get_value_untracked(),
+                diagram.selection().selected_points.get_value_untracked(),
                 vec![a.id]
             );
         }
         select_at(&diagram, Position { x: 100.0, y: 0.0 }, Some(id), false);
         assert_eq!(
-            diagram.selection().selected_points().get_value_untracked(),
+            diagram.selection().selected_points.get_value_untracked(),
             vec![a.id, b.id]
         );
         // Shift-clicking the point toggles only that point, not both endpoints.
         select_at(&diagram, Position::default(), Some(id), true);
         assert_eq!(
-            diagram.selection().selected_points().get_value_untracked(),
+            diagram.selection().selected_points.get_value_untracked(),
             vec![b.id]
         );
         let intersection = diagram
@@ -383,7 +383,7 @@ mod tests {
             .add(Position { x: 100.0, y: 0.0 }, Some([id; 2]));
         select_at(&diagram, Position { x: 100.0, y: 0.0 }, Some(id), false);
         assert_eq!(
-            diagram.selection().selected_points().get_value_untracked(),
+            diagram.selection().selected_points.get_value_untracked(),
             vec![intersection.id]
         );
     }

@@ -62,7 +62,7 @@ fn geometry_workspace(#[signal] remote: Remote) -> XElement {
             class = style::ACTIONS,
             aria_label = "Geometry actions",
             style::width %= pane_width(resize.delta.clone()),
-            actions::actions_panel(diagram.clone(), diagram.selection().selected_points()),
+            actions::actions_panel(diagram.clone(), diagram.selection().selected_points.clone()),
         ),
     )
 }

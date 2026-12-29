@@ -35,10 +35,11 @@ impl Diagram {
         // The sidebar's figure rows depend on both signals. Clear the hover
         // when their inputs change, rather than while rendering those rows.
         let hover_subscriptions = selection
-            .selected_points()
+            .selected_points
+            .clone()
             .add_subscriber({
                 let hovered_figure = hovered_figure.clone();
-                let panel_hovered_point = selection.panel_hovered_point();
+                let panel_hovered_point = selection.panel_hovered_point.clone();
                 move |_| {
                     hovered_figure.set(None);
                     panel_hovered_point.set(None);
@@ -398,7 +399,7 @@ mod tests {
         let first = add_defining_point(&diagram);
         let second = add_defining_point(&diagram);
         let selected = vec![first.id, second.id];
-        let selection = diagram.selection().selected_points();
+        let selection = diagram.selection().selected_points.clone();
         selection.set(selected.clone());
         let figure = add_test_figure(&diagram, &selected, None);
 
@@ -1150,7 +1151,7 @@ mod tests {
             selection.update_hover(&points, Position::default());
         }
         assert_eq!(
-            selection.selected_points().get_value_untracked(),
+            selection.selected_points.get_value_untracked(),
             vec![
                 removed_intersection_id,
                 removed_defining_point.id,
@@ -1158,12 +1159,12 @@ mod tests {
             ]
         );
         diagram.remove_point(removed_intersection_id);
-        assert_eq!(selection.selected_points().get_value_untracked().len(), 3);
+        assert_eq!(selection.selected_points.get_value_untracked().len(), 3);
         diagram.remove_point(removed_defining_point.id);
         assert_eq!(
-            selection.selected_points().get_value_untracked(),
+            selection.selected_points.get_value_untracked(),
             vec![retained_point.id]
         );
-        assert!(selection.hovered_point().get_value_untracked().is_none());
+        assert!(selection.hovered_point.get_value_untracked().is_none());
     }
 }

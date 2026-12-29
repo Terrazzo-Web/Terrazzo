@@ -13,9 +13,9 @@ const MAX_HOVER_DIAMETER: f64 = 10.0;
 /// Shared interaction state for a diagram's canvas and action panel.
 #[derive(Debug)]
 pub struct PointSelection {
-    selected_points: XSignal<Vec<PointID>>,
-    hovered_point: XSignal<Option<HoveredPoint>>,
-    panel_hovered_point: XSignal<Option<PointID>>,
+    pub selected_points: XSignal<Vec<PointID>>,
+    pub hovered_point: XSignal<Option<HoveredPoint>>,
+    pub panel_hovered_point: XSignal<Option<PointID>>,
     drag: XSignal<Option<SelectionDrag>>,
 }
 
@@ -56,7 +56,7 @@ impl SelectionDrag {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct HoveredPoint {
+pub struct HoveredPoint {
     pub id: PointID,
     pub position: Position,
     pub is_intersection: bool,
@@ -78,18 +78,6 @@ impl PointSelection {
             panel_hovered_point: XSignal::new("panel-hovered-point", None),
             drag: XSignal::new("selection-drag", None),
         }
-    }
-
-    pub fn selected_points(&self) -> XSignal<Vec<PointID>> {
-        self.selected_points.clone()
-    }
-
-    pub fn panel_hovered_point(&self) -> XSignal<Option<PointID>> {
-        self.panel_hovered_point.clone()
-    }
-
-    pub(super) fn hovered_point(&self) -> XSignal<Option<HoveredPoint>> {
-        self.hovered_point.clone()
     }
 
     pub(super) fn select_figure(&self, points: Vec<PointID>, shift: bool) {
@@ -428,7 +416,7 @@ mod tests {
         // Point rendering subscribes to both signals and reads the drag state
         // synchronously when hover is cleared.
         let drag = selection.drag();
-        let _subscription = selection.hovered_point().add_subscriber(move |hovered| {
+        let _subscription = selection.hovered_point.add_subscriber(move |hovered| {
             if hovered.is_none() {
                 assert!(drag.get_value_untracked().unwrap().active);
             }

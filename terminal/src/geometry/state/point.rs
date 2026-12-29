@@ -66,9 +66,9 @@ impl Point {
             self.id,
             self.position.clone(),
             self.intersection.is_some(),
-            selection.selected_points(),
-            selection.hovered_point(),
-            selection.panel_hovered_point(),
+            selection.selected_points.clone(),
+            selection.hovered_point.clone(),
+            selection.panel_hovered_point.clone(),
             selection.drag(),
             self.name.clone(),
         )

@@ -113,6 +113,7 @@ mod tests {
             position: XSignal::new(name.to_owned(), None),
             name: XSignal::new(format!("{name}:name"), String::new()),
             intersection: None,
+            intersection_index: 0,
         }
     }
 }

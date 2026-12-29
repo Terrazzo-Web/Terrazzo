@@ -63,7 +63,7 @@ impl Figure for Line {
         )
     }
 
-    fn intersection_positions(&self, points: &Points, other: &dyn Figure) -> Vec<Position> {
+    fn intersection_positions(&self, points: &Points, other: &dyn Figure) -> Vec<Option<Position>> {
         let intersection_positions = Dispatch::default()
             .circle(|other_circle| intersection::circle_line(other_circle, self))
             .line(|other_line| intersection::line_line(self, other_line))

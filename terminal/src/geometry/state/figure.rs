@@ -48,12 +48,17 @@ pub trait Figure: Any + std::fmt::Debug {
     fn intersection(&self, points: &mut Points, other: &dyn Figure) -> Vec<Point> {
         self.intersection_positions(points, other)
             .into_iter()
-            .map(|position| points.add(position, Some([self.id(), other.id()])))
+            .enumerate()
+            .filter_map(|(index, position)| {
+                Some(points.add_intersection(position?, [self.id(), other.id()], index))
+            })
             .collect()
     }
 
-    /// Evaluates geometry without creating point identities.
-    fn intersection_positions(&self, points: &Points, other: &dyn Figure) -> Vec<Position>;
+    /// Evaluates geometry without creating points.
+    /// Keep solutions in solver order, including empty slots for filtered or invalid
+    /// solutions, so moving a defining point cannot change intersection identities.
+    fn intersection_positions(&self, points: &Points, other: &dyn Figure) -> Vec<Option<Position>>;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

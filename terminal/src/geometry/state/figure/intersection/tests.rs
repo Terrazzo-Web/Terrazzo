@@ -59,7 +59,8 @@ impl TestFigures {
     }
 }
 
-fn assert_positions(mut actual: Vec<Position>, expected: &[(f64, f64)]) {
+fn assert_positions(actual: Vec<Option<Position>>, expected: &[(f64, f64)]) {
+    let mut actual: Vec<_> = actual.into_iter().flatten().collect();
     let mut expected: Vec<_> = expected
         .iter()
         .map(|(x, y)| Position { x: *x, y: *y })
@@ -219,14 +220,14 @@ fn undefined_and_non_finite_positions_do_not_create_points() {
         }),
     ] {
         circle.center.position.force(undefined);
-        assert!(circle_line(&circle, &line).is_empty());
-        assert!(circle_segment(&circle, &segment).is_empty());
-        assert!(circle_circle(&circle, &circle).is_empty());
+        assert_positions(circle_line(&circle, &line), &[]);
+        assert_positions(circle_segment(&circle, &segment), &[]);
+        assert_positions(circle_circle(&circle, &circle), &[]);
         line.a.position.force(undefined);
-        assert!(line_segment(&line, &segment).is_empty());
-        assert!(line_line(&line, &line).is_empty());
+        assert_positions(line_segment(&line, &segment), &[]);
+        assert_positions(line_line(&line, &line), &[]);
         segment.a.position.force(undefined);
-        assert!(segment_segment(&segment, &segment).is_empty());
+        assert_positions(segment_segment(&segment, &segment), &[]);
     }
 }
 
@@ -302,7 +303,7 @@ fn dyn_dispatch_covers_every_pair_in_both_orders_and_registers_creating_figures(
                 assert_positions(
                     intersection_points
                         .iter()
-                        .map(|point| point.position.get_value_untracked().unwrap())
+                        .map(|point| point.position.get_value_untracked())
                         .collect(),
                     &expected[first_index][second_index],
                 );
@@ -316,9 +317,9 @@ fn overflowing_distances_do_not_create_spurious_intersections() {
     let mut figures = TestFigures::new();
     let circle = figures.circle((-1e308, 0.0), (-1e308, 1.0));
     let distant_point_segment = figures.segment((1e308, 0.0), (1e308, 0.0));
-    assert!(circle_segment(&circle, &distant_point_segment).is_empty());
+    assert_positions(circle_segment(&circle, &distant_point_segment), &[]);
     let distant_line = figures.line((1e308, 0.0), (1e308, 1.0));
-    assert!(circle_line(&circle, &distant_line).is_empty());
+    assert_positions(circle_line(&circle, &distant_line), &[]);
 }
 
 #[test]
@@ -331,7 +332,7 @@ fn circles_with_very_different_radii_still_have_two_intersections() {
         circle_circle(&small_circle, &large_circle),
     ] {
         assert_positions(intersection_positions.clone(), &[(1e9, -1.0), (1e9, 1.0)]);
-        for position in intersection_positions {
+        for position in intersection_positions.into_iter().flatten() {
             assert!((position.y.abs() - 1.0).abs() < 1e-6, "{position:?}");
         }
     }

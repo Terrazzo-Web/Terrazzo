@@ -113,7 +113,6 @@ fn figure_controls(
     #[signal] selected_points: Vec<PointID>,
     #[signal] figures: Rc<RefCell<Figures>>,
 ) -> XElement {
-    diagram.hovered_figure.set(None);
     let [first, second] = selected_points.as_slice() else {
         return tag();
     };

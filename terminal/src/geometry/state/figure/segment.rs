@@ -59,7 +59,7 @@ impl Figure for Segment {
         render(self.a.position.clone(), self.b.position.clone())
     }
 
-    fn intersection_positions(&self, points: &Points, other: &dyn Figure) -> Vec<Position> {
+    fn intersection_positions(&self, points: &Points, other: &dyn Figure) -> Vec<Option<Position>> {
         let intersection_positions = Dispatch::default()
             .circle(|other_circle| intersection::circle_segment(other_circle, self))
             .line(|other_line| intersection::line_segment(other_line, self))

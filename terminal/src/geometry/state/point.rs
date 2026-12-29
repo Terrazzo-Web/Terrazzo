@@ -22,6 +22,8 @@ pub struct Point {
     pub position: XSignal<Option<Position>>,
     pub name: XSignal<String>,
     pub intersection: Option<[FigureID; 2]>,
+    /// The intersection's index in the creating figures' solver result.
+    pub(super) intersection_index: usize,
 }
 
 impl super::id::IdKind for Point {

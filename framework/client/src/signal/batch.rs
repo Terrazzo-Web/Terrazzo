@@ -1,5 +1,8 @@
+use std::cell::RefCell;
 use std::marker::PhantomData;
+#[cfg(test)]
 use std::sync::LazyLock;
+#[cfg(test)]
 use std::sync::Mutex;
 
 use super::version::Version;
@@ -41,11 +44,10 @@ pub struct Batch {
 #[derive(Default)]
 struct BatchedCallbacks(Vec<Box<dyn FnOnce(Version)>>);
 
-/// Safe because Javascript is single-threaded.
-unsafe impl Send for BatchedCallbacks {}
-
-static WAITING_BATCH: LazyLock<Mutex<Option<BatchedCallbacks>>> =
-    LazyLock::new(|| Mutex::new(None));
+// Signals and their callbacks belong to the thread that created them.
+thread_local! {
+    static WAITING_BATCH: RefCell<Option<BatchedCallbacks>> = const { RefCell::new(None) };
+}
 
 #[cfg(test)]
 pub(super) static TEST_LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
@@ -55,40 +57,26 @@ impl Batch {
         let span = debug_span!("Batch", batch = name);
         let _span = span.clone().entered();
         debug!("Starting batch");
-        let Ok(mut batch) = WAITING_BATCH.lock().map_err(|error| {
-            error!("Batch::use_batch failed to lock WAITING_BATCH: {error}");
-        }) else {
-            return Self {
-                prev: None,
-                forget: true,
-                span,
-                _not_send: PhantomData,
-            };
-        };
-        let new_batch = Self {
-            prev: batch.take(),
+        let prev = WAITING_BATCH.with(|batch| batch.replace(Some(BatchedCallbacks::default())));
+        Self {
+            prev,
             forget: false,
             span,
             _not_send: PhantomData,
-        };
-        *batch = Some(BatchedCallbacks::default());
-        return new_batch;
+        }
     }
 
     pub(super) fn try_push<M: FnOnce() -> P, P: FnOnce(Version) + 'static>(
         make_callback: M,
     ) -> Result<(), NotBatched> {
-        let Ok(mut batch) = WAITING_BATCH.lock().map_err(|error| {
-            error!("Batch::try_push failed to lock WAITING_BATCH: {error}");
-        }) else {
-            return Err(NotBatched(()));
-        };
-        if let Some(batch) = &mut *batch {
-            batch.0.push(Box::new(make_callback()));
-            return Ok(());
-        } else {
-            return Err(NotBatched(()));
-        };
+        WAITING_BATCH.with(|batch| {
+            if let Some(batch) = &mut *batch.borrow_mut() {
+                batch.0.push(Box::new(make_callback()));
+                Ok(())
+            } else {
+                Err(NotBatched(()))
+            }
+        })
     }
 
     pub fn forget(&mut self) {
@@ -107,17 +95,10 @@ impl Drop for Batch {
     fn drop(&mut self) {
         let _span = self.span.enter();
         debug!("Processing batch...");
-        let callbacks = {
-            let Ok(mut waiting_batch) = WAITING_BATCH.lock().map_err(|error| {
-                error!("Batch::drop failed to lock WAITING_BATCH: {error}");
-            }) else {
-                return;
-            };
-            let Some(callbacks) = std::mem::replace(&mut *waiting_batch, self.prev.take()) else {
-                error!("Batch::drop failed because WAITING_BATCH was empty");
-                return;
-            };
-            callbacks
+        let callbacks = WAITING_BATCH.with(|batch| batch.replace(self.prev.take()));
+        let Some(callbacks) = callbacks else {
+            error!("Batch::drop failed because WAITING_BATCH was empty");
+            return;
         };
         if self.forget {
             debug!("Processing batch: Skipped");
@@ -139,6 +120,23 @@ mod tests {
     use super::Batch;
     use super::TEST_LOCK;
     use crate::utils::Ptr;
+
+    #[test]
+    fn batches_do_not_capture_callbacks_from_other_threads() {
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
+        let worker_barrier = barrier.clone();
+        let worker = std::thread::spawn(move || {
+            let _batch = Batch::use_batch("Worker batch");
+            worker_barrier.wait();
+            worker_barrier.wait();
+        });
+        barrier.wait();
+        // A batch on another thread must not delay this thread's updates.
+        let batched = Batch::try_push(|| move |_| {}).is_ok();
+        barrier.wait();
+        worker.join().unwrap();
+        assert!(!batched);
+    }
 
     #[test]
     #[autoclone]

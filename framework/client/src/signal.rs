@@ -163,80 +163,88 @@ impl<T: std::fmt::Debug + 'static> XSignal<T> {
         T: Eq,
     {
         let _span = debug_span!("Set", signal = %self.producer.name()).entered();
-        self.update_impl(|old_value| {
-            let new_value = new_value.into();
-            (new_value != *old_value).then_some(new_value)
-        });
+        let new_value = new_value.into();
+        self.update_impl(|_| Some(new_value), |old, new| old != new);
     }
 
     /// Updates the signal by computing a new value from the old one.
+    /// The computation runs under the signal's lock and must not trigger reactive side effects.
     pub fn update<R, U>(&self, compute: impl FnOnce(&T) -> U) -> R
     where
         U: Into<UpdateSignalResult<Option<T>, R>>,
     {
         let _span = debug_span!("Update", signal = %self.producer.name()).entered();
-        self.update_impl(|t| compute(t))
+        self.update_impl(|t| compute(t), |_, _| true)
     }
 
     /// Updates the signal by computing a new value from the old one if it changed.
+    /// The computation runs under the signal's lock and must not trigger reactive side effects.
     pub fn update_ne<R, U>(&self, compute: impl FnOnce(&T) -> U) -> R
     where
         U: Into<UpdateSignalResult<Option<T>, R>>,
         T: Eq,
     {
         let _span = debug_span!("Update", signal = %self.producer.name()).entered();
-        self.update_impl(|old| {
-            let mut new = compute(old).into();
-            if let Some(new_value) = &new.new_value
-                && new_value == old
-            {
-                new.new_value = None;
-            }
-            return new;
-        })
+        self.update_impl(|old| compute(old), |old, new| old != new)
     }
 
     /// Updates the signal by computing a new value from the old one.
     ///
     /// The old value is mutable and can be reused to compute the new value.
+    /// The computation runs under the signal's lock and must not trigger reactive side effects.
     pub fn update_mut<R, U>(&self, compute: impl FnOnce(&mut T) -> U) -> R
     where
         U: Into<UpdateSignalResult<T, R>>,
     {
         let _span = debug_span!("Update mut", signal = %self.producer.name()).entered();
-        self.update_impl(|t| {
-            let UpdateSignalResult { new_value, result } = compute(t).into();
-            UpdateSignalResult {
-                new_value: Some(new_value),
-                result,
-            }
-        })
+        self.update_impl(
+            |t| {
+                let UpdateSignalResult { new_value, result } = compute(t).into();
+                UpdateSignalResult {
+                    new_value: Some(new_value),
+                    result,
+                }
+            },
+            |_, _| true,
+        )
     }
 
-    fn update_impl<R, U>(&self, compute: impl FnOnce(&mut T) -> U) -> R
+    fn update_impl<R, U>(
+        &self,
+        compute: impl FnOnce(&mut T) -> U,
+        should_update: impl FnOnce(&T, &T) -> bool,
+    ) -> R
     where
         U: Into<UpdateSignalResult<Option<T>, R>>,
     {
-        let (version, result) = {
+        let (version, discarded, result) = {
             let mut current = self.current_value.lock().or_throw("current_value");
             let current_version = current.version.number();
             let current_value = current.value_mut();
             let UpdateSignalResult { new_value, result } = compute(current_value).into();
-            let Some(new_value) = new_value else {
-                debug! { "Signal value is not changing current@{current_version}={current_value:?}" };
-                return result;
-            };
-            let new_version: Version = Version::next();
-            debug!(
-                "Signal value has changed old@{}={current_value:?} vs new@{}={new_value:?}",
-                current_version,
-                new_version.number()
-            );
-            current.version = new_version;
-            current.value = Some(new_value);
-            (new_version, result)
+            match new_value {
+                Some(new_value) if should_update(current_value, &new_value) => {
+                    let new_version = Version::next();
+                    debug!(
+                        "Signal value has changed old@{}={current_value:?} vs new@{}={new_value:?}",
+                        current_version,
+                        new_version.number()
+                    );
+                    current.version = new_version;
+                    (Some(new_version), current.value.replace(new_value), result)
+                }
+                discarded => {
+                    debug! { "Signal value is not changing current@{current_version}={current_value:?}" };
+                    (None, discarded, result)
+                }
+            }
         };
-        self.process_or_batch(version);
+        // Destructors can trigger observers that read this signal. This applies
+        // to both the replaced value and an equal, rejected candidate.
+        drop(discarded);
+        if let Some(version) = version {
+            self.process_or_batch(version);
+        }
         return result;
     }
 
@@ -246,13 +254,14 @@ impl<T: std::fmt::Debug + 'static> XSignal<T> {
     pub fn force(&self, new_value: impl Into<T>) {
         let _span = debug_span!("Force", signal = %self.producer.name()).entered();
         let new_value = new_value.into();
-        let version = {
+        let (version, discarded) = {
             let mut current = self.current_value.lock().or_throw("current_value");
-            current.value = Some(new_value);
+            let discarded = current.value.replace(new_value);
             current.version = Version::next();
             debug! { "Signal value was forced to version:{} value:{:?}", current.version.number(), current.value() };
-            current.version
+            (current.version, discarded)
         };
+        drop(discarded);
         self.process_or_batch(version);
     }
 
@@ -326,11 +335,19 @@ impl<T> Drop for XSignalInner<T> {
     fn drop(&mut self) {
         debug!(signal = %self.producer.name(), "Dropped");
         if Ptr::strong_count(&self.immutable_value) > 1 {
-            let mut immutable_value = self.immutable_value.lock().or_throw("immutable_value");
-            *immutable_value = self.current_value.lock().or_throw("current").value.take();
+            let value = self
+                .current_value
+                .get_mut()
+                .or_throw("current")
+                .value
+                .take();
+            let discarded = {
+                let mut immutable_value = self.immutable_value.lock().or_throw("immutable_value");
+                std::mem::replace(&mut *immutable_value, value)
+            };
+            drop(discarded);
         }
-        let mut on_drop = self.on_drop.lock().or_throw("on_drop");
-        for on_drop in std::mem::take(&mut *on_drop) {
+        for on_drop in std::mem::take(self.on_drop.get_mut().or_throw("on_drop")) {
             on_drop()
         }
     }

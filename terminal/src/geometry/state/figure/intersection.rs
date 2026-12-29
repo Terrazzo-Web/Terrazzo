@@ -16,30 +16,30 @@ use crate::geometry::state::points::Points;
 // Relative roundoff allowance, applied to lengths or normalized directions.
 const TOLERANCE: f64 = 64.0 * f64::EPSILON;
 
-pub fn circle_line(circle: &Circle, line: &Line) -> Vec<Position> {
+pub fn circle_line(circle: &Circle, line: &Line) -> Vec<Option<Position>> {
     intersect_circle_and_path(circle_geometry(circle), line_geometry(line))
 }
 
-pub fn circle_segment(circle: &Circle, segment: &Segment) -> Vec<Position> {
+pub fn circle_segment(circle: &Circle, segment: &Segment) -> Vec<Option<Position>> {
     intersect_circle_and_path(circle_geometry(circle), segment_geometry(segment))
 }
 
-pub fn line_segment(line: &Line, segment: &Segment) -> Vec<Position> {
+pub fn line_segment(line: &Line, segment: &Segment) -> Vec<Option<Position>> {
     intersect_paths(line_geometry(line), segment_geometry(segment))
 }
 
-pub fn line_line(first_line: &Line, second_line: &Line) -> Vec<Position> {
+pub fn line_line(first_line: &Line, second_line: &Line) -> Vec<Option<Position>> {
     intersect_paths(line_geometry(first_line), line_geometry(second_line))
 }
 
-pub fn segment_segment(first_segment: &Segment, second_segment: &Segment) -> Vec<Position> {
+pub fn segment_segment(first_segment: &Segment, second_segment: &Segment) -> Vec<Option<Position>> {
     intersect_paths(
         segment_geometry(first_segment),
         segment_geometry(second_segment),
     )
 }
 
-pub fn circle_circle(first_circle: &Circle, second_circle: &Circle) -> Vec<Position> {
+pub fn circle_circle(first_circle: &Circle, second_circle: &Circle) -> Vec<Option<Position>> {
     let (Some(first), Some(second)) = (
         circle_geometry(first_circle),
         circle_geometry(second_circle),
@@ -53,14 +53,14 @@ pub fn circle_circle(first_circle: &Circle, second_circle: &Circle) -> Vec<Posit
     }
     if first.radius == 0.0 {
         return if second.contains_point(first.center) {
-            vec![first.center]
+            finite_positions(vec![first.center])
         } else {
             vec![]
         };
     }
     if second.radius == 0.0 {
         return if first.contains_point(second.center) {
-            vec![second.center]
+            finite_positions(vec![second.center])
         } else {
             vec![]
         };
@@ -112,8 +112,8 @@ pub fn circle_circle(first_circle: &Circle, second_circle: &Circle) -> Vec<Posit
 pub(super) fn exclude_shared_defining_points(
     points: &Points,
     creating_figures: [&dyn Figure; 2],
-    intersection_positions: Vec<Position>,
-) -> Vec<Position> {
+    intersection_positions: Vec<Option<Position>>,
+) -> Vec<Option<Position>> {
     let [first, second] = creating_figures;
     let first_defining_points = first.points();
     let second_defining_points = second.points();
@@ -130,16 +130,18 @@ pub(super) fn exclude_shared_defining_points(
         .collect();
     intersection_positions
         .into_iter()
-        .filter(|position| {
-            !shared_positions.iter().any(|shared| {
-                // Allow the same roundoff as the intersection calculations. Only
-                // shared point IDs are excluded, never merely coincident points.
-                let scale = position.x.abs();
-                let scale = f64::max(position.y.abs(), scale);
-                let scale = f64::max(shared.x.abs(), scale);
-                let scale = f64::max(shared.y.abs(), scale);
-                let scale = f64::max(geometry_scale, scale);
-                f64::hypot(position.x - shared.x, position.y - shared.y) <= TOLERANCE * scale
+        .map(|position| {
+            position.filter(|position| {
+                !shared_positions.iter().any(|shared| {
+                    // Allow the same roundoff as the intersection calculations. Only
+                    // shared point IDs are excluded, never merely coincident points.
+                    let scale = position.x.abs();
+                    let scale = f64::max(position.y.abs(), scale);
+                    let scale = f64::max(shared.x.abs(), scale);
+                    let scale = f64::max(shared.y.abs(), scale);
+                    let scale = f64::max(geometry_scale, scale);
+                    f64::hypot(position.x - shared.x, position.y - shared.y) <= TOLERANCE * scale
+                })
             })
         })
         .collect()
@@ -231,13 +233,13 @@ fn linear_path(start: &Point, end: &Point, bounded: bool) -> Option<LinearPath> 
 fn intersect_circle_and_path(
     circle: Option<CircleGeometry>,
     path: Option<LinearPath>,
-) -> Vec<Position> {
+) -> Vec<Option<Position>> {
     let (Some(circle), Some(path)) = (circle, path) else {
         return vec![];
     };
     if path.length == 0.0 {
         return if circle.contains_point(path.start) {
-            vec![path.start]
+            finite_positions(vec![path.start])
         } else {
             vec![]
         };
@@ -267,32 +269,33 @@ fn intersect_circle_and_path(
         distance_to_projection - half_chord_length,
         distance_to_projection + half_chord_length,
     ];
-    finite_positions(
-        intersection_distances
-            .into_iter()
-            .filter(|distance| path.contains_distance(*distance))
-            .map(|distance| translated(path.start, path.direction, distance))
-            .collect(),
-    )
+    intersection_distances
+        .into_iter()
+        .map(|distance| {
+            path.contains_distance(distance)
+                .then(|| translated(path.start, path.direction, distance))
+                .filter(|position| is_finite(*position))
+        })
+        .collect()
 }
 
 fn intersect_paths(
     first_path: Option<LinearPath>,
     second_path: Option<LinearPath>,
-) -> Vec<Position> {
+) -> Vec<Option<Position>> {
     let (Some(first), Some(second)) = (first_path, second_path) else {
         return vec![];
     };
     if first.length == 0.0 {
         return if second.contains_point(first.start) {
-            vec![first.start]
+            finite_positions(vec![first.start])
         } else {
             vec![]
         };
     }
     if second.length == 0.0 {
         return if first.contains_point(second.start) {
-            vec![second.start]
+            finite_positions(vec![second.start])
         } else {
             vec![]
         };
@@ -351,10 +354,10 @@ fn position(point: &Point) -> Option<Position> {
 fn is_finite(position: Position) -> bool {
     position.x.is_finite() && position.y.is_finite()
 }
-fn finite_positions(positions: Vec<Position>) -> Vec<Position> {
+fn finite_positions(positions: Vec<Position>) -> Vec<Option<Position>> {
     positions
         .into_iter()
-        .filter(|position| is_finite(*position))
+        .map(|position| is_finite(position).then_some(position))
         .collect()
 }
 fn difference(end: Position, start: Position) -> Position {

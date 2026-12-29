@@ -13,8 +13,9 @@ const MAX_HOVER_DIAMETER: f64 = 10.0;
 /// Shared interaction state for a diagram's canvas and action panel.
 #[derive(Debug)]
 pub struct PointSelection {
-    selected_points: XSignal<Vec<PointID>>,
-    hovered_point: XSignal<Option<HoveredPoint>>,
+    pub selected_points: XSignal<Vec<PointID>>,
+    pub hovered_point: XSignal<Option<HoveredPoint>>,
+    pub panel_hovered_point: XSignal<Option<PointID>>,
     drag: XSignal<Option<SelectionDrag>>,
 }
 
@@ -55,7 +56,7 @@ impl SelectionDrag {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct HoveredPoint {
+pub struct HoveredPoint {
     pub id: PointID,
     pub position: Position,
     pub is_intersection: bool,
@@ -74,16 +75,27 @@ impl PointSelection {
         Self {
             selected_points: XSignal::new("selected-points", vec![]),
             hovered_point: XSignal::new("hovered-point", None),
+            panel_hovered_point: XSignal::new("panel-hovered-point", None),
             drag: XSignal::new("selection-drag", None),
         }
     }
 
-    pub fn selected_points(&self) -> XSignal<Vec<PointID>> {
-        self.selected_points.clone()
-    }
-
-    pub(super) fn hovered_point(&self) -> XSignal<Option<HoveredPoint>> {
-        self.hovered_point.clone()
+    pub(super) fn select_figure(&self, points: Vec<PointID>, shift: bool) {
+        if !shift {
+            self.selected_points.set(points);
+            return;
+        }
+        self.selected_points.update(|selected| {
+            let mut selected = selected.clone();
+            for id in points {
+                if let Some(index) = selected.iter().position(|point| *point == id) {
+                    selected.remove(index);
+                } else {
+                    selected.push(id);
+                }
+            }
+            Some(selected)
+        });
     }
 
     pub fn deselect(&self, point_to_deselect: PointID) {
@@ -145,16 +157,21 @@ impl PointSelection {
     }
 
     pub(super) fn update_drag(&self, cursor: Position) {
-        self.drag.update(|drag| {
-            let mut drag = drag.clone()?;
+        let active = self.drag.update(|drag| {
+            let Some(mut drag) = drag.clone() else {
+                return None.and_return(false);
+            };
             drag.current = cursor;
             // Small pointer jitter is still a click, not a rectangle gesture.
             drag.active |= f64::hypot(cursor.x - drag.start.x, cursor.y - drag.start.y) >= 3.0;
-            if drag.active {
-                self.clear_hover();
-            }
-            Some(Some(drag))
+            let active = drag.active;
+            Some(Some(drag)).and_return(active)
         });
+        // Hover observers also read the drag signal. Notify them only after
+        // releasing the drag signal's lock.
+        if active {
+            self.clear_hover();
+        }
     }
 
     /// Returns whether a rectangle was committed, so its trailing click is ignored.
@@ -268,6 +285,21 @@ mod tests {
     use crate::geometry::state::figure::FigureID;
 
     #[test]
+    fn figure_selection_replaces_or_toggles_defining_points() {
+        let mut points = Points::new();
+        let a = points.add(Position::default(), None).id;
+        let b = points.add(Position::default(), None).id;
+        let c = points.add(Position::default(), None).id;
+        let selection = PointSelection::new();
+        selection.select_figure(vec![a, b], false);
+        assert_eq!(selection.selected_points.get_value_untracked(), vec![a, b]);
+        selection.select_figure(vec![b, c], true);
+        assert_eq!(selection.selected_points.get_value_untracked(), vec![a, c]);
+        selection.select_figure(vec![b, c], false);
+        assert_eq!(selection.selected_points.get_value_untracked(), vec![b, c]);
+    }
+
+    #[test]
     fn plain_click_replaces_selection_and_toggles_only_a_sole_selected_point() {
         let mut points = Points::new();
         let first = points.add(Position::default(), None);
@@ -368,6 +400,38 @@ mod tests {
             selection.selected_points.get_value_untracked(),
             vec![retained_outside.id, added_inside.id]
         );
+    }
+
+    #[test]
+    fn starting_rectangle_from_hovered_intersection_allows_observers_to_read_drag() {
+        let mut points = Points::new();
+        let intersection = points.add(Position::default(), Some([FigureID::new(); 2]));
+        let selection = PointSelection::new();
+        selection.update_hover(&points, Position::default());
+        assert_eq!(
+            selection.hovered_point.get_value_untracked().unwrap().id,
+            intersection.id
+        );
+
+        // Point rendering subscribes to both signals and reads the drag state
+        // synchronously when hover is cleared.
+        let drag = selection.drag();
+        let _subscription = selection.hovered_point.add_subscriber(move |hovered| {
+            if hovered.is_none() {
+                assert!(drag.get_value_untracked().unwrap().active);
+            }
+        });
+        selection.begin_drag(Position::default(), false);
+        selection.update_drag(Position { x: 10.0, y: 10.0 });
+        assert!(selection.hovered_point.get_value_untracked().is_none());
+        assert!(selection.finish_drag(&points, Position { x: 10.0, y: 10.0 }));
+        assert_eq!(
+            selection.selected_points.get_value_untracked(),
+            vec![intersection.id]
+        );
+        // The next click must still work after the rectangle gesture.
+        selection.click_nearest(&points, Position::default(), false);
+        assert!(selection.selected_points.get_value_untracked().is_empty());
     }
 
     #[test]

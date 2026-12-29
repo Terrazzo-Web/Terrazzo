@@ -22,6 +22,8 @@ pub struct Point {
     pub position: XSignal<Option<Position>>,
     pub name: XSignal<String>,
     pub intersection: Option<[FigureID; 2]>,
+    /// The intersection's index in the creating figures' solver result.
+    pub(super) intersection_index: usize,
 }
 
 impl super::id::IdKind for Point {
@@ -64,8 +66,9 @@ impl Point {
             self.id,
             self.position.clone(),
             self.intersection.is_some(),
-            selection.selected_points(),
-            selection.hovered_point(),
+            selection.selected_points.clone(),
+            selection.hovered_point.clone(),
+            selection.panel_hovered_point.clone(),
             selection.drag(),
             self.name.clone(),
         )
@@ -80,6 +83,7 @@ fn render(
     is_intersection: bool,
     #[signal] selected_points: Vec<PointID>,
     #[signal] hovered_point: Option<HoveredPoint>,
+    #[signal] panel_hovered_point: Option<PointID>,
     #[signal] drag: Option<SelectionDrag>,
     #[signal] name: String,
 ) -> XElement {
@@ -90,12 +94,17 @@ fn render(
     };
     let selected = selected_points.contains(&id);
     let highlighted = selected
+        || panel_hovered_point == Some(id)
         || hovered_point.is_some_and(|point| point.id == id)
         || drag.is_some_and(|drag| drag.active && drag.contains(position));
     let diameter = if selected {
-        POINT_DIAMETER * 2.0
+        8.0
     } else {
         POINT_DIAMETER
+    } + if panel_hovered_point == Some(id) {
+        4.0
+    } else {
+        0.0
     };
     tag(
         xmlns = XMLNS_SVG,

@@ -9,6 +9,106 @@ use super::XSignal;
 use crate::signal::derive::if_change;
 use crate::utils::Ptr;
 
+struct DropProbe {
+    value: i32,
+    on_drop: Option<Box<dyn FnOnce()>>,
+}
+
+impl DropProbe {
+    fn new(value: i32) -> Ptr<Self> {
+        Ptr::new(Self {
+            value,
+            on_drop: None,
+        })
+    }
+
+    fn observing_drop(
+        value: i32,
+        signal: &XSignal<Ptr<Self>>,
+        dropped: XSignal<bool>,
+    ) -> Ptr<Self> {
+        let signal = signal.downgrade();
+        Ptr::new(Self {
+            value,
+            on_drop: Some(Box::new(move || {
+                let signal = signal.upgrade().unwrap();
+                // Fail rather than deadlock if the value is dropped under the lock.
+                assert!(signal.current_value.try_lock().is_ok());
+                dropped.set(true);
+            })),
+        })
+    }
+}
+
+impl std::fmt::Debug for DropProbe {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.value.fmt(f)
+    }
+}
+
+impl PartialEq for DropProbe {
+    fn eq(&self, other: &Self) -> bool {
+        self.value == other.value
+    }
+}
+
+impl Eq for DropProbe {}
+
+impl Drop for DropProbe {
+    fn drop(&mut self) {
+        if let Some(on_drop) = self.on_drop.take() {
+            on_drop();
+        }
+    }
+}
+
+#[test]
+fn replaced_values_are_dropped_outside_the_signal_lock() {
+    let _lock = super::batch::TEST_LOCK.lock().unwrap();
+
+    fn check(replace: impl FnOnce(&XSignal<Ptr<DropProbe>>, Ptr<DropProbe>)) {
+        let signal = XSignal::new("value", DropProbe::new(0));
+        let dropped = XSignal::new("dropped", false);
+        let _subscription = dropped.add_subscriber({
+            let signal = signal.clone();
+            move |_| assert_eq!(signal.get_value_untracked().value, 2)
+        });
+        signal.force(DropProbe::observing_drop(1, &signal, dropped.clone()));
+        replace(&signal, DropProbe::new(2));
+        assert!(dropped.get_value_untracked());
+        assert_eq!(signal.get_value_untracked().value, 2);
+    }
+
+    check(|signal, replacement| signal.set(replacement));
+    check(|signal, replacement| signal.force(replacement));
+    check(|signal, replacement| signal.update(|_| Some(replacement)));
+    check(|signal, replacement| signal.update_ne(|_| Some(replacement)));
+    check(|signal, replacement| signal.update_mut(|_| replacement));
+}
+
+#[test]
+fn equal_candidates_are_dropped_outside_the_signal_lock_without_notifying() {
+    let _lock = super::batch::TEST_LOCK.lock().unwrap();
+
+    fn check(reject: impl FnOnce(&XSignal<Ptr<DropProbe>>, Ptr<DropProbe>)) {
+        let signal = XSignal::new("value", DropProbe::new(1));
+        let _subscription = signal.add_subscriber(|_| panic!("Equal value must not notify"));
+        let dropped = XSignal::new("dropped", false);
+        let _subscription = dropped.add_subscriber({
+            let signal = signal.clone();
+            move |_| assert_eq!(signal.get_value_untracked().value, 1)
+        });
+        reject(
+            &signal,
+            DropProbe::observing_drop(1, &signal, dropped.clone()),
+        );
+        assert!(dropped.get_value_untracked());
+    }
+
+    check(|signal, candidate| signal.set(candidate));
+    check(|signal, candidate| signal.update_ne(|_| Some(candidate)));
+}
+
 #[test]
 fn derive() {
     let _lock = super::batch::TEST_LOCK.lock().unwrap();

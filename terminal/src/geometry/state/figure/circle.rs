@@ -9,6 +9,7 @@ use super::super::points::Points;
 use super::Dispatch;
 use super::Figure;
 use super::FigureID;
+use super::FigureLabel;
 use super::intersection;
 use crate::geometry::state::diagram::Diagram;
 use crate::geometry::state::figure::FigureKind;
@@ -23,6 +24,7 @@ pub struct Circle {
     id: FigureID,
     #[expect(unused)]
     diagram: Rc<Diagram>,
+    pub label: FigureLabel,
     pub(super) center: Point,
     pub(super) radius_point: Point,
 }
@@ -30,6 +32,7 @@ pub struct Circle {
 impl Circle {
     pub fn new(id: FigureID, diagram: Rc<Diagram>, center: Point, radius_point: Point) -> Self {
         Self {
+            label: FigureLabel::new(id),
             id,
             diagram,
             center,
@@ -39,6 +42,10 @@ impl Circle {
 }
 
 impl Figure for Circle {
+    fn label(&self) -> &FigureLabel {
+        &self.label
+    }
+
     fn id(&self) -> FigureID {
         self.id
     }
@@ -62,7 +69,7 @@ impl Figure for Circle {
         )
     }
 
-    fn intersection_positions(&self, points: &Points, other: &dyn Figure) -> Vec<Position> {
+    fn intersection_positions(&self, points: &Points, other: &dyn Figure) -> Vec<Option<Position>> {
         let intersection_positions = Dispatch::default()
             .circle(|other_circle| intersection::circle_circle(self, other_circle))
             .line(|other_line| intersection::circle_line(self, other_line))

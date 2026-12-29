@@ -27,6 +27,8 @@ import_style!(style, "figure.scss");
 pub type FigureID = super::id::ID<dyn Figure>;
 
 pub trait Figure: Any + std::fmt::Debug {
+    fn label(&self) -> &FigureLabel;
+
     /// Unique ID for the Figure
     fn id(&self) -> FigureID;
 
@@ -48,12 +50,17 @@ pub trait Figure: Any + std::fmt::Debug {
     fn intersection(&self, points: &mut Points, other: &dyn Figure) -> Vec<Point> {
         self.intersection_positions(points, other)
             .into_iter()
-            .map(|position| points.add(position, Some([self.id(), other.id()])))
+            .enumerate()
+            .filter_map(|(index, position)| {
+                Some(points.add_intersection(position?, [self.id(), other.id()], index))
+            })
             .collect()
     }
 
-    /// Evaluates geometry without creating point identities.
-    fn intersection_positions(&self, points: &Points, other: &dyn Figure) -> Vec<Position>;
+    /// Evaluates geometry without creating points.
+    /// Keep solutions in solver order, including empty slots for filtered or invalid
+    /// solutions, so moving a defining point cannot change intersection identities.
+    fn intersection_positions(&self, points: &Points, other: &dyn Figure) -> Vec<Option<Position>>;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -71,7 +78,90 @@ impl IdKind for dyn Figure {
 
 #[template(tag = g, key = id.to_string())]
 #[html]
-pub fn render_figure(id: FigureID, #[signal] figure: Rc<dyn Figure>) -> XElement {
-    let _ = id;
-    tag(xmlns = XMLNS_SVG, class = style::FIGURE, figure.render())
+pub fn render_figure(
+    id: FigureID,
+    #[signal] figure: Rc<dyn Figure>,
+    #[signal] hovered: Option<FigureID>,
+) -> XElement {
+    tag(
+        xmlns = XMLNS_SVG,
+        class = if hovered == Some(id) {
+            format!("{} {}", style::FIGURE, style::HIGHLIGHTED)
+        } else {
+            style::FIGURE.to_string()
+        },
+        data_figure_id = id.to_string(),
+        figure.render(),
+        render_name(figure.clone()),
+    )
+}
+
+#[derive(Debug)]
+pub struct FigureLabel {
+    pub name: XSignal<String>,
+    pub offset: XSignal<Position>,
+}
+
+impl FigureLabel {
+    pub fn new(id: FigureID) -> Self {
+        Self {
+            name: XSignal::new(format!("figure-name:{id}"), String::new()),
+            offset: XSignal::new(format!("figure-name-offset:{id}"), Position::default()),
+        }
+    }
+
+    pub fn set_name(&self, name: &str) {
+        self.name.set(name.trim().to_owned());
+    }
+}
+
+fn render_name(figure: Rc<dyn Figure>) -> XElement {
+    let positions = Dispatch::default()
+        .circle(|circle| {
+            (
+                circle.center.position.clone(),
+                circle.center.position.clone(),
+            )
+        })
+        .line(|line| (line.a.position.clone(), line.b.position.clone()))
+        .segment(|segment| (segment.a.position.clone(), segment.b.position.clone()))
+        .apply(figure.as_ref());
+    render_label(
+        figure.id(),
+        positions.0,
+        positions.1,
+        figure.label().name.clone(),
+        figure.label().offset.clone(),
+    )
+}
+
+#[template(tag = text)]
+#[html]
+fn render_label(
+    id: FigureID,
+    #[signal] start: Option<Position>,
+    #[signal] end: Option<Position>,
+    #[signal] name: String,
+    #[signal] offset: Position,
+) -> XElement {
+    let position = start
+        .zip(end)
+        .map(|(a, b)| Position {
+            x: a.x / 2.0 + b.x / 2.0 + offset.x,
+            y: a.y / 2.0 + b.y / 2.0 + offset.y,
+        })
+        .filter(|p| p.x.is_finite() && p.y.is_finite());
+    let Some(position) = position.filter(|_| !name.is_empty()) else {
+        return tag(xmlns = XMLNS_SVG, display = "none");
+    };
+    tag(
+        xmlns = XMLNS_SVG,
+        class = style::FIGURE_NAME,
+        data_figure_label_id = id.to_string(),
+        x = position.x.to_string(),
+        y = position.y.to_string(),
+        text_anchor = "middle",
+        dominant_baseline = "central",
+        "{name}",
+    )
 }

@@ -10,6 +10,7 @@ use super::super::viewport::Viewport;
 use super::Dispatch;
 use super::Figure;
 use super::FigureID;
+use super::FigureLabel;
 use super::intersection;
 use crate::geometry::state::diagram::Diagram;
 use crate::geometry::state::figure::FigureKind;
@@ -23,6 +24,7 @@ import_style!(style, "line.scss");
 pub struct Line {
     id: FigureID,
     diagram: Rc<Diagram>,
+    pub label: FigureLabel,
     pub(super) a: Point,
     pub(super) b: Point,
 }
@@ -30,6 +32,7 @@ pub struct Line {
 impl Line {
     pub fn new(id: FigureID, diagram: Rc<Diagram>, start: Point, end: Point) -> Self {
         Self {
+            label: FigureLabel::new(id),
             id,
             diagram,
             a: start,
@@ -39,6 +42,10 @@ impl Line {
 }
 
 impl Figure for Line {
+    fn label(&self) -> &FigureLabel {
+        &self.label
+    }
+
     fn id(&self) -> FigureID {
         self.id
     }
@@ -63,7 +70,7 @@ impl Figure for Line {
         )
     }
 
-    fn intersection_positions(&self, points: &Points, other: &dyn Figure) -> Vec<Position> {
+    fn intersection_positions(&self, points: &Points, other: &dyn Figure) -> Vec<Option<Position>> {
         let intersection_positions = Dispatch::default()
             .circle(|other_circle| intersection::circle_line(other_circle, self))
             .line(|other_line| intersection::line_line(self, other_line))

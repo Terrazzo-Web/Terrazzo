@@ -9,6 +9,7 @@ use super::super::points::Points;
 use super::Dispatch;
 use super::Figure;
 use super::FigureID;
+use super::FigureLabel;
 use super::intersection;
 use crate::geometry::state::diagram::Diagram;
 use crate::geometry::state::figure::FigureKind;
@@ -23,6 +24,7 @@ pub struct Segment {
     pub id: FigureID,
     #[expect(unused)]
     pub diagram: Rc<Diagram>,
+    pub label: FigureLabel,
     pub a: Point,
     pub b: Point,
 }
@@ -30,6 +32,7 @@ pub struct Segment {
 impl Segment {
     pub fn new(id: FigureID, diagram: Rc<Diagram>, start: Point, end: Point) -> Self {
         Self {
+            label: FigureLabel::new(id),
             id,
             diagram,
             a: start,
@@ -39,6 +42,10 @@ impl Segment {
 }
 
 impl Figure for Segment {
+    fn label(&self) -> &FigureLabel {
+        &self.label
+    }
+
     fn id(&self) -> FigureID {
         self.id
     }
@@ -59,7 +66,7 @@ impl Figure for Segment {
         render(self.a.position.clone(), self.b.position.clone())
     }
 
-    fn intersection_positions(&self, points: &Points, other: &dyn Figure) -> Vec<Position> {
+    fn intersection_positions(&self, points: &Points, other: &dyn Figure) -> Vec<Option<Position>> {
         let intersection_positions = Dispatch::default()
             .circle(|other_circle| intersection::circle_segment(other_circle, self))
             .line(|other_line| intersection::line_segment(other_line, self))

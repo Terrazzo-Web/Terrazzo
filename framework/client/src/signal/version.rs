@@ -33,9 +33,12 @@ mod tests {
 
     #[test]
     fn version() {
+        let first = Version::next();
+        let current = Version::current();
         let next = Version::next();
-        assert_eq!(next, Version::current());
-        assert_eq!(next, Version::current());
-        assert_eq!(next.0 + 1, Version::next().0)
+        // Other test threads can allocate versions between these calls.
+        assert!(first <= current);
+        assert!(current < next);
+        assert!(next <= Version::current());
     }
 }

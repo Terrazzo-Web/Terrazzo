@@ -20,18 +20,42 @@ import_style!(style, "diagram.scss");
 
 pub struct Diagram {
     points: XSignal<Rc<RefCell<Points>>>,
-    figures: XSignal<Rc<RefCell<Figures>>>,
+    pub figures: XSignal<Rc<RefCell<Figures>>>,
     viewport: XSignal<Viewport>,
+    pub(crate) hovered_figure: XSignal<Option<FigureID>>,
     selection: Rc<PointSelection>,
+    _hover_subscriptions: Consumers,
 }
 
 impl Diagram {
     pub fn new() -> Self {
+        let figures = XSignal::new("figures", Default::default());
+        let hovered_figure = XSignal::new("hovered-figure", None);
+        let selection = Rc::new(PointSelection::new());
+        // The sidebar's figure rows depend on both signals. Clear the hover
+        // when their inputs change, rather than while rendering those rows.
+        let hover_subscriptions = selection
+            .selected_points
+            .clone()
+            .add_subscriber({
+                let hovered_figure = hovered_figure.clone();
+                let panel_hovered_point = selection.panel_hovered_point.clone();
+                move |_| {
+                    hovered_figure.set(None);
+                    panel_hovered_point.set(None);
+                }
+            })
+            .append(figures.add_subscriber({
+                let hovered_figure = hovered_figure.clone();
+                move |_| hovered_figure.set(None)
+            }));
         Self {
             points: XSignal::new("points", Default::default()),
-            figures: XSignal::new("figures", Default::default()),
+            figures,
+            hovered_figure,
             viewport: XSignal::new("geometry-viewport", Viewport::default()),
-            selection: Rc::new(PointSelection::new()),
+            selection,
+            _hover_subscriptions: hover_subscriptions,
         }
     }
 }
@@ -53,7 +77,12 @@ impl Diagram {
         let figures = self.figures.get_value_untracked();
         let figures = figures.borrow();
         let figure = figures.get(&figure_id)?.get_value_untracked();
-        Some(format!("{:?}:{}", figure.kind(), figure_id.number()))
+        let name = figure.label().name.get_value_untracked();
+        Some(if name.is_empty() {
+            format!("{:?}:{}", figure.kind(), figure_id.number())
+        } else {
+            name
+        })
     }
 
     pub fn selection(&self) -> Rc<PointSelection> {
@@ -135,60 +164,27 @@ impl Diagram {
     fn update_intersections(
         points: &mut Points,
         creating_figures: [FigureID; 2],
-        positions: Vec<Position>,
+        mut positions: Vec<Option<Position>>,
     ) -> bool {
-        let mut existing: Vec<_> = points
-            .values()
-            .filter(|point| {
-                point.intersection.is_some_and(|parents| {
-                    parents == creating_figures
-                        || parents == [creating_figures[1], creating_figures[0]]
-                })
+        // The solver is called in the same figure order as at creation. Reuse
+        // each point's original result slot even while that slot is undefined.
+        for point in points.values().filter(|point| {
+            point.intersection.is_some_and(|parents| {
+                parents == creating_figures || parents == [creating_figures[1], creating_figures[0]]
             })
-            .cloned()
-            .collect();
+        }) {
+            point.set_position(
+                positions
+                    .get_mut(point.intersection_index)
+                    .and_then(Option::take),
+            );
+        }
         let mut points_added = false;
-        let mut positions: Vec<_> = positions.into_iter().map(Some).collect();
-        // Match visible branches first. Otherwise a previously missing branch
-        // could steal the identity of the still-visible root when it reappears.
-        loop {
-            let closest = existing
-                .iter()
-                .enumerate()
-                .flat_map(|(point_index, point)| {
-                    let old = point.position.get_value_untracked();
-                    positions
-                        .iter()
-                        .enumerate()
-                        .filter_map(move |(position_index, position)| {
-                            let old = old?;
-                            let position = (*position)?;
-                            Some((
-                                point_index,
-                                position_index,
-                                f64::hypot(old.x - position.x, old.y - position.y),
-                                point.id,
-                            ))
-                        })
-                })
-                .min_by(|first, second| first.2.total_cmp(&second.2).then(first.3.cmp(&second.3)));
-            let Some((point_index, position_index, _, _)) = closest else {
-                break;
-            };
-            existing
-                .remove(point_index)
-                .set_position(positions[position_index].take());
-        }
-        for position in positions.into_iter().flatten() {
-            if existing.is_empty() {
-                points.add(position, Some(creating_figures));
+        for (index, position) in positions.into_iter().enumerate() {
+            if let Some(position) = position {
+                points.add_intersection(position, creating_figures, index);
                 points_added = true;
-            } else {
-                existing.remove(0).set_position(Some(position));
             }
-        }
-        for missing_intersection in existing {
-            missing_intersection.set_position(None);
         }
         points_added
     }
@@ -210,7 +206,6 @@ impl Diagram {
 
     /// Removes a figure and its intersections, including figures defined by
     /// those intersections. The figure's defining points are preserved.
-    #[cfg_attr(not(test), expect(unused))]
     pub fn remove_figure(&self, figure_to_remove: FigureID) {
         self.remove_with_dependents(vec![], vec![figure_to_remove]);
     }
@@ -323,13 +318,9 @@ impl Diagram {
             if *existing_figure_id == added_figure.id() {
                 continue;
             }
-            let intersection_points =
-                added_figure.intersection(points, &*existing_figure.get_value_untracked());
-            for mut intersection_point in intersection_points {
-                intersection_point.intersection = Some([added_figure.id(), *existing_figure_id]);
-                points.insert(intersection_point.id, intersection_point);
-                intersections_added = true;
-            }
+            intersections_added |= !added_figure
+                .intersection(points, &*existing_figure.get_value_untracked())
+                .is_empty();
         }
         intersections_added
     }
@@ -349,6 +340,9 @@ mod tests {
     }
 
     impl Figure for TestFigure {
+        fn label(&self) -> &super::super::figure::FigureLabel {
+            panic!("not used by state operations")
+        }
         fn id(&self) -> FigureID {
             self.id
         }
@@ -364,7 +358,11 @@ mod tests {
         fn render(&self) -> XElement {
             panic!("not used by state operations")
         }
-        fn intersection_positions(&self, _points: &Points, other: &dyn Figure) -> Vec<Position> {
+        fn intersection_positions(
+            &self,
+            _points: &Points,
+            other: &dyn Figure,
+        ) -> Vec<Option<Position>> {
             let Some((intersecting_figure_id, intersection_count)) = self.intersection_with_figure
             else {
                 return vec![];
@@ -372,7 +370,7 @@ mod tests {
             if intersecting_figure_id != other.id() {
                 return vec![];
             }
-            vec![Position::default(); intersection_count]
+            vec![Some(Position::default()); intersection_count]
         }
     }
 
@@ -393,6 +391,32 @@ mod tests {
             })
             .get_value_untracked()
             .id()
+    }
+
+    #[test]
+    fn figure_hover_is_cleared_when_sidebar_inputs_change() {
+        let diagram = Diagram::new();
+        let first = add_defining_point(&diagram);
+        let second = add_defining_point(&diagram);
+        let selected = vec![first.id, second.id];
+        let selection = diagram.selection().selected_points.clone();
+        selection.set(selected.clone());
+        let figure = add_test_figure(&diagram, &selected, None);
+
+        diagram.hovered_figure.set(Some(figure));
+        selection.set(selected.clone());
+        assert_eq!(diagram.hovered_figure.get_value_untracked(), Some(figure));
+        diagram.selection().deselect(first.id);
+        assert_eq!(diagram.hovered_figure.get_value_untracked(), None);
+
+        selection.set(selected.clone());
+        diagram.hovered_figure.set(Some(figure));
+        let other = add_test_figure(&diagram, &selected, None);
+        assert_eq!(diagram.hovered_figure.get_value_untracked(), None);
+
+        diagram.hovered_figure.set(Some(figure));
+        diagram.remove_figure(other);
+        assert_eq!(diagram.hovered_figure.get_value_untracked(), None);
     }
 
     fn point_ids(diagram: &Diagram) -> Vec<PointID> {
@@ -509,8 +533,8 @@ mod tests {
         assert_eq!(final_intersections.len(), 1);
         assert!(
             f64::hypot(
-                final_intersections[0].x - 6.0,
-                final_intersections[0].y - 40.0 / 7.0
+                final_intersections[0].unwrap().x - 6.0,
+                final_intersections[0].unwrap().y - 40.0 / 7.0
             ) < 1e-9
         );
     }
@@ -608,6 +632,111 @@ mod tests {
         diagram.move_point(start.id, Position { x: -10.0, y: 0.0 });
         assert_position(left, -5.0, 0.0);
         assert_position(right, 5.0, 0.0);
+    }
+
+    #[test]
+    fn rosette_keeps_its_intersections_during_fast_moves_and_recovers() {
+        use crate::geometry::state::figure::circle::Circle;
+        let diagram = Rc::new(Diagram::new());
+        let center = diagram.add_point(Position { x: 0.0, y: 0.0 }, None);
+        let radius = diagram.add_point(Position { x: 10.0, y: 0.0 }, None);
+        let circle = |center: Point, radius: Point| {
+            diagram
+                .add_figure(|id| Circle::new(id, diagram.clone(), center, radius))
+                .get_value_untracked()
+                .id()
+        };
+        let central_circle = circle(center.clone(), radius.clone());
+        let mut previous_circle = circle(radius.clone(), center.clone());
+        let mut petal_centers = vec![radius.clone()];
+        for index in 1..6 {
+            let angle = index as f64 * std::f64::consts::FRAC_PI_3;
+            let expected = Position {
+                x: 10.0 * angle.cos(),
+                y: 10.0 * angle.sin(),
+            };
+            let next_center = diagram
+                .points
+                .get_value_untracked()
+                .borrow()
+                .values()
+                .filter(|point| point.intersection == Some([previous_circle, central_circle]))
+                .min_by(|a, b| {
+                    let distance = |point: &Point| {
+                        let position = point.position.get_value_untracked().unwrap();
+                        f64::hypot(position.x - expected.x, position.y - expected.y)
+                    };
+                    distance(a).total_cmp(&distance(b))
+                })
+                .unwrap()
+                .clone();
+            assert_position(&next_center, expected.x, expected.y);
+            previous_circle = circle(next_center.clone(), center.clone());
+            petal_centers.push(next_center);
+        }
+
+        for (x, y) in [
+            (-10.0, 0.0),
+            (0.0, 20.0),
+            (0.0, 0.0),
+            (10.0, 0.0),
+            (f64::MAX, f64::MAX),
+            (-3.0, -4.0),
+        ] {
+            diagram.move_point(radius.id, Position { x, y });
+            for (index, point) in petal_centers.iter().enumerate() {
+                if index == 0 {
+                    assert_eq!(
+                        point.position.get_value_untracked(),
+                        Some(Position { x, y })
+                    );
+                } else if (x == 0.0 && y == 0.0) || !f64::hypot(x, y).is_finite() {
+                    assert!(point.position.get_value_untracked().is_none());
+                } else {
+                    let angle = index as f64 * std::f64::consts::FRAC_PI_3;
+                    assert_position(
+                        point,
+                        x * angle.cos() - y * angle.sin(),
+                        x * angle.sin() + y * angle.cos(),
+                    );
+                }
+                assert!(diagram.point(point.id).is_some());
+            }
+        }
+    }
+
+    #[test]
+    fn a_second_intersection_created_alone_keeps_its_slot() {
+        use crate::geometry::state::figure::circle::Circle;
+        use crate::geometry::state::figure::segment::Segment;
+        let diagram = Rc::new(Diagram::new());
+        let point = |x, y| diagram.add_point(Position { x, y }, None);
+        let center = point(0.0, 0.0);
+        let radius = point(5.0, 0.0);
+        let circle = diagram
+            .add_figure(|id| Circle::new(id, diagram.clone(), center, radius))
+            .get_value_untracked();
+        let start = point(0.0, 0.0);
+        let end = point(10.0, 0.0);
+        let segment = diagram
+            .add_figure(|id| Segment::new(id, diagram.clone(), start.clone(), end.clone()))
+            .get_value_untracked();
+        let second = intersection_between(&diagram, circle.id(), segment.id());
+        assert_position(&second, 5.0, 0.0);
+        diagram.move_point(start.id, Position { x: -10.0, y: 0.0 });
+        assert_position(&second, 5.0, 0.0);
+        let first = diagram
+            .points
+            .get_value_untracked()
+            .borrow()
+            .values()
+            .find(|point| point.intersection == second.intersection && point.id != second.id)
+            .unwrap()
+            .clone();
+        assert_position(&first, -5.0, 0.0);
+        diagram.move_point(start.id, Position { x: 0.0, y: 0.0 });
+        assert!(first.position.get_value_untracked().is_none());
+        assert_position(&second, 5.0, 0.0);
     }
 
     #[test]
@@ -1022,7 +1151,7 @@ mod tests {
             selection.update_hover(&points, Position::default());
         }
         assert_eq!(
-            selection.selected_points().get_value_untracked(),
+            selection.selected_points.get_value_untracked(),
             vec![
                 removed_intersection_id,
                 removed_defining_point.id,
@@ -1030,12 +1159,12 @@ mod tests {
             ]
         );
         diagram.remove_point(removed_intersection_id);
-        assert_eq!(selection.selected_points().get_value_untracked().len(), 3);
+        assert_eq!(selection.selected_points.get_value_untracked().len(), 3);
         diagram.remove_point(removed_defining_point.id);
         assert_eq!(
-            selection.selected_points().get_value_untracked(),
+            selection.selected_points.get_value_untracked(),
             vec![retained_point.id]
         );
-        assert!(selection.hovered_point().get_value_untracked().is_none());
+        assert!(selection.hovered_point.get_value_untracked().is_none());
     }
 }

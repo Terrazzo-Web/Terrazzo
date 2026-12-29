@@ -1,5 +1,7 @@
+use std::cell::RefCell;
 use std::rc::Rc;
 
+use terrazzo::autoclone;
 use terrazzo::html;
 use terrazzo::prelude::*;
 use terrazzo::template;
@@ -7,11 +9,17 @@ use terrazzo_css::import_style;
 
 use crate::assets::icons;
 use crate::geometry::state::diagram::Diagram;
+use crate::geometry::state::figure::FigureKind;
+use crate::geometry::state::figure::circle::Circle;
+use crate::geometry::state::figure::line::Line;
+use crate::geometry::state::figure::segment::Segment;
+use crate::geometry::state::figures::Figures;
 use crate::geometry::state::point::Point;
 use crate::geometry::state::point::PointID;
 
 import_style!(style, "actions.scss");
 
+mod figure_name;
 mod point_name;
 
 #[template(tag = div)]
@@ -37,6 +45,11 @@ pub(super) fn actions_panel(
                 .map(|point| selected_point_row(diagram.clone(), point))
                 .collect::<Vec<_>>()..,
         ),
+        figure_controls(
+            diagram.clone(),
+            diagram.selection().selected_points.clone(),
+            diagram.figures.clone(),
+        ),
     )
 }
 
@@ -46,10 +59,17 @@ fn selected_point_row(diagram: Rc<Diagram>, point: Point) -> XElement {
     let can_delete = point.intersection.is_none();
     let creating_figures = point.intersection;
     let selection = diagram.selection();
+    let panel_hovered_point = selection.panel_hovered_point.clone();
+    let clear_panel_hovered_point = panel_hovered_point.clone();
     li(
         key = point_id.to_string(),
         class = style::POINT_ROW,
         data_selected_point_id = point_id.to_string(),
+        mouseenter = move |_| panel_hovered_point.set(Some(point_id)),
+        mouseleave = move |_| {
+            clear_panel_hovered_point
+                .update(|hovered| (*hovered == Some(point_id)).then_some(None));
+        },
         div(
             class = style::POINT_DETAILS,
             point_name::point_name(point),
@@ -91,5 +111,135 @@ fn selected_point_row(diagram: Rc<Diagram>, point: Point) -> XElement {
                 click = move |_| diagram.remove_point(point_id),
             )
         })..,
+    )
+}
+
+#[template(tag = div)]
+#[html]
+fn figure_controls(
+    diagram: Rc<Diagram>,
+    #[signal] selected_points: Vec<PointID>,
+    #[signal] figures: Rc<RefCell<Figures>>,
+) -> XElement {
+    let [first, second] = selected_points.as_slice() else {
+        return tag();
+    };
+    if diagram.point(*first).is_none() || diagram.point(*second).is_none() {
+        return tag();
+    }
+    let defining_points = [*first, *second];
+    tag(
+        h2("Figures"),
+        [FigureKind::Line, FigureKind::Segment, FigureKind::Circle]
+            .into_iter()
+            .map(|kind| figure_group(diagram.clone(), &figures.borrow(), defining_points, kind))
+            .collect::<Vec<_>>()..,
+    )
+}
+
+#[autoclone]
+#[html]
+fn figure_group(
+    diagram: Rc<Diagram>,
+    figures: &Figures,
+    defining_points: [PointID; 2],
+    kind: FigureKind,
+) -> XElement {
+    let existing = figures
+        .values()
+        .map(XSignal::get_value_untracked)
+        .filter(|figure| {
+            figure.kind() == kind && {
+                let points = figure.points();
+                points.len() == 2 && defining_points.iter().all(|id| points.contains(id))
+            }
+        })
+        .map(|figure| {
+            let id = figure.id();
+            let hovered = diagram.hovered_figure.clone();
+            li(
+                key = id.to_string(),
+                class = style::POINT_ROW,
+                mouseenter = move |_| {
+                    autoclone!(hovered);
+                    hovered.set(Some(id));
+                },
+                mouseleave = move |_| {
+                    autoclone!(hovered);
+                    hovered.set(None);
+                },
+                span(
+                    class = style::POINT_DETAILS,
+                    figure_name::figure_name(figure),
+                ),
+                button(
+                    class = style::DELETE_POINT,
+                    r#type = "button",
+                    aria_label = format!("Delete {kind:?}:{}", id.number()),
+                    img(class = style::ACTION_ICON, src = icons::trash(), alt = ""),
+                    click = move |_| {
+                        autoclone!(diagram);
+                        diagram.hovered_figure.set(None);
+                        diagram.remove_figure(id);
+                    },
+                ),
+            )
+        })
+        .collect::<Vec<_>>();
+    section(
+        class = style::FIGURE_GROUP,
+        h3("{kind:?}s"),
+        ul(class = style::POINT_LIST, existing..),
+        create_figure_button(diagram.clone(), defining_points, kind, false),
+        (kind == FigureKind::Circle)
+            .then(|| create_figure_button(diagram, defining_points, kind, true))..,
+    )
+}
+
+#[html]
+fn create_figure_button(
+    diagram: Rc<Diagram>,
+    mut defining_points: [PointID; 2],
+    kind: FigureKind,
+    reverse: bool,
+) -> XElement {
+    if reverse {
+        defining_points.reverse();
+    }
+    let label = if kind == FigureKind::Circle {
+        let center = diagram.point(defining_points[0]).unwrap();
+        let name = center.name.get_value_untracked();
+        let name = if name.is_empty() {
+            center.id.to_string()
+        } else {
+            name
+        };
+        format!("Create circle (center {name})")
+    } else {
+        format!("Create {kind:?}")
+    };
+    button(
+        class = style::CREATE_FIGURE,
+        r#type = "button",
+        "{label}",
+        click = move |_| {
+            let (Some(first), Some(second)) = (
+                diagram.point(defining_points[0]),
+                diagram.point(defining_points[1]),
+            ) else {
+                return;
+            };
+            match kind {
+                FigureKind::Line => {
+                    diagram.add_figure(|id| Line::new(id, diagram.clone(), first, second));
+                }
+                FigureKind::Segment => {
+                    diagram.add_figure(|id| Segment::new(id, diagram.clone(), first, second));
+                }
+                FigureKind::Circle => {
+                    diagram.add_figure(|id| Circle::new(id, diagram.clone(), first, second));
+                }
+            }
+        },
     )
 }

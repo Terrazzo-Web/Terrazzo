@@ -47,13 +47,32 @@ impl Points {
         position: impl Into<Option<Position>>,
         intersection: Option<[FigureID; 2]>,
     ) -> Point {
+        self.add_with_index(position.into(), intersection, 0)
+    }
+
+    pub(super) fn add_intersection(
+        &mut self,
+        position: Position,
+        intersection: [FigureID; 2],
+        index: usize,
+    ) -> Point {
+        self.add_with_index(Some(position), Some(intersection), index)
+    }
+
+    fn add_with_index(
+        &mut self,
+        position: Option<Position>,
+        intersection: Option<[FigureID; 2]>,
+        intersection_index: usize,
+    ) -> Point {
         let id = self.next_id.next();
-        let position = XSignal::new(id.to_string(), position.into());
+        let position = XSignal::new(id.to_string(), position);
         let point = Point {
             id,
             position,
             name: XSignal::new(format!("{id}:name"), String::new()),
             intersection,
+            intersection_index,
         };
         self.points.insert(id, point.clone());
         return point;

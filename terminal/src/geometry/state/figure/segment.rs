@@ -9,6 +9,7 @@ use super::super::points::Points;
 use super::Dispatch;
 use super::Figure;
 use super::FigureID;
+use super::FigureLabel;
 use super::intersection;
 use crate::geometry::state::diagram::Diagram;
 use crate::geometry::state::figure::FigureKind;
@@ -23,6 +24,7 @@ pub struct Segment {
     pub id: FigureID,
     #[expect(unused)]
     pub diagram: Rc<Diagram>,
+    pub label: FigureLabel,
     pub a: Point,
     pub b: Point,
 }
@@ -30,6 +32,7 @@ pub struct Segment {
 impl Segment {
     pub fn new(id: FigureID, diagram: Rc<Diagram>, start: Point, end: Point) -> Self {
         Self {
+            label: FigureLabel::new(id),
             id,
             diagram,
             a: start,
@@ -39,6 +42,10 @@ impl Segment {
 }
 
 impl Figure for Segment {
+    fn label(&self) -> &FigureLabel {
+        &self.label
+    }
+
     fn id(&self) -> FigureID {
         self.id
     }

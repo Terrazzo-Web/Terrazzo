@@ -19,6 +19,7 @@ use crate::geometry::state::point::PointID;
 
 import_style!(style, "actions.scss");
 
+mod figure_name;
 mod point_name;
 
 #[template(tag = div)]
@@ -148,7 +149,6 @@ fn figure_group(
         })
         .map(|figure| {
             let id = figure.id();
-            let label = diagram.figure_label(id).unwrap_or_default();
             let hovered = diagram.hovered_figure.clone();
             li(
                 key = id.to_string(),
@@ -161,7 +161,10 @@ fn figure_group(
                     autoclone!(hovered);
                     hovered.set(None);
                 },
-                span(class = style::POINT_DETAILS, "{label}"),
+                span(
+                    class = style::POINT_DETAILS,
+                    figure_name::figure_name(figure),
+                ),
                 button(
                     class = style::DELETE_POINT,
                     r#type = "button",

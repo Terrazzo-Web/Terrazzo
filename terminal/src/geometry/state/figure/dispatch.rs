@@ -86,6 +86,7 @@ mod tests {
         let mut called_segment = false;
         let mut called_circle = false;
         let segment = Segment {
+            label: super::super::FigureLabel::new(FigureID::new()),
             id: FigureID::new(),
             diagram: Diagram::new().into(),
             a: make_point("a"),

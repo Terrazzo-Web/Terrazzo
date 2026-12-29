@@ -72,7 +72,12 @@ impl Diagram {
         let figures = self.figures.get_value_untracked();
         let figures = figures.borrow();
         let figure = figures.get(&figure_id)?.get_value_untracked();
-        Some(format!("{:?}:{}", figure.kind(), figure_id.number()))
+        let name = figure.label().name.get_value_untracked();
+        Some(if name.is_empty() {
+            format!("{:?}:{}", figure.kind(), figure_id.number())
+        } else {
+            name
+        })
     }
 
     pub fn selection(&self) -> Rc<PointSelection> {
@@ -330,6 +335,9 @@ mod tests {
     }
 
     impl Figure for TestFigure {
+        fn label(&self) -> &super::super::figure::FigureLabel {
+            panic!("not used by state operations")
+        }
         fn id(&self) -> FigureID {
             self.id
         }

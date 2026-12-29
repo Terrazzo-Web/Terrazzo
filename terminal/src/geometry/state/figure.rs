@@ -27,6 +27,8 @@ import_style!(style, "figure.scss");
 pub type FigureID = super::id::ID<dyn Figure>;
 
 pub trait Figure: Any + std::fmt::Debug {
+    fn label(&self) -> &FigureLabel;
+
     /// Unique ID for the Figure
     fn id(&self) -> FigureID;
 
@@ -88,6 +90,78 @@ pub fn render_figure(
         } else {
             style::FIGURE.to_string()
         },
+        data_figure_id = id.to_string(),
         figure.render(),
+        render_name(figure.clone()),
+    )
+}
+
+#[derive(Debug)]
+pub struct FigureLabel {
+    pub name: XSignal<String>,
+    pub offset: XSignal<Position>,
+}
+
+impl FigureLabel {
+    pub fn new(id: FigureID) -> Self {
+        Self {
+            name: XSignal::new(format!("figure-name:{id}"), String::new()),
+            offset: XSignal::new(format!("figure-name-offset:{id}"), Position::default()),
+        }
+    }
+
+    pub fn set_name(&self, name: &str) {
+        self.name.set(name.trim().to_owned());
+    }
+}
+
+fn render_name(figure: Rc<dyn Figure>) -> XElement {
+    let positions = Dispatch::default()
+        .circle(|circle| {
+            (
+                circle.center.position.clone(),
+                circle.center.position.clone(),
+            )
+        })
+        .line(|line| (line.a.position.clone(), line.b.position.clone()))
+        .segment(|segment| (segment.a.position.clone(), segment.b.position.clone()))
+        .apply(figure.as_ref());
+    render_label(
+        figure.id(),
+        positions.0,
+        positions.1,
+        figure.label().name.clone(),
+        figure.label().offset.clone(),
+    )
+}
+
+#[template(tag = text)]
+#[html]
+fn render_label(
+    id: FigureID,
+    #[signal] start: Option<Position>,
+    #[signal] end: Option<Position>,
+    #[signal] name: String,
+    #[signal] offset: Position,
+) -> XElement {
+    let position = start
+        .zip(end)
+        .map(|(a, b)| Position {
+            x: a.x / 2.0 + b.x / 2.0 + offset.x,
+            y: a.y / 2.0 + b.y / 2.0 + offset.y,
+        })
+        .filter(|p| p.x.is_finite() && p.y.is_finite());
+    let Some(position) = position.filter(|_| !name.is_empty()) else {
+        return tag(xmlns = XMLNS_SVG, display = "none");
+    };
+    tag(
+        xmlns = XMLNS_SVG,
+        class = style::FIGURE_NAME,
+        data_figure_label_id = id.to_string(),
+        x = position.x.to_string(),
+        y = position.y.to_string(),
+        text_anchor = "middle",
+        dominant_baseline = "central",
+        "{name}",
     )
 }

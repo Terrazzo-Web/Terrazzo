@@ -86,6 +86,24 @@ impl PointSelection {
         self.hovered_point.clone()
     }
 
+    pub(super) fn select_figure(&self, points: Vec<PointID>, shift: bool) {
+        if !shift {
+            self.selected_points.set(points);
+            return;
+        }
+        self.selected_points.update(|selected| {
+            let mut selected = selected.clone();
+            for id in points {
+                if let Some(index) = selected.iter().position(|point| *point == id) {
+                    selected.remove(index);
+                } else {
+                    selected.push(id);
+                }
+            }
+            Some(selected)
+        });
+    }
+
     pub fn deselect(&self, point_to_deselect: PointID) {
         self.selected_points.update(|selected| {
             if !selected.contains(&point_to_deselect) {
@@ -271,6 +289,21 @@ pub(super) fn nearest_point(points: &Points, cursor: Position) -> Option<Hovered
 mod tests {
     use super::*;
     use crate::geometry::state::figure::FigureID;
+
+    #[test]
+    fn figure_selection_replaces_or_toggles_defining_points() {
+        let mut points = Points::new();
+        let a = points.add(Position::default(), None).id;
+        let b = points.add(Position::default(), None).id;
+        let c = points.add(Position::default(), None).id;
+        let selection = PointSelection::new();
+        selection.select_figure(vec![a, b], false);
+        assert_eq!(selection.selected_points.get_value_untracked(), vec![a, b]);
+        selection.select_figure(vec![b, c], true);
+        assert_eq!(selection.selected_points.get_value_untracked(), vec![a, c]);
+        selection.select_figure(vec![b, c], false);
+        assert_eq!(selection.selected_points.get_value_untracked(), vec![b, c]);
+    }
 
     #[test]
     fn plain_click_replaces_selection_and_toggles_only_a_sole_selected_point() {

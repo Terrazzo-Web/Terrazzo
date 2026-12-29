@@ -2,9 +2,17 @@ g.figure {
     stroke: var(--geometry-blue, #2563eb);
     stroke-width: 1px;
     fill: none;
-    pointer-events: none;
+    pointer-events: visibleStroke;
 }
 
 g.figure.highlighted {
     stroke-width: 3px;
+}
+
+text.figure-name {
+    fill: var(--geometry-blue, #2563eb);
+    stroke: none;
+    font-size: 12px;
+    pointer-events: all;
+    cursor: move;
 }

@@ -344,6 +344,87 @@ impl Drop for ViewportObserver {
     }
 }
 
+fn target_figure(
+    diagram: &Diagram,
+    event: &MouseEvent,
+) -> Option<Rc<dyn crate::geometry::state::figure::Figure>> {
+    // Use the same point hit area as selection and dragging, including
+    // intersections. SVG paint order alone does not cover that area.
+    let cursor = canvas_position(event)?;
+    if nearest_point(&diagram.points.get_value_untracked().borrow(), cursor).is_some() {
+        return None;
+    }
+    let target = event.target()?.dyn_into::<Element>().ok()?;
+    let id = target
+        .closest("[data-figure-id]")
+        .ok()??
+        .get_attribute("data-figure-id")?;
+    diagram
+        .figures
+        .get_value_untracked()
+        .borrow()
+        .iter()
+        .find(|(figure_id, _)| figure_id.to_string() == id)
+        .map(|(_, figure)| figure.get_value_untracked())
+}
+
+struct LabelDrag {
+    figure: Rc<dyn crate::geometry::state::figure::Figure>,
+    pointer_start: Position,
+    offset_start: Position,
+    active: bool,
+}
+
+impl LabelDrag {
+    fn update(&mut self, cursor: Position) {
+        let delta = Position {
+            x: cursor.x - self.pointer_start.x,
+            y: cursor.y - self.pointer_start.y,
+        };
+        self.active |= f64::hypot(delta.x, delta.y) >= 3.0;
+        if self.active {
+            let offset = Position {
+                x: self.offset_start.x + delta.x,
+                y: self.offset_start.y + delta.y,
+            };
+            // Clamp the total offset, so repeated drags cannot move the label
+            // outside a 50px radius of its original, moving center.
+            let scale = (50.0 / f64::hypot(offset.x, offset.y)).min(1.0);
+            let offset = Position {
+                x: offset.x * scale,
+                y: offset.y * scale,
+            };
+            self.figure
+                .label()
+                .offset
+                .update(|current| (*current != offset).then_some(offset));
+        }
+    }
+}
+
+/// Points take priority even when pointer capture preserved a figure press.
+fn select_at(diagram: &Diagram, cursor: Position, figure_id: Option<FigureID>, shift: bool) {
+    let points = diagram.points.get_value_untracked();
+    let points = points.borrow();
+    if nearest_point(&points, cursor).is_some() {
+        diagram.selection().click_nearest(&points, cursor, shift);
+        return;
+    }
+    let figure = figure_id.and_then(|id| {
+        diagram
+            .figures
+            .get_value_untracked()
+            .borrow()
+            .get(&id)
+            .map(XSignal::get_value_untracked)
+    });
+    if let Some(figure) = figure {
+        diagram.selection().select_figure(figure.points(), shift);
+    } else {
+        diagram.selection().click_nearest(&points, cursor, shift);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -493,86 +574,5 @@ mod tests {
             drag.update(Position { x: 20.0, y: 30.0 }),
             Some((point_id, Position { x: 10.0, y: 10.0 }))
         );
-    }
-}
-
-fn target_figure(
-    diagram: &Diagram,
-    event: &MouseEvent,
-) -> Option<Rc<dyn crate::geometry::state::figure::Figure>> {
-    // Use the same point hit area as selection and dragging, including
-    // intersections. SVG paint order alone does not cover that area.
-    let cursor = canvas_position(event)?;
-    if nearest_point(&diagram.points.get_value_untracked().borrow(), cursor).is_some() {
-        return None;
-    }
-    let target = event.target()?.dyn_into::<Element>().ok()?;
-    let id = target
-        .closest("[data-figure-id]")
-        .ok()??
-        .get_attribute("data-figure-id")?;
-    diagram
-        .figures
-        .get_value_untracked()
-        .borrow()
-        .iter()
-        .find(|(figure_id, _)| figure_id.to_string() == id)
-        .map(|(_, figure)| figure.get_value_untracked())
-}
-
-struct LabelDrag {
-    figure: Rc<dyn crate::geometry::state::figure::Figure>,
-    pointer_start: Position,
-    offset_start: Position,
-    active: bool,
-}
-
-impl LabelDrag {
-    fn update(&mut self, cursor: Position) {
-        let delta = Position {
-            x: cursor.x - self.pointer_start.x,
-            y: cursor.y - self.pointer_start.y,
-        };
-        self.active |= f64::hypot(delta.x, delta.y) >= 3.0;
-        if self.active {
-            let offset = Position {
-                x: self.offset_start.x + delta.x,
-                y: self.offset_start.y + delta.y,
-            };
-            // Clamp the total offset, so repeated drags cannot move the label
-            // outside a 50px radius of its original, moving center.
-            let scale = (50.0 / f64::hypot(offset.x, offset.y)).min(1.0);
-            let offset = Position {
-                x: offset.x * scale,
-                y: offset.y * scale,
-            };
-            self.figure
-                .label()
-                .offset
-                .update(|current| (*current != offset).then_some(offset));
-        }
-    }
-}
-
-/// Points take priority even when pointer capture preserved a figure press.
-fn select_at(diagram: &Diagram, cursor: Position, figure_id: Option<FigureID>, shift: bool) {
-    let points = diagram.points.get_value_untracked();
-    let points = points.borrow();
-    if nearest_point(&points, cursor).is_some() {
-        diagram.selection().click_nearest(&points, cursor, shift);
-        return;
-    }
-    let figure = figure_id.and_then(|id| {
-        diagram
-            .figures
-            .get_value_untracked()
-            .borrow()
-            .get(&id)
-            .map(XSignal::get_value_untracked)
-    });
-    if let Some(figure) = figure {
-        diagram.selection().select_figure(figure.points(), shift);
-    } else {
-        diagram.selection().click_nearest(&points, cursor, shift);
     }
 }

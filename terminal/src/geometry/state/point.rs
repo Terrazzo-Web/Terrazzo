@@ -68,6 +68,7 @@ impl Point {
             self.intersection.is_some(),
             selection.selected_points(),
             selection.hovered_point(),
+            selection.panel_hovered_point(),
             selection.drag(),
             self.name.clone(),
         )
@@ -82,6 +83,7 @@ fn render(
     is_intersection: bool,
     #[signal] selected_points: Vec<PointID>,
     #[signal] hovered_point: Option<HoveredPoint>,
+    #[signal] panel_hovered_point: Option<PointID>,
     #[signal] drag: Option<SelectionDrag>,
     #[signal] name: String,
 ) -> XElement {
@@ -92,12 +94,17 @@ fn render(
     };
     let selected = selected_points.contains(&id);
     let highlighted = selected
+        || panel_hovered_point == Some(id)
         || hovered_point.is_some_and(|point| point.id == id)
         || drag.is_some_and(|drag| drag.active && drag.contains(position));
     let diameter = if selected {
-        POINT_DIAMETER * 2.0
+        POINT_DIAMETER * 4.0
     } else {
         POINT_DIAMETER
+    } + if panel_hovered_point == Some(id) {
+        3.0
+    } else {
+        0.0
     };
     tag(
         xmlns = XMLNS_SVG,

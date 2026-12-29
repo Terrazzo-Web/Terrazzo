@@ -38,7 +38,11 @@ impl Diagram {
             .selected_points()
             .add_subscriber({
                 let hovered_figure = hovered_figure.clone();
-                move |_| hovered_figure.set(None)
+                let panel_hovered_point = selection.panel_hovered_point();
+                move |_| {
+                    hovered_figure.set(None);
+                    panel_hovered_point.set(None);
+                }
             })
             .append(figures.add_subscriber({
                 let hovered_figure = hovered_figure.clone();

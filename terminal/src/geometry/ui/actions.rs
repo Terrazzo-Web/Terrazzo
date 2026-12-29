@@ -47,7 +47,7 @@ pub(super) fn actions_panel(
         ),
         figure_controls(
             diagram.clone(),
-            diagram.selection().selected_points(),
+            diagram.selection().selected_points.clone(),
             diagram.figures.clone(),
         ),
     )
@@ -59,10 +59,17 @@ fn selected_point_row(diagram: Rc<Diagram>, point: Point) -> XElement {
     let can_delete = point.intersection.is_none();
     let creating_figures = point.intersection;
     let selection = diagram.selection();
+    let panel_hovered_point = selection.panel_hovered_point.clone();
+    let clear_panel_hovered_point = panel_hovered_point.clone();
     li(
         key = point_id.to_string(),
         class = style::POINT_ROW,
         data_selected_point_id = point_id.to_string(),
+        mouseenter = move |_| panel_hovered_point.set(Some(point_id)),
+        mouseleave = move |_| {
+            clear_panel_hovered_point
+                .update(|hovered| (*hovered == Some(point_id)).then_some(None));
+        },
         div(
             class = style::POINT_DETAILS,
             point_name::point_name(point),

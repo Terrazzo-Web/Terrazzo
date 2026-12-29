@@ -34,6 +34,8 @@ pub(super) fn render(diagram: Rc<Diagram>) -> XElement {
     let viewport = diagram.viewport();
     let selection = diagram.selection();
     let suppress_click = Rc::new(Cell::new(false));
+    let label_drag = Rc::new(RefCell::new(None::<LabelDrag>));
+    let pressed_figure = Rc::new(Cell::new(None::<FigureID>));
     let point_drag = Rc::new(RefCell::new(None::<PointDrag>));
     svg(
         xmlns = XMLNS_SVG,
@@ -51,7 +53,14 @@ pub(super) fn render(diagram: Rc<Diagram>) -> XElement {
             }
         },
         pointerdown = move |event: PointerEvent| {
-            autoclone!(diagram, selection, suppress_click, point_drag);
+            autoclone!(
+                diagram,
+                selection,
+                suppress_click,
+                point_drag,
+                label_drag,
+                pressed_figure
+            );
             if event.button() != 0 || !event.is_primary() {
                 return;
             }
@@ -63,28 +72,53 @@ pub(super) fn render(diagram: Rc<Diagram>) -> XElement {
                 {
                     let _ = canvas.set_pointer_capture(event.pointer_id());
                 }
+                let figure = target_figure(&diagram, &event);
+                pressed_figure.set(figure.as_ref().map(|figure| figure.id()));
+                *label_drag.borrow_mut() = figure
+                    .as_ref()
+                    .filter(|_| {
+                        event
+                            .target()
+                            .and_then(|target| target.dyn_into::<Element>().ok())
+                            .and_then(|target| {
+                                target.closest("[data-figure-label-id]").ok().flatten()
+                            })
+                            .is_some()
+                    })
+                    .map(|figure| LabelDrag {
+                        figure: figure.clone(),
+                        pointer_start: cursor,
+                        offset_start: figure.label().offset.get_value_untracked(),
+                        active: false,
+                    });
                 let nearest = nearest_point(&diagram.points.get_value_untracked().borrow(), cursor);
-                *point_drag.borrow_mut() =
-                    nearest
-                        .filter(|point| !point.is_intersection)
-                        .map(|point| PointDrag {
-                            point_id: point.id,
-                            pointer_start: cursor,
-                            point_start: point.position,
-                            active: false,
-                        });
+                *point_drag.borrow_mut() = nearest
+                    .filter(|point| !point.is_intersection && figure.is_none())
+                    .map(|point| PointDrag {
+                        point_id: point.id,
+                        pointer_start: cursor,
+                        point_start: point.position,
+                        active: false,
+                    });
                 selection.cancel_drag();
-                if point_drag.borrow().is_none() {
+                if point_drag.borrow().is_none() && figure.is_none() {
                     selection.begin_drag(cursor, event.shift_key());
                 }
             }
         },
         pointermove = move |event: PointerEvent| {
-            autoclone!(diagram, selection, point_drag);
+            autoclone!(diagram, selection, point_drag, label_drag);
             if !event.is_primary() {
                 return;
             }
             if let Some(cursor) = canvas_position(&event) {
+                if let Some(drag) = label_drag.borrow_mut().as_mut() {
+                    drag.update(cursor);
+                    return;
+                }
+                diagram
+                    .hovered_figure
+                    .set(target_figure(&diagram, &event).map(|figure| figure.id()));
                 if point_drag.borrow().is_some() {
                     let movement = point_drag
                         .borrow_mut()
@@ -102,11 +136,16 @@ pub(super) fn render(diagram: Rc<Diagram>) -> XElement {
             }
         },
         pointerup = move |event: PointerEvent| {
-            autoclone!(diagram, selection, suppress_click, point_drag);
+            autoclone!(diagram, selection, suppress_click, point_drag, label_drag);
             if event.button() != 0 || !event.is_primary() {
                 return;
             }
             if let Some(cursor) = canvas_position(&event) {
+                if let Some(mut drag) = label_drag.borrow_mut().take() {
+                    drag.update(cursor);
+                    suppress_click.set(drag.active);
+                    return;
+                }
                 let finished_point_drag = point_drag.borrow_mut().take();
                 if let Some(mut drag) = finished_point_drag {
                     if let Some((point_id, position)) = drag.update(cursor) {
@@ -123,39 +162,51 @@ pub(super) fn render(diagram: Rc<Diagram>) -> XElement {
             }
         },
         pointercancel = move |_| {
-            autoclone!(selection, suppress_click, point_drag);
+            autoclone!(
+                selection,
+                suppress_click,
+                point_drag,
+                label_drag,
+                pressed_figure
+            );
+            label_drag.borrow_mut().take();
+            pressed_figure.set(None);
             point_drag.borrow_mut().take();
             selection.cancel_drag();
             selection.clear_hover();
             suppress_click.set(true);
         },
         lostpointercapture = move |_| {
-            autoclone!(selection, point_drag);
+            autoclone!(selection, point_drag, label_drag);
+            label_drag.borrow_mut().take();
             point_drag.borrow_mut().take();
             selection.cancel_drag();
         },
         mouseleave = move |_| {
-            autoclone!(selection);
+            autoclone!(selection, diagram);
+            diagram.hovered_figure.set(None);
             selection.clear_hover();
         },
         click = move |event: MouseEvent| {
-            autoclone!(diagram, selection, suppress_click);
+            autoclone!(diagram, suppress_click, pressed_figure);
             if suppress_click.replace(false) || event.button() != 0 || event.detail() > 1 {
                 return;
             }
             event.stop_propagation();
+            let figure_id = pressed_figure
+                .take()
+                .or_else(|| target_figure(&diagram, &event).map(|figure| figure.id()));
             if let Some(cursor) = canvas_position(&event) {
-                selection.click_nearest(
-                    &diagram.points.get_value_untracked().borrow(),
-                    cursor,
-                    event.shift_key(),
-                );
+                select_at(&diagram, cursor, figure_id, event.shift_key());
             }
         },
         dblclick = move |event: MouseEvent| {
             autoclone!(diagram, selection);
             event.prevent_default();
             event.stop_propagation();
+            if target_figure(&diagram, &event).is_some() {
+                return;
+            }
             if let Some(cursor) = canvas_position(&event) {
                 diagram.double_click_point(cursor);
                 selection.update_hover(&diagram.points.get_value_untracked().borrow(), cursor);
@@ -298,6 +349,131 @@ mod tests {
     use super::*;
 
     #[test]
+    fn points_take_priority_over_figure_clicks_throughout_their_hit_area() {
+        use crate::geometry::state::figure::segment::Segment;
+        let diagram = Rc::new(Diagram::new());
+        let a = diagram.add_point(Position { x: 0.0, y: 0.0 }, None);
+        let b = diagram.add_point(Position { x: 200.0, y: 0.0 }, None);
+        let figure =
+            diagram.add_figure(|id| Segment::new(id, diagram.clone(), a.clone(), b.clone()));
+        let id = figure.get_value_untracked().id();
+        for cursor in [Position::default(), Position { x: 20.0, y: 0.0 }] {
+            diagram.selection().selected_points().set(vec![]);
+            select_at(&diagram, cursor, Some(id), false);
+            assert_eq!(
+                diagram.selection().selected_points().get_value_untracked(),
+                vec![a.id]
+            );
+        }
+        select_at(&diagram, Position { x: 100.0, y: 0.0 }, Some(id), false);
+        assert_eq!(
+            diagram.selection().selected_points().get_value_untracked(),
+            vec![a.id, b.id]
+        );
+        // Shift-clicking the point toggles only that point, not both endpoints.
+        select_at(&diagram, Position::default(), Some(id), true);
+        assert_eq!(
+            diagram.selection().selected_points().get_value_untracked(),
+            vec![b.id]
+        );
+        let intersection = diagram
+            .points
+            .get_value_untracked()
+            .borrow_mut()
+            .add(Position { x: 100.0, y: 0.0 }, Some([id; 2]));
+        select_at(&diagram, Position { x: 100.0, y: 0.0 }, Some(id), false);
+        assert_eq!(
+            diagram.selection().selected_points().get_value_untracked(),
+            vec![intersection.id]
+        );
+    }
+
+    #[test]
+    fn label_drag_limits_total_offset_to_a_50px_radius() {
+        use crate::geometry::state::figure::Figure;
+        use crate::geometry::state::figure::segment::Segment;
+        let diagram = Rc::new(Diagram::new());
+        let a = diagram.add_point(Position::default(), None);
+        let b = diagram.add_point(Position { x: 200.0, y: 0.0 }, None);
+        let figure = Rc::new(Segment::new(FigureID::new(), diagram, a, b));
+        let mut drag = LabelDrag {
+            figure: figure.clone(),
+            pointer_start: Position::default(),
+            offset_start: Position::default(),
+            active: false,
+        };
+        drag.update(Position { x: 60.0, y: 80.0 });
+        assert_eq!(
+            figure.label().offset.get_value_untracked(),
+            Position { x: 30.0, y: 40.0 }
+        );
+        // A new drag starts at the existing offset and still respects the limit.
+        drag.offset_start = figure.label().offset.get_value_untracked();
+        drag.update(Position { x: 30.0, y: 40.0 });
+        assert_eq!(
+            figure.label().offset.get_value_untracked(),
+            Position { x: 30.0, y: 40.0 }
+        );
+        drag.update(Position { x: -30.0, y: -40.0 });
+        assert_eq!(
+            figure.label().offset.get_value_untracked(),
+            Position::default()
+        );
+        drag.update(Position {
+            x: -130.0,
+            y: -40.0,
+        });
+        assert_eq!(
+            figure.label().offset.get_value_untracked(),
+            Position { x: -50.0, y: 0.0 }
+        );
+    }
+
+    #[test]
+    fn label_drag_preserves_offset_without_moving_defining_points() {
+        use crate::geometry::state::figure::Figure;
+        use crate::geometry::state::figure::segment::Segment;
+        let diagram = Rc::new(Diagram::new());
+        let a = diagram.add_point(Position { x: 10.0, y: 20.0 }, None);
+        let b = diagram.add_point(Position { x: 30.0, y: 40.0 }, None);
+        let figure = Rc::new(Segment::new(
+            FigureID::new(),
+            diagram.clone(),
+            a.clone(),
+            b.clone(),
+        ));
+        assert!(figure.label().name.get_value_untracked().is_empty());
+        figure.label().set_name("  segment  ");
+        assert_eq!(figure.label().name.get_value_untracked(), "segment");
+        let mut drag = LabelDrag {
+            figure: figure.clone(),
+            pointer_start: Position { x: 20.0, y: 30.0 },
+            offset_start: Position::default(),
+            active: false,
+        };
+        drag.update(Position { x: 21.0, y: 31.0 });
+        assert_eq!(
+            figure.label().offset.get_value_untracked(),
+            Position::default()
+        );
+        drag.update(Position { x: 30.0, y: 45.0 });
+        let offset = Position { x: 10.0, y: 15.0 };
+        assert_eq!(figure.label().offset.get_value_untracked(), offset);
+        assert_eq!(
+            a.position.get_value_untracked(),
+            Some(Position { x: 10.0, y: 20.0 })
+        );
+        diagram.move_point(a.id, Position { x: 50.0, y: 60.0 });
+        assert_eq!(figure.label().offset.get_value_untracked(), offset);
+        assert_eq!(
+            b.position.get_value_untracked(),
+            Some(Position { x: 30.0, y: 40.0 })
+        );
+        figure.label().set_name("  ");
+        assert!(figure.label().name.get_value_untracked().is_empty());
+    }
+
+    #[test]
     fn point_drag_preserves_cursor_offset_and_ignores_click_jitter() {
         let point_id = PointID::new();
         let mut drag = PointDrag {
@@ -317,5 +493,86 @@ mod tests {
             drag.update(Position { x: 20.0, y: 30.0 }),
             Some((point_id, Position { x: 10.0, y: 10.0 }))
         );
+    }
+}
+
+fn target_figure(
+    diagram: &Diagram,
+    event: &MouseEvent,
+) -> Option<Rc<dyn crate::geometry::state::figure::Figure>> {
+    // Use the same point hit area as selection and dragging, including
+    // intersections. SVG paint order alone does not cover that area.
+    let cursor = canvas_position(event)?;
+    if nearest_point(&diagram.points.get_value_untracked().borrow(), cursor).is_some() {
+        return None;
+    }
+    let target = event.target()?.dyn_into::<Element>().ok()?;
+    let id = target
+        .closest("[data-figure-id]")
+        .ok()??
+        .get_attribute("data-figure-id")?;
+    diagram
+        .figures
+        .get_value_untracked()
+        .borrow()
+        .iter()
+        .find(|(figure_id, _)| figure_id.to_string() == id)
+        .map(|(_, figure)| figure.get_value_untracked())
+}
+
+struct LabelDrag {
+    figure: Rc<dyn crate::geometry::state::figure::Figure>,
+    pointer_start: Position,
+    offset_start: Position,
+    active: bool,
+}
+
+impl LabelDrag {
+    fn update(&mut self, cursor: Position) {
+        let delta = Position {
+            x: cursor.x - self.pointer_start.x,
+            y: cursor.y - self.pointer_start.y,
+        };
+        self.active |= f64::hypot(delta.x, delta.y) >= 3.0;
+        if self.active {
+            let offset = Position {
+                x: self.offset_start.x + delta.x,
+                y: self.offset_start.y + delta.y,
+            };
+            // Clamp the total offset, so repeated drags cannot move the label
+            // outside a 50px radius of its original, moving center.
+            let scale = (50.0 / f64::hypot(offset.x, offset.y)).min(1.0);
+            let offset = Position {
+                x: offset.x * scale,
+                y: offset.y * scale,
+            };
+            self.figure
+                .label()
+                .offset
+                .update(|current| (*current != offset).then_some(offset));
+        }
+    }
+}
+
+/// Points take priority even when pointer capture preserved a figure press.
+fn select_at(diagram: &Diagram, cursor: Position, figure_id: Option<FigureID>, shift: bool) {
+    let points = diagram.points.get_value_untracked();
+    let points = points.borrow();
+    if nearest_point(&points, cursor).is_some() {
+        diagram.selection().click_nearest(&points, cursor, shift);
+        return;
+    }
+    let figure = figure_id.and_then(|id| {
+        diagram
+            .figures
+            .get_value_untracked()
+            .borrow()
+            .get(&id)
+            .map(XSignal::get_value_untracked)
+    });
+    if let Some(figure) = figure {
+        diagram.selection().select_figure(figure.points(), shift);
+    } else {
+        diagram.selection().click_nearest(&points, cursor, shift);
     }
 }

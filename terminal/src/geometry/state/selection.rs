@@ -15,6 +15,7 @@ const MAX_HOVER_DIAMETER: f64 = 10.0;
 pub struct PointSelection {
     selected_points: XSignal<Vec<PointID>>,
     hovered_point: XSignal<Option<HoveredPoint>>,
+    panel_hovered_point: XSignal<Option<PointID>>,
     drag: XSignal<Option<SelectionDrag>>,
 }
 
@@ -74,12 +75,17 @@ impl PointSelection {
         Self {
             selected_points: XSignal::new("selected-points", vec![]),
             hovered_point: XSignal::new("hovered-point", None),
+            panel_hovered_point: XSignal::new("panel-hovered-point", None),
             drag: XSignal::new("selection-drag", None),
         }
     }
 
     pub fn selected_points(&self) -> XSignal<Vec<PointID>> {
         self.selected_points.clone()
+    }
+
+    pub fn panel_hovered_point(&self) -> XSignal<Option<PointID>> {
+        self.panel_hovered_point.clone()
     }
 
     pub(super) fn hovered_point(&self) -> XSignal<Option<HoveredPoint>> {

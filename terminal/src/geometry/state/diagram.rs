@@ -20,8 +20,9 @@ import_style!(style, "diagram.scss");
 
 pub struct Diagram {
     points: XSignal<Rc<RefCell<Points>>>,
-    figures: XSignal<Rc<RefCell<Figures>>>,
+    pub figures: XSignal<Rc<RefCell<Figures>>>,
     viewport: XSignal<Viewport>,
+    pub(crate) hovered_figure: XSignal<Option<FigureID>>,
     selection: Rc<PointSelection>,
 }
 
@@ -30,6 +31,7 @@ impl Diagram {
         Self {
             points: XSignal::new("points", Default::default()),
             figures: XSignal::new("figures", Default::default()),
+            hovered_figure: XSignal::new("hovered-figure", None),
             viewport: XSignal::new("geometry-viewport", Viewport::default()),
             selection: Rc::new(PointSelection::new()),
         }
@@ -210,7 +212,6 @@ impl Diagram {
 
     /// Removes a figure and its intersections, including figures defined by
     /// those intersections. The figure's defining points are preserved.
-    #[cfg_attr(not(test), expect(unused))]
     pub fn remove_figure(&self, figure_to_remove: FigureID) {
         self.remove_with_dependents(vec![], vec![figure_to_remove]);
     }

@@ -17,6 +17,7 @@ use super::Points;
 use super::Position;
 use super::Viewport;
 use super::style;
+use crate::geometry::state::figure::FigureID;
 use crate::geometry::state::figure::render_figure;
 use crate::geometry::state::point::PointID;
 use crate::geometry::state::point::hover_ring;
@@ -40,7 +41,7 @@ pub(super) fn render(diagram: Rc<Diagram>) -> XElement {
         role = "application",
         aria_label = "Geometry canvas",
         tabindex = "0",
-        render_figures(diagram.figures.clone()),
+        render_figures(diagram.figures.clone(), diagram.hovered_figure.clone()),
         render_points(diagram.points.clone(), selection.clone()),
         hover_ring(selection.hovered_point()),
         selection_overlay(selection.drag(), diagram.points.clone()),
@@ -201,13 +202,16 @@ fn canvas_position(event: &MouseEvent) -> Option<Position> {
 
 #[template(tag = g)]
 #[html]
-fn render_figures(#[signal] figures: Rc<RefCell<Figures>>) -> XElement {
+fn render_figures(
+    #[signal] figures: Rc<RefCell<Figures>>,
+    hovered: XSignal<Option<FigureID>>,
+) -> XElement {
     tag(
         xmlns = XMLNS_SVG,
         figures
             .borrow()
             .iter()
-            .map(|(id, figure)| render_figure(*id, figure.clone()))
+            .map(|(id, figure)| render_figure(*id, figure.clone(), hovered.clone()))
             .collect::<Vec<_>>()..,
     )
 }

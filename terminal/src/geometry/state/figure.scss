@@ -4,3 +4,7 @@ g.figure {
     fill: none;
     pointer-events: none;
 }
+
+g.figure.highlighted {
+    stroke-width: 3px;
+}

@@ -71,7 +71,18 @@ impl IdKind for dyn Figure {
 
 #[template(tag = g, key = id.to_string())]
 #[html]
-pub fn render_figure(id: FigureID, #[signal] figure: Rc<dyn Figure>) -> XElement {
-    let _ = id;
-    tag(xmlns = XMLNS_SVG, class = style::FIGURE, figure.render())
+pub fn render_figure(
+    id: FigureID,
+    #[signal] figure: Rc<dyn Figure>,
+    #[signal] hovered: Option<FigureID>,
+) -> XElement {
+    tag(
+        xmlns = XMLNS_SVG,
+        class = if hovered == Some(id) {
+            format!("{} {}", style::FIGURE, style::HIGHLIGHTED)
+        } else {
+            style::FIGURE.to_string()
+        },
+        figure.render(),
+    )
 }

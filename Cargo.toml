@@ -96,7 +96,7 @@ axum = { version = "0.8.9" }
 axum-extra = { version = "0.12.7" }
 axum-server = { version = "0.9.2" }
 base64 = { version = "0.23.1" }
-bitflags = { version = "2.13.2" }
+bitflags = { version = "2.13.3" }
 bytes = { version = "1.12.2" }
 cc = { version = "1.16.0" }
 clap = { version = "4.6.10", features = ["derive"] }
@@ -114,7 +114,7 @@ http = { version = "1.6.0" }
 http-body-util = { version = "0.1.5" }
 humantime = { version = "2.4.0" }
 hyper = { version = "1.13.1" }
-hyper-util = { version = "0.1.22" }
+hyper-util = { version = "0.1.23" }
 include_directory = { version = "0.1.1" }
 instant-acme = { version = "0.8.6" }
 inventory = { version = "0.3.29" }
@@ -122,7 +122,7 @@ ipnet = { version = "2.12.3" }
 jiff = { version = "1.1.1" }
 jsonwebtoken = { version = "12.0.0", features = ["aws_lc_rs"] }
 libc = { version = "0.2.192" }
-lru = { version = "0.19.2" }
+lru = { version = "0.19.3" }
 lzma-rust2 = { version = "0.27.0", default-features = false, features = [
   "encoder",
   "std",
@@ -140,7 +140,7 @@ pbkdf2 = { version = "0.13.0" }
 pem = { version = "4.0.1" }
 pin-project = { version = "1.2.0" }
 portpicker = { version = "0.1.1" }
-prettyplease = { version = "0.3.1" }
+prettyplease = { version = "0.3.2" }
 proc-macro2 = { version = "1.0.113" }
 prost = { version = "0.14.6" }
 prost-types = { version = "0.14.6" }
@@ -148,7 +148,7 @@ quick_cache = { version = "1.0.0" }
 quote = { version = "1.0.47" }
 rcgen = { version = "0.14.12" }
 regex = { version = "1.13.2" }
-reqwest = { version = "0.13.5" }
+reqwest = { version = "0.13.6" }
 ring = { version = "0.17.14" }
 rpassword = { version = "8.0.0" }
 rsass = { version = "0.29.2" }
@@ -169,14 +169,14 @@ sha2 = { version = "0.11.3" }
 simple_asn1 = { version = "0.6.4" }
 siphasher = { version = "1.0.6" }
 static_assertions = { version = "1.1.0" }
-syn = { version = "3.0.11" }
+syn = { version = "3.0.12" }
 sysinfo = { version = "0.40.5", default-features = false, features = [
   "system",
 ] }
 tantivy = { version = "0.27.0" }
 tar = { version = "0.4.47" }
 tempfile = { version = "3.27.0" }
-thiserror = { version = "2.0.24" }
+thiserror = { version = "2.0.27" }
 tls-parser = { version = "0.12.2" }
 tokio = { version = "1.55.1" }
 tokio-rustls = { version = "0.26.6" }

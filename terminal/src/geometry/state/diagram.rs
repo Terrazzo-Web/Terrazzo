@@ -338,6 +338,9 @@ mod tests {
     }
 
     impl Figure for TestFigure {
+        fn appearance(&self) -> &XSignal<super::super::figure::FigureStyle> {
+            panic!("not used by state operations")
+        }
         fn label(&self) -> &super::super::figure::FigureLabel {
             panic!("not used by state operations")
         }

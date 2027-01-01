@@ -20,7 +20,9 @@ pub mod intersection;
 pub mod line;
 pub mod segment;
 
+pub use appearance::FigureStyle;
 pub use dispatch::Dispatch;
+mod appearance;
 
 import_style!(style, "figure.scss");
 
@@ -28,6 +30,8 @@ pub type FigureID = super::id::ID<dyn Figure>;
 
 pub trait Figure: Any + std::fmt::Debug {
     fn label(&self) -> &FigureLabel;
+
+    fn appearance(&self) -> &XSignal<FigureStyle>;
 
     /// Unique ID for the Figure
     fn id(&self) -> FigureID;
@@ -85,14 +89,33 @@ pub fn render_figure(
 ) -> XElement {
     tag(
         xmlns = XMLNS_SVG,
-        class = if hovered == Some(id) {
-            format!("{} {}", style::FIGURE, style::HIGHLIGHTED)
-        } else {
-            style::FIGURE.to_string()
-        },
+        class = style::FIGURE,
         data_figure_id = id.to_string(),
-        figure.render(),
+        render_shape(
+            figure.clone(),
+            figure.appearance().clone(),
+            hovered == Some(id),
+        ),
         render_name(figure.clone()),
+    )
+}
+
+#[template(tag = g)]
+#[html]
+fn render_shape(
+    figure: Rc<dyn Figure>,
+    #[signal] appearance: FigureStyle,
+    highlighted: bool,
+) -> XElement {
+    tag(
+        xmlns = XMLNS_SVG,
+        data_figure_shape_id = figure.id().to_string(),
+        stroke = appearance.line_color,
+        fill = appearance.fill_color,
+        stroke_width = FigureStyle::stroke_width(&appearance.thickness, highlighted),
+        stroke_dasharray = FigureStyle::dash_array(&appearance.line_pattern).to_owned(),
+        opacity = appearance.opacity,
+        figure.render(),
     )
 }
 

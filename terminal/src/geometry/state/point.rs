@@ -97,15 +97,12 @@ fn render(
         || panel_hovered_point == Some(id)
         || hovered_point.is_some_and(|point| point.id == id)
         || drag.is_some_and(|drag| drag.active && drag.contains(position));
-    let diameter = if selected {
-        8.0
-    } else {
-        POINT_DIAMETER
-    } + if panel_hovered_point == Some(id) {
-        4.0
-    } else {
-        0.0
-    };
+    let diameter = if selected { 8.0 } else { POINT_DIAMETER }
+        + if panel_hovered_point == Some(id) {
+            4.0
+        } else {
+            0.0
+        };
     tag(
         xmlns = XMLNS_SVG,
         circle(

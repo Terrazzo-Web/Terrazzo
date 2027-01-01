@@ -1,12 +1,5 @@
 g.figure {
-    stroke: var(--geometry-blue, #2563eb);
-    stroke-width: 1px;
-    fill: none;
-    pointer-events: visibleStroke;
-}
-
-g.figure.highlighted {
-    stroke-width: 3px;
+    pointer-events: visiblePainted;
 }
 
 text.figure-name {

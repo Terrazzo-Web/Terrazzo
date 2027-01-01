@@ -11,6 +11,7 @@ use super::Dispatch;
 use super::Figure;
 use super::FigureID;
 use super::FigureLabel;
+use super::FigureStyle;
 use super::intersection;
 use crate::geometry::state::diagram::Diagram;
 use crate::geometry::state::figure::FigureKind;
@@ -25,6 +26,7 @@ pub struct Line {
     id: FigureID,
     diagram: Rc<Diagram>,
     pub label: FigureLabel,
+    pub appearance: XSignal<FigureStyle>,
     pub(super) a: Point,
     pub(super) b: Point,
 }
@@ -33,6 +35,7 @@ impl Line {
     pub fn new(id: FigureID, diagram: Rc<Diagram>, start: Point, end: Point) -> Self {
         Self {
             label: FigureLabel::new(id),
+            appearance: XSignal::new(format!("figure-style:{id}"), FigureStyle::default()),
             id,
             diagram,
             a: start,
@@ -42,6 +45,10 @@ impl Line {
 }
 
 impl Figure for Line {
+    fn appearance(&self) -> &XSignal<FigureStyle> {
+        &self.appearance
+    }
+
     fn label(&self) -> &FigureLabel {
         &self.label
     }

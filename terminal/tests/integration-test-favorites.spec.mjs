@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { resetTileLayout } from './tile-helpers.mjs';
 
 const BASE_URL = (process.env.BASE_URL ?? 'http://127.0.0.1:3000').split(';')[0];
 
@@ -23,6 +24,7 @@ test('favorites move the original live nodes and restore them when the host clos
         await password.fill('123');
         await password.dispatchEvent('change');
     }
+    await resetTileLayout(page);
     const tiles = page.locator('.app-tile');
     await expect(tiles).toHaveCount(1);
     await choose(tiles.nth(0), 'Converter');

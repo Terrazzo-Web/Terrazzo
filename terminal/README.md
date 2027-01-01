@@ -307,9 +307,31 @@ password update flow, and text editor. Bazel wraps these tests with
 
 ```sh
 bazel test --test_output=errors --verbose_failures //terminal:terminal-integration-test-debug
-bazel test --test_output=errors --verbose_failures //terminal:text-editor-integration-test-debug
-bazel test --test_output=errors --verbose_failures -c opt //terminal:text-editor-integration-test-release
+bazel test --test_output=errors --verbose_failures //terminal:text-editor-basic-integration-test-debug
+bazel test --test_output=errors --verbose_failures -c opt //terminal:text-editor-basic-integration-test-release
 ```
+
+Small suites using the same feature-specific server share targets:
+
+- `//terminal:tile-layout-integration-test-{debug,release}` runs floating,
+  moving, and nesting tile specs.
+- `//terminal:converter-ui-integration-test-{debug,release}` runs converter
+  and favorites specs.
+
+Each group starts the gateway/client pair and Playwright once. The specs remain
+separate files, and their shared layout helper restores one tile before each test.
+Password-changing and P2P suites remain isolated. Longer editor suites retain
+separate targets so they can run in parallel and be cached independently.
+
+Use Playwright's `--grep` to run a case within a group:
+
+```sh
+bazel test //terminal:tile-layout-integration-test-debug \
+  --test_arg=--grep --test_arg='moves an existing tile'
+```
+
+New groups can pass `tests = ["tests/first.spec.mjs", "tests/second.spec.mjs"]`
+to `playwright_matrix_test`; existing single-file `test` callers still work.
 
 Cargo-side demo integration validation is also part of merge validation:
 

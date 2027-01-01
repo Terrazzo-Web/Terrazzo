@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { resetTileLayout } from './tile-helpers.mjs';
 
 const SECOND = 1000;
 const BASE_URL = (process.env.BASE_URL ?? 'http://127.0.0.1:3000')
@@ -11,7 +12,7 @@ test.describe('Tile tabs', () => {
         page.setDefaultTimeout(5 * SECOND);
         page.setDefaultNavigationTimeout(5 * SECOND);
         await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
-        await page.locator('.app-tile').first().waitFor({ timeout: 10 * SECOND });
+        await resetTileLayout(page);
     });
 
     test('moves an existing tile between tabbed arrays', async ({ page }) => {

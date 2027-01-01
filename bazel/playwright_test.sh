@@ -2,21 +2,30 @@
 
 set -euo pipefail
 
-USAGE="Usage: $0 <path-to-server-or-launcher> <path-to-target-server-or-> <path-to-terrazzo-server-manifest> <playwright-root> <node-bin> <npx-bin> <test-spec>"
+USAGE="Usage: $0 <path-to-server-or-launcher> <path-to-target-server-or-> <path-to-terrazzo-server-manifest> <playwright-root> <node-bin> <npx-bin> <test-spec> [<test-spec> ...] -- [playwright-args...]"
 SERVER_BIN="${1:?${USAGE}}"
 TARGET_SERVER="${2:?${USAGE}}"
 TERRAZZO_SERVER_MANIFEST="${3:?${USAGE}}"
 PLAYWRIGHT_ROOT="${4:?${USAGE}}"
 NODE_BIN="${5:?${USAGE}}"
 NPX_BIN="${6:?${USAGE}}"
-TEST_SPEC="${7:?${USAGE}}"
-shift 7
+shift 6
+
+TEST_SPECS=()
+while [[ $# -gt 0 && "$1" != "--" ]]; do
+  TEST_SPECS+=("${TEST_SRCDIR}/${TEST_WORKSPACE}/$1")
+  shift
+done
+if [[ ${#TEST_SPECS[@]} -eq 0 ]]; then
+  echo "${USAGE}" >&2
+  exit 1
+fi
+if [[ $# -gt 0 ]]; then shift; fi
 
 SERVER_BIN="${TEST_SRCDIR}/${TEST_WORKSPACE}/${SERVER_BIN}"
 TERRAZZO_SERVER_MANIFEST="${TEST_SRCDIR}/${TEST_WORKSPACE}/${TERRAZZO_SERVER_MANIFEST}"
 NODE_BIN="${TEST_SRCDIR}/${TEST_WORKSPACE}/${NODE_BIN}"
 NPX_BIN="${TEST_SRCDIR}/${TEST_WORKSPACE}/${NPX_BIN}"
-TEST_SPEC="${TEST_SRCDIR}/${TEST_WORKSPACE}/${TEST_SPEC}"
 if [[ "${TARGET_SERVER}" == "-" ]]; then
   TERRAZZO_SERVER_BIN="${SERVER_BIN}"
 else
@@ -88,11 +97,14 @@ for _ in $(seq 1 "${SERVER_STARTUP_TIMEOUT_SECONDS}"); do
     ln -s "${PLAYWRIGHT_ROOT}/node_modules" "node_modules"
     ln -s "${PLAYWRIGHT_ROOT}/package.json" "package.json"
     ln -s "${PLAYWRIGHT_ROOT}/package-lock.json" "package-lock.json"
-    for helper in "$(dirname "${TEST_SPEC}")"/*.mjs; do
-      cp "${helper}" "$(basename "${helper}")"
+    TEST_NAMES=()
+    for test_spec in "${TEST_SPECS[@]}"; do
+      for helper in "$(dirname "${test_spec}")"/*.mjs; do
+        cp "${helper}" "$(basename "${helper}")"
+      done
+      TEST_NAMES+=("$(basename "${test_spec}")")
     done
-    cp "${TEST_SPEC}" "$(basename "${TEST_SPEC}")"
-    BAZEL=1 BASE_URL="${SERVER_URLS}" "${NPX_BIN}" playwright test "$(basename "${TEST_SPEC}")" \
+    BAZEL=1 BASE_URL="${SERVER_URLS}" "${NPX_BIN}" playwright test "${TEST_NAMES[@]}" \
       --workers=1 --trace=retain-on-failure --output="${TEST_OUTPUT_DIR}/playwright" "$@" \
       || (cat "${SERVER_LOG}" >&2 ; exit 1)
     exit 0

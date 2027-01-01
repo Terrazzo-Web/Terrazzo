@@ -77,3 +77,38 @@ test('figure style presets, custom values, and commit timing', async ({ page }) 
     await expect(actions.getByRole('button', { name: 'Orbit', exact: true })).toBeVisible();
     await expect(canvas.locator('[data-figure-label-id]')).toHaveText('Orbit');
 });
+
+test('figures match subsets of the selected points', async ({ page }) => {
+    await page.goto(BASE_URL, { waitUntil: 'networkidle' });
+    await page.locator('.app-menu-trigger').first().hover();
+    await page.getByText('Geometry', { exact: true }).click();
+    const canvas = page.getByRole('application', { name: 'Geometry canvas' });
+    const points = canvas.locator('[data-point-kind="native"]');
+    const actions = page.getByRole('complementary', { name: 'Geometry actions' });
+    const circles = actions.getByRole('button', { name: /^Circle:/ });
+    const segments = actions.getByRole('button', { name: /^Segment:/ });
+    const lines = actions.getByRole('button', { name: /^Line:/ });
+    const create = actions.getByRole('button', { name: /^Create / });
+
+    await points.nth(0).click();
+    await expect(circles).toHaveCount(0);
+    await points.nth(1).click({ modifiers: ['Shift'] });
+    await expect(circles).toHaveCount(1);
+    await expect(segments).toHaveCount(1);
+    await expect(lines).toHaveCount(0);
+    await expect(create).toHaveCount(4);
+
+    await points.nth(2).click({ modifiers: ['Shift'] });
+    await expect(actions.locator('[data-selected-point-id]')).toHaveCount(3);
+    await expect(circles).toHaveCount(1);
+    await expect(segments).toHaveCount(2);
+    await expect(lines).toHaveCount(1);
+    await expect(create).toHaveCount(0);
+
+    // Removing a defining point hides its figures, even with two points left.
+    await points.nth(1).click({ modifiers: ['Shift'] });
+    await expect(circles).toHaveCount(0);
+    await expect(segments).toHaveCount(0);
+    await expect(lines).toHaveCount(0);
+    await expect(create).toHaveCount(4);
+});

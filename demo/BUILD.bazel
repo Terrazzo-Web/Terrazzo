@@ -125,5 +125,5 @@ playwright_matrix_test(
             "server": ":server",
         },
     },
-    test = "scripts/integration-test.spec.mjs",
+    tests = ["scripts/integration-test.spec.mjs"],
 )

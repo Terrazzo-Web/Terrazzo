@@ -157,7 +157,7 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-geometry.spec.mjs",
+    tests = ["tests/integration-test-geometry.spec.mjs"],
 )
 
 playwright_matrix_test(
@@ -191,7 +191,7 @@ playwright_matrix_test(
     },
     server = "//terminal/integration:p2p-exec",
     tags = ["network"],
-    test = "tests/integration-test-p2p.spec.mjs",
+    tests = ["tests/integration-test-p2p.spec.mjs"],
 )
 
 playwright_matrix_test(
@@ -206,7 +206,7 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-terminal.spec.mjs",
+    tests = ["tests/integration-test-terminal.spec.mjs"],
 )
 
 playwright_matrix_test(
@@ -239,7 +239,7 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-password-update.spec.mjs",
+    tests = ["tests/integration-test-password-update.spec.mjs"],
 )
 
 playwright_matrix_test(
@@ -254,7 +254,7 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-tile-persistence.spec.mjs",
+    tests = ["tests/integration-test-tile-persistence.spec.mjs"],
 )
 
 playwright_matrix_test(
@@ -269,7 +269,7 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-text-editor-basic.spec.mjs",
+    tests = ["tests/integration-test-text-editor-basic.spec.mjs"],
 )
 
 playwright_matrix_test(
@@ -284,7 +284,7 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-text-editor-markdown.spec.mjs",
+    tests = ["tests/integration-test-text-editor-markdown.spec.mjs"],
 )
 
 playwright_matrix_test(
@@ -299,7 +299,7 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-text-editor-file-ops.spec.mjs",
+    tests = ["tests/integration-test-text-editor-file-ops.spec.mjs"],
 )
 
 playwright_matrix_test(
@@ -314,7 +314,7 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-text-editor-upload.spec.mjs",
+    tests = ["tests/integration-test-text-editor-upload.spec.mjs"],
 )
 
 playwright_matrix_test(
@@ -332,7 +332,7 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-text-editor-viewer.spec.mjs",
+    tests = ["tests/integration-test-text-editor-viewer.spec.mjs"],
 )
 
 playwright_matrix_test(
@@ -347,7 +347,7 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-editor-debounce.spec.mjs",
+    tests = ["tests/integration-test-editor-debounce.spec.mjs"],
 )
 
 playwright_matrix_test(
@@ -367,7 +367,7 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-terminal-snapshot.spec.mjs",
+    tests = ["tests/integration-test-terminal-snapshot.spec.mjs"],
 )
 
 # Exercise the editor/terminal integration with development DOM selectors enabled.
@@ -395,7 +395,7 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-editor-terminal.spec.mjs",
+    tests = ["tests/integration-test-editor-terminal.spec.mjs"],
 )
 
 playwright_matrix_test(
@@ -410,5 +410,5 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-git-folder-diff.spec.mjs",
+    tests = ["tests/integration-test-git-folder-diff.spec.mjs"],
 )

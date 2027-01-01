@@ -330,8 +330,9 @@ bazel test //terminal:tile-layout-integration-test-debug \
   --test_arg=--grep --test_arg='moves an existing tile'
 ```
 
-New groups can pass `tests = ["tests/first.spec.mjs", "tests/second.spec.mjs"]`
-to `playwright_matrix_test`; existing single-file `test` callers still work.
+All callers pass a list through `tests`, for example
+`tests = ["tests/first.spec.mjs", "tests/second.spec.mjs"]`. A single-spec target
+uses the same argument with one list entry.
 
 Cargo-side demo integration validation is also part of merge validation:
 

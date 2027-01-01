@@ -121,18 +121,18 @@ fn figure_controls(
     #[signal] selected_points: Vec<PointID>,
     #[signal] figures: Rc<RefCell<Figures>>,
 ) -> XElement {
-    let [first, second] = selected_points.as_slice() else {
-        return tag();
-    };
-    if diagram.point(*first).is_none() || diagram.point(*second).is_none() {
+    if selected_points.len() < 2
+        || selected_points
+            .iter()
+            .any(|point| diagram.point(*point).is_none())
+    {
         return tag();
     }
-    let defining_points = [*first, *second];
     tag(
         h2("Figures"),
         [FigureKind::Line, FigureKind::Segment, FigureKind::Circle]
             .into_iter()
-            .map(|kind| figure_group(diagram.clone(), &figures.borrow(), defining_points, kind))
+            .map(|kind| figure_group(diagram.clone(), &figures.borrow(), &selected_points, kind))
             .collect::<Vec<_>>()..,
     )
 }
@@ -142,17 +142,18 @@ fn figure_controls(
 fn figure_group(
     diagram: Rc<Diagram>,
     figures: &Figures,
-    defining_points: [PointID; 2],
+    selected_points: &[PointID],
     kind: FigureKind,
 ) -> XElement {
     let existing = figures
         .values()
         .map(XSignal::get_value_untracked)
         .filter(|figure| {
-            figure.kind() == kind && {
-                let points = figure.points();
-                points.len() == 2 && defining_points.iter().all(|id| points.contains(id))
-            }
+            figure.kind() == kind
+                && figure
+                    .points()
+                    .iter()
+                    .all(|id| selected_points.contains(id))
         })
         .map(|figure| {
             let id = figure.id();
@@ -190,9 +191,22 @@ fn figure_group(
         class = style::FIGURE_GROUP,
         h3("{kind:?}s"),
         ul(class = style::POINT_LIST, existing..),
-        create_figure_button(diagram.clone(), defining_points, kind, false),
-        (kind == FigureKind::Circle)
-            .then(|| create_figure_button(diagram, defining_points, kind, true))..,
+        match selected_points {
+            [first, second] => {
+                let defining_points = [*first, *second];
+                let mut buttons = vec![create_figure_button(
+                    diagram.clone(),
+                    defining_points,
+                    kind,
+                    false,
+                )];
+                if kind == FigureKind::Circle {
+                    buttons.push(create_figure_button(diagram, defining_points, kind, true));
+                }
+                buttons
+            }
+            _ => vec![],
+        }..,
     )
 }
 

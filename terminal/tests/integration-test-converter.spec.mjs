@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { resetTileLayout } from './tile-helpers.mjs';
 
 const SECOND = 1000;
 const BASE_URLS = (process.env.BASE_URL ?? 'http://127.0.0.1:3000')
@@ -195,6 +196,7 @@ test.describe('Converter', () => {
         page.setDefaultNavigationTimeout(5 * SECOND);
         await page.route('**/*', (route) => route.continue());
         await page.goto(BASE_URL, { waitUntil: 'networkidle' });
+        await resetTileLayout(page);
     });
 
     test('loads /static/common.css with the expected mime type', async ({ request }) => {

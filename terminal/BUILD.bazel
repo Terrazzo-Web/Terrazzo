@@ -148,16 +148,34 @@ generate_file(
 
 playwright_matrix_test(
     overrides = {
-        "converter-integration-test-debug": {
+        "geometry-integration-test-debug": {
+            "target_server": ":geometry-server-debug",
+        },
+        "geometry-integration-test-release": {
+            "target_server": ":geometry-server",
+            "tags": ["opt_mode"],
+        },
+    },
+    server = "//terminal/integration:exec",
+    tests = ["tests/integration-test-geometry.spec.mjs"],
+)
+
+playwright_matrix_test(
+    extra_data = ["tests/tile-helpers.mjs"],
+    overrides = {
+        "converter-ui-integration-test-debug": {
             "target_server": ":converter-server-debug",
         },
-        "converter-integration-test-release": {
+        "converter-ui-integration-test-release": {
             "target_server": ":converter-server",
             "tags": ["opt_mode"],
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-converter.spec.mjs",
+    tests = [
+        "tests/integration-test-converter.spec.mjs",
+        "tests/integration-test-favorites.spec.mjs",
+    ],
 )
 
 playwright_matrix_test(
@@ -173,7 +191,7 @@ playwright_matrix_test(
     },
     server = "//terminal/integration:p2p-exec",
     tags = ["network"],
-    test = "tests/integration-test-p2p.spec.mjs",
+    tests = ["tests/integration-test-p2p.spec.mjs"],
 )
 
 playwright_matrix_test(
@@ -188,49 +206,26 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-terminal.spec.mjs",
+    tests = ["tests/integration-test-terminal.spec.mjs"],
 )
 
 playwright_matrix_test(
+    extra_data = ["tests/tile-helpers.mjs"],
     overrides = {
-        "tile-floating-integration-test-debug": {
+        "tile-layout-integration-test-debug": {
             "target_server": ":terminal-server-debug",
         },
-        "tile-floating-integration-test-release": {
+        "tile-layout-integration-test-release": {
             "target_server": ":terminal-server",
             "tags": ["opt_mode"],
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-tile-floating.spec.mjs",
-)
-
-playwright_matrix_test(
-    overrides = {
-        "tile-nesting-integration-test-debug": {
-            "target_server": ":terminal-server-debug",
-        },
-        "tile-nesting-integration-test-release": {
-            "target_server": ":terminal-server",
-            "tags": ["opt_mode"],
-        },
-    },
-    server = "//terminal/integration:exec",
-    test = "tests/integration-test-tile-nesting.spec.mjs",
-)
-
-playwright_matrix_test(
-    overrides = {
-        "tile-move-integration-test-debug": {
-            "target_server": ":terminal-server-debug",
-        },
-        "tile-move-integration-test-release": {
-            "target_server": ":terminal-server",
-            "tags": ["opt_mode"],
-        },
-    },
-    server = "//terminal/integration:exec",
-    test = "tests/integration-test-tile-move.spec.mjs",
+    tests = [
+        "tests/integration-test-tile-floating.spec.mjs",
+        "tests/integration-test-tile-move.spec.mjs",
+        "tests/integration-test-tile-nesting.spec.mjs",
+    ],
 )
 
 playwright_matrix_test(
@@ -244,7 +239,7 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-password-update.spec.mjs",
+    tests = ["tests/integration-test-password-update.spec.mjs"],
 )
 
 playwright_matrix_test(
@@ -259,7 +254,7 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-tile-persistence.spec.mjs",
+    tests = ["tests/integration-test-tile-persistence.spec.mjs"],
 )
 
 playwright_matrix_test(
@@ -274,7 +269,7 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-text-editor-basic.spec.mjs",
+    tests = ["tests/integration-test-text-editor-basic.spec.mjs"],
 )
 
 playwright_matrix_test(
@@ -289,7 +284,7 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-text-editor-markdown.spec.mjs",
+    tests = ["tests/integration-test-text-editor-markdown.spec.mjs"],
 )
 
 playwright_matrix_test(
@@ -304,7 +299,7 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-text-editor-file-ops.spec.mjs",
+    tests = ["tests/integration-test-text-editor-file-ops.spec.mjs"],
 )
 
 playwright_matrix_test(
@@ -319,7 +314,7 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-text-editor-upload.spec.mjs",
+    tests = ["tests/integration-test-text-editor-upload.spec.mjs"],
 )
 
 playwright_matrix_test(
@@ -337,7 +332,7 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-text-editor-viewer.spec.mjs",
+    tests = ["tests/integration-test-text-editor-viewer.spec.mjs"],
 )
 
 playwright_matrix_test(
@@ -352,7 +347,7 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-editor-debounce.spec.mjs",
+    tests = ["tests/integration-test-editor-debounce.spec.mjs"],
 )
 
 playwright_matrix_test(
@@ -372,7 +367,7 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-terminal-snapshot.spec.mjs",
+    tests = ["tests/integration-test-terminal-snapshot.spec.mjs"],
 )
 
 # Exercise the editor/terminal integration with development DOM selectors enabled.
@@ -400,7 +395,7 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-editor-terminal.spec.mjs",
+    tests = ["tests/integration-test-editor-terminal.spec.mjs"],
 )
 
 playwright_matrix_test(
@@ -415,19 +410,5 @@ playwright_matrix_test(
         },
     },
     server = "//terminal/integration:exec",
-    test = "tests/integration-test-git-folder-diff.spec.mjs",
-)
-
-playwright_matrix_test(
-    overrides = {
-        "favorites-integration-test-debug": {
-            "target_server": ":converter-server-debug",
-        },
-        "favorites-integration-test-release": {
-            "target_server": ":converter-server",
-            "tags": ["opt_mode"],
-        },
-    },
-    server = "//terminal/integration:exec",
-    test = "tests/integration-test-favorites.spec.mjs",
+    tests = ["tests/integration-test-git-folder-diff.spec.mjs"],
 )

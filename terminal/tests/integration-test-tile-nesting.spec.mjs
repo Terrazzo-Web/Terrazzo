@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { resetTileLayout } from './tile-helpers.mjs';
 
 const SECOND = 1000;
 const BASE_URL = (process.env.BASE_URL ?? 'http://127.0.0.1:3000')
@@ -11,18 +12,7 @@ test.describe('Tile tabs', () => {
         page.setDefaultTimeout(5 * SECOND);
         page.setDefaultNavigationTimeout(5 * SECOND);
         await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
-        await page.locator('.app-tile').first().waitFor({ timeout: 10 * SECOND });
-        // The server keeps the layout across Playwright's browser contexts.
-        const tiles = page.locator('.app-tile');
-        while (await tiles.count() > 1 || await page.locator('.tabbed-tile').count() > 0) {
-            const tile = page.locator('.app-tile:visible').last();
-            const element = await tile.elementHandle();
-            await tile.locator('.app-menu-trigger').hover();
-            await tile.locator('li .tile-close').click();
-            await expect.poll(() => element.evaluate((tile) => tile.isConnected)).toBe(false);
-            await element.dispose();
-        }
-        await expect(page.locator('.tabbed-tile')).toHaveCount(0);
+        await resetTileLayout(page);
     });
 
     test('moves sticky content into a half-scale preview and returns it after hover', async ({ page }) => {

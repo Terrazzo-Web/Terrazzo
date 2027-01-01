@@ -10,6 +10,7 @@ use super::Dispatch;
 use super::Figure;
 use super::FigureID;
 use super::FigureLabel;
+use super::FigureStyle;
 use super::intersection;
 use crate::geometry::state::diagram::Diagram;
 use crate::geometry::state::figure::FigureKind;
@@ -25,6 +26,7 @@ pub struct Circle {
     #[expect(unused)]
     diagram: Rc<Diagram>,
     pub label: FigureLabel,
+    pub appearance: XSignal<FigureStyle>,
     pub(super) center: Point,
     pub(super) radius_point: Point,
 }
@@ -33,6 +35,7 @@ impl Circle {
     pub fn new(id: FigureID, diagram: Rc<Diagram>, center: Point, radius_point: Point) -> Self {
         Self {
             label: FigureLabel::new(id),
+            appearance: XSignal::new(format!("figure-style:{id}"), FigureStyle::default()),
             id,
             diagram,
             center,
@@ -42,6 +45,10 @@ impl Circle {
 }
 
 impl Figure for Circle {
+    fn appearance(&self) -> &XSignal<FigureStyle> {
+        &self.appearance
+    }
+
     fn label(&self) -> &FigureLabel {
         &self.label
     }

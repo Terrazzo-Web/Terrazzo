@@ -1,4 +1,5 @@
 import { test, expect as playwrightExpect } from '@playwright/test';
+import { resetTileLayout } from './tile-helpers.mjs';
 
 const SECOND = 1000;
 const expect = playwrightExpect.configure({ timeout: 15 * SECOND });
@@ -19,7 +20,7 @@ test.describe('Floating terminal tile', () => {
             await password.dispatchEvent('change');
         }
 
-        await page.locator('.app-tile').first().waitFor({ timeout: 10 * SECOND });
+        await resetTileLayout(page);
     });
 
     test('closing a maximized tile removes the overlay and restores the remaining layout', async ({ page }) => {

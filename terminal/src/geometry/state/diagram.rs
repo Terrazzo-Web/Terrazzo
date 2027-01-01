@@ -95,14 +95,12 @@ impl Diagram {
 }
 
 impl Diagram {
-    /// Double-clicking an existing hit disk removes its nearest point; empty
-    /// canvas creates a free point. Intersection deletion remains a no-op.
+    /// Double-clicking empty canvas creates a free point. Existing points
+    /// and their dependent figures are preserved.
     pub(super) fn double_click_point(&self, cursor: Position) {
         let nearest_point =
             super::selection::nearest_point(&self.points.get_value_untracked().borrow(), cursor);
-        if let Some(point_to_remove) = nearest_point {
-            self.remove_point(point_to_remove.id);
-        } else {
+        if nearest_point.is_none() {
             self.add_point(cursor, None);
         }
     }
@@ -340,6 +338,9 @@ mod tests {
     }
 
     impl Figure for TestFigure {
+        fn appearance(&self) -> &XSignal<super::super::figure::FigureStyle> {
+            panic!("not used by state operations")
+        }
         fn label(&self) -> &super::super::figure::FigureLabel {
             panic!("not used by state operations")
         }
@@ -859,15 +860,18 @@ mod tests {
     }
 
     #[test]
-    fn double_click_creates_on_empty_canvas_and_deletes_only_the_nearest_point() {
+    fn double_click_creates_on_empty_canvas_and_preserves_existing_points() {
         let diagram = Diagram::new();
         let cursor = Position { x: 100.0, y: 100.0 };
         diagram.double_click_point(cursor);
         let created_point = point_ids(&diagram)[0];
         let retained_point = diagram.add_point(Position { x: 120.0, y: 100.0 }, None);
-        diagram.double_click_point(Position { x: 101.0, y: 100.0 });
-        assert!(diagram.point(created_point).is_none());
-        assert_eq!(point_ids(&diagram), vec![retained_point.id]);
+        let figure = add_test_figure(&diagram, &[created_point, retained_point.id], None);
+        for cursor in [cursor, Position { x: 101.0, y: 100.0 }] {
+            diagram.double_click_point(cursor);
+            assert_eq!(point_ids(&diagram), vec![created_point, retained_point.id]);
+            assert_eq!(figure_ids(&diagram), vec![figure]);
+        }
     }
 
     #[test]

@@ -124,3 +124,67 @@
     cursor: pointer;
     &:hover { background: var(--selected-background-color); }
 }
+
+.figure-editor-trigger {
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+}
+
+.figure-editor {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    width: 240px;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+    overflow: auto;
+    box-sizing: border-box;
+    padding: 12px;
+    border: 1px solid var(--color);
+    border-radius: 6px;
+    background: var(--background-color);
+    color: var(--color);
+    box-shadow: 0 4px 16px #0004;
+    font-size: 13px;
+
+    > .figure-style-value { display: block; margin-bottom: 10px; }
+}
+
+.figure-style-field {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+}
+
+.figure-style-icon {
+    flex: 0 0 20px;
+    width: 20px;
+    height: 20px;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
+}
+
+.figure-style-value {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+}
+
+.figure-presets {
+    font: inherit;
+    flex: 0 0 26px;
+    width: 26px;
+    min-width: 0;
+    color: var(--color);
+    background: var(--background-color);
+    border: 1px solid var(--color);
+    border-left: 0;
+    cursor: pointer;
+}

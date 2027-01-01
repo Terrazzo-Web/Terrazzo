@@ -79,13 +79,13 @@ def _target_with_suffix(target, suffix):
 
     fail("Expected a target label with an explicit target name, got %s" % target)
 
-def playwright_test(name, server, test, target_server = None, extra_data = [], tags = [], **kwargs):
+def playwright_test(name, server, tests, target_server = None, extra_data = [], tags = [], **kwargs):
     """Defines a Playwright test.
 
     Args:
       name: Name of the Bazel test target.
       server: Label of the server binary or launcher started by the test wrapper.
-      test: Label of the Playwright test entrypoint to execute.
+      tests: Playwright specs sharing one server and browser runner.
       target_server: Optional server binary managed by the launcher.
       extra_data: Additional runtime files needed by the Playwright test.
       tags: Additional Bazel tags to apply to the generated test.
@@ -97,13 +97,13 @@ def playwright_test(name, server, test, target_server = None, extra_data = [], t
 
     data = [
         server,
-        test,
         terrazzo_server_data,
         terrazzo_server_manifest,
         "//bazel:playwright_setup",
         "@local_node_tools//:node",
         "@local_node_tools//:npx",
     ]
+    data.extend(tests)
     if target_server:
         data.append(target_server)
     data.extend(extra_data)
@@ -118,8 +118,7 @@ def playwright_test(name, server, test, target_server = None, extra_data = [], t
             "$(rootpath //bazel:playwright_setup)",
             "$(rootpath @local_node_tools//:node)",
             "$(rootpath @local_node_tools//:npx)",
-            "$(rootpath %s)" % test,
-        ],
+        ] + ["$(rootpath %s)" % spec for spec in tests] + ["--"],
         data = data,
         # Chromium and the server processes share the runner's CPU budget.
         tags = tags + ["playwright", "cpu:2"],

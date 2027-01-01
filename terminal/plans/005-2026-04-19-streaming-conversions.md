@@ -76,4 +76,4 @@ This planning pass does not change runtime behavior yet. It captures the impleme
 
 ## Validation
 - Follow-up implementation should run the smallest relevant Rust test target touching converter behavior.
-- Run `bazel test //terminal:converter-integration-test-release` for browser-level validation. This target runs `terminal/tests/integration-test-converter.spec.mjs`.
+- Run `bazel test //terminal:converter-ui-integration-test-release` for browser-level validation. This target runs the converter and favorites browser specs.

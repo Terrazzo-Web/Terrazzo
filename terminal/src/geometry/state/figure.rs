@@ -31,7 +31,7 @@ pub type FigureID = super::id::ID<dyn Figure>;
 pub trait Figure: Any + std::fmt::Debug {
     fn label(&self) -> &FigureLabel;
 
-    fn appearance(&self) -> &XSignal<FigureStyle>;
+    fn appearance(&self) -> &XSignal<XSignal<FigureStyle>>;
 
     /// Unique ID for the Figure
     fn id(&self) -> FigureID;
@@ -91,12 +91,25 @@ pub fn render_figure(
         xmlns = XMLNS_SVG,
         class = style::FIGURE,
         data_figure_id = id.to_string(),
-        render_shape(
+        render_bound_shape(
             figure.clone(),
             figure.appearance().clone(),
             hovered == Some(id),
         ),
         render_name(figure.clone()),
+    )
+}
+
+#[template(tag = g)]
+#[html]
+fn render_bound_shape(
+    figure: Rc<dyn Figure>,
+    #[signal] binding: XSignal<FigureStyle>,
+    highlighted: bool,
+) -> XElement {
+    tag(
+        xmlns = XMLNS_SVG,
+        render_shape(figure, binding, highlighted),
     )
 }
 

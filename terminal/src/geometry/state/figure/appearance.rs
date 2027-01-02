@@ -2,6 +2,7 @@
 /// units, percentages, and arbitrary SVG dash arrays.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FigureStyle {
+    pub name: String,
     pub line_color: String,
     pub fill_color: String,
     pub thickness: String,
@@ -12,6 +13,7 @@ pub struct FigureStyle {
 impl Default for FigureStyle {
     fn default() -> Self {
         Self {
+            name: String::new(),
             line_color: "#2563eb".into(),
             fill_color: "none".into(),
             thickness: "1".into(),

@@ -26,7 +26,7 @@ pub struct Segment {
     #[expect(unused)]
     pub diagram: Rc<Diagram>,
     pub label: FigureLabel,
-    pub appearance: XSignal<FigureStyle>,
+    pub appearance: XSignal<XSignal<FigureStyle>>,
     pub a: Point,
     pub b: Point,
 }
@@ -35,7 +35,10 @@ impl Segment {
     pub fn new(id: FigureID, diagram: Rc<Diagram>, start: Point, end: Point) -> Self {
         Self {
             label: FigureLabel::new(id),
-            appearance: XSignal::new(format!("figure-style:{id}"), FigureStyle::default()),
+            appearance: XSignal::new(
+                format!("figure-style-binding:{id}"),
+                XSignal::new(format!("figure-style:{id}"), FigureStyle::default()),
+            ),
             id,
             diagram,
             a: start,
@@ -45,7 +48,7 @@ impl Segment {
 }
 
 impl Figure for Segment {
-    fn appearance(&self) -> &XSignal<FigureStyle> {
+    fn appearance(&self) -> &XSignal<XSignal<FigureStyle>> {
         &self.appearance
     }
 

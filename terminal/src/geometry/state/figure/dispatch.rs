@@ -86,7 +86,10 @@ mod tests {
         let mut called_segment = false;
         let mut called_circle = false;
         let segment = Segment {
-            appearance: XSignal::new("style", super::super::FigureStyle::default()),
+            appearance: XSignal::new(
+                "style-binding",
+                XSignal::new("style", super::super::FigureStyle::default()),
+            ),
             label: super::super::FigureLabel::new(FigureID::new()),
             id: FigureID::new(),
             diagram: Diagram::new().into(),

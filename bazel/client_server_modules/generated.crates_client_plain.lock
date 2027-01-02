@@ -192,7 +192,7 @@ dependencies = [
  "nom 7.1.3",
  "num-traits",
  "rusticata-macros",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "time",
 ]
 
@@ -1045,7 +1045,7 @@ dependencies = [
  "sysinfo",
  "tantivy",
  "tar",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "tls-parser",
  "tokio",
  "tokio-rustls",
@@ -1670,7 +1670,7 @@ dependencies = [
  "heck",
  "nameth",
  "syn 3.0.15",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "toml",
 ]
 
@@ -2326,7 +2326,7 @@ dependencies = [
  "radix_trie",
  "rand 0.9.5",
  "serde",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "tokio",
  "tracing",
 ]
@@ -2350,7 +2350,7 @@ dependencies = [
  "rand 0.9.5",
  "ring",
  "serde",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "tinyvec",
  "tokio",
  "tracing",
@@ -2788,7 +2788,7 @@ dependencies = [
  "rustls-pki-types",
  "serde",
  "serde_json",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "tokio",
 ]
 
@@ -3113,7 +3113,7 @@ dependencies = [
  "jni-sys",
  "log",
  "simd_cesu8",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "windows-link 0.100.0",
 ]
 
@@ -3662,7 +3662,7 @@ dependencies = [
  "netlink-sys",
  "num-derive 0.3.3",
  "num-traits",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
 ]
 
 [[package]]
@@ -4308,7 +4308,7 @@ dependencies = [
  "sha1 0.11.0",
  "sha2",
  "sha3",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "x25519-dalek",
  "zeroize",
 ]
@@ -4378,7 +4378,7 @@ dependencies = [
  "rand_core 0.10.1",
  "serde",
  "sha1 0.11.0",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "uuid",
 ]
 
@@ -4710,7 +4710,7 @@ dependencies = [
  "rustc-hash",
  "rustls",
  "socket2",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "tokio",
  "tracing",
  "web-time",
@@ -4733,7 +4733,7 @@ dependencies = [
  "rustls",
  "rustls-pki-types",
  "slab",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "tinyvec",
  "tracing",
  "web-time",
@@ -5221,7 +5221,7 @@ dependencies = [
  "ring",
  "sha1 0.11.0",
  "subtle",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "zeroize",
 ]
 
@@ -5315,7 +5315,7 @@ dependencies = [
  "rand 0.10.5",
  "rtc-rtp",
  "rtc-shared",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
 ]
 
 [[package]]
@@ -5354,7 +5354,7 @@ dependencies = [
  "rtc-shared",
  "rustc-hash",
  "slab",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
 ]
 
 [[package]]
@@ -5380,7 +5380,7 @@ dependencies = [
  "rand 0.10.5",
  "serde",
  "substring",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "url",
  "winapi",
 ]
@@ -5803,7 +5803,7 @@ checksum = "f3faaf9e727533a19351a43cc5a8de957372163c7d35cc48c90b75cdda13c352"
 dependencies = [
  "percent-encoding",
  "serde",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
 ]
 
 [[package]]
@@ -5864,7 +5864,7 @@ dependencies = [
  "serde_json",
  "serde_qs",
  "server_fn_macro_default",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "throw_error",
  "tokio",
  "tower",
@@ -6022,7 +6022,7 @@ checksum = "0d585997b0ac10be3c5ee635f1bab02d512760d14b7c468801ac8a01d9ae5f1d"
 dependencies = [
  "num-bigint",
  "num-traits",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "time",
 ]
 
@@ -6337,7 +6337,7 @@ dependencies = [
  "tantivy-stacker",
  "tantivy-tokenizer-api",
  "tempfile",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "time",
  "typetag",
  "unwrap-infallible",
@@ -6489,7 +6489,7 @@ dependencies = [
  "terrazzo-client",
  "terrazzo-css",
  "terrazzo-macro",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "tracing",
  "wasm-bindgen",
  "wasm-bindgen-futures",
@@ -6501,7 +6501,7 @@ name = "terrazzo-build"
 version = "0.3.2"
 dependencies = [
  "nameth",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
 ]
 
 [[package]]
@@ -6512,7 +6512,7 @@ dependencies = [
  "nameth",
  "scopeguard",
  "terrazzo-macro",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "tracing",
  "tracing-subscriber",
  "tracing-subscriber-wasm",
@@ -6535,7 +6535,7 @@ dependencies = [
  "nameth",
  "tempfile",
  "terrazzo-css-shared",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "walkdir 3.1.1",
 ]
 
@@ -6549,7 +6549,7 @@ dependencies = [
  "quote",
  "syn 3.0.15",
  "terrazzo-css-shared",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
 ]
 
 [[package]]
@@ -6559,7 +6559,7 @@ dependencies = [
  "nameth",
  "serde",
  "siphasher",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "toml",
  "winnow",
 ]
@@ -6575,7 +6575,7 @@ dependencies = [
  "terrazzo",
  "terrazzo-build",
  "terrazzo-css",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "tokio",
  "tower-http",
  "tracing",
@@ -6597,7 +6597,7 @@ dependencies = [
  "libc",
  "nameth",
  "openssl",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -6631,7 +6631,7 @@ dependencies = [
  "pin-project",
  "rustix",
  "scopeguard",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "tokio",
  "tokio-stream",
  "tokio-util",
@@ -6647,7 +6647,7 @@ dependencies = [
  "runfiles",
  "tempfile",
  "terrazzo-synctex-sys",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
 ]
 
 [[package]]
@@ -6658,7 +6658,7 @@ dependencies = [
  "nameth",
  "runfiles",
  "terrazzo-synctex",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
 ]
 
 [[package]]
@@ -6727,7 +6727,7 @@ dependencies = [
  "terrazzo-build",
  "terrazzo-css",
  "terrazzo-pty",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "tls-parser",
  "tokio",
  "tokio-rustls",
@@ -6764,11 +6764,11 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.31"
+version = "2.0.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "57fbff919f794f6ba95147b59dae8081ef492bc1074df2c8b37ce353e448a76c"
+checksum = "9e8694ddce8283bcba300341399ee0ec1700ca7765170f9b03f85e5ec829a35c"
 dependencies = [
- "thiserror-impl 2.0.31",
+ "thiserror-impl 2.0.32",
 ]
 
 [[package]]
@@ -6784,9 +6784,9 @@ dependencies = [
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.31"
+version = "2.0.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "297f3dfdf5dc109245ee931890ac18b1c6f7402c64f9d30f011c9130f85afe1e"
+checksum = "dfb610aeb9fc84e5366be6490386efb0ea1525a3a194ddb143c6b2bfe6478a79"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -6856,9 +6856,9 @@ dependencies = [
 
 [[package]]
 name = "tiny_http"
-version = "0.12.2"
+version = "0.12.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "22826deb6e42ee87fd85d2a0a786edcfe5038beadc483f9ad4b5c51dba37e215"
+checksum = "43984401e1b794837b9259a01c421ab24dfc3b82dddd90f12909c64773e2bdef"
 dependencies = [
  "ascii",
  "chunked_transfer",
@@ -7301,7 +7301,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "terrazzo-fixture",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "tokio",
  "tokio-rustls",
  "tokio-tungstenite 0.30.0",
@@ -7336,7 +7336,7 @@ dependencies = [
  "scopeguard",
  "serde",
  "serde_json",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "tokio",
  "tokio-util",
  "toml",
@@ -7380,7 +7380,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "terrazzo-fixture",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "tokio",
  "tokio-rustls",
  "tokio-tungstenite 0.30.0",
@@ -7406,7 +7406,7 @@ dependencies = [
  "log",
  "rand 0.9.5",
  "sha1 0.10.7",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
 ]
 
 [[package]]
@@ -7424,7 +7424,7 @@ dependencies = [
  "rustls",
  "rustls-pki-types",
  "sha1 0.11.0",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
 ]
 
 [[package]]
@@ -7498,7 +7498,7 @@ version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fb78bc2faba43e0b7f2521c78503ad6c6c05fce65b2c593ab8131c24880d8885"
 dependencies = [
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
 ]
 
 [[package]]
@@ -8387,7 +8387,7 @@ dependencies = [
  "oid-registry",
  "ring",
  "rusticata-macros",
- "thiserror 2.0.31",
+ "thiserror 2.0.32",
  "time",
 ]
 

@@ -1,4 +1,5 @@
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use terrazzo::autoclone;
@@ -9,7 +10,9 @@ use terrazzo_css::import_style;
 
 use crate::assets::icons;
 use crate::geometry::state::diagram::Diagram;
+use crate::geometry::state::figure::Figure;
 use crate::geometry::state::figure::FigureKind;
+use crate::geometry::state::figure::FigureStyle;
 use crate::geometry::state::figure::circle::Circle;
 use crate::geometry::state::figure::line::Line;
 use crate::geometry::state::figure::segment::Segment;
@@ -45,6 +48,9 @@ pub(super) fn actions_panel(
                 .map(|point| selected_point_row(diagram.clone(), point))
                 .collect::<Vec<_>>()..,
         ),
+        selected_points
+            .is_empty()
+            .then(|| styles_overview(diagram.clone(), diagram.figures.clone()))..,
         figure_controls(
             diagram.clone(),
             diagram.selection().selected_points.clone(),
@@ -137,7 +143,6 @@ fn figure_controls(
     )
 }
 
-#[autoclone]
 #[html]
 fn figure_group(
     diagram: Rc<Diagram>,
@@ -155,37 +160,7 @@ fn figure_group(
                     .iter()
                     .all(|id| selected_points.contains(id))
         })
-        .map(|figure| {
-            let id = figure.id();
-            let hovered = diagram.hovered_figure.clone();
-            li(
-                key = id.to_string(),
-                class = style::POINT_ROW,
-                mouseenter = move |_| {
-                    autoclone!(hovered);
-                    hovered.set(Some(id));
-                },
-                mouseleave = move |_| {
-                    autoclone!(hovered);
-                    hovered.set(None);
-                },
-                span(
-                    class = style::POINT_DETAILS,
-                    figure_name::figure_name(figure),
-                ),
-                button(
-                    class = style::DELETE_POINT,
-                    r#type = "button",
-                    aria_label = format!("Delete {kind:?}:{}", id.number()),
-                    img(class = style::ACTION_ICON, src = icons::trash(), alt = ""),
-                    click = move |_| {
-                        autoclone!(diagram);
-                        diagram.hovered_figure.set(None);
-                        diagram.remove_figure(id);
-                    },
-                ),
-            )
-        })
+        .map(|figure| figure_row(diagram.clone(), figure))
         .collect::<Vec<_>>();
     section(
         class = style::FIGURE_GROUP,
@@ -207,6 +182,100 @@ fn figure_group(
             }
             _ => vec![],
         }..,
+    )
+}
+
+#[autoclone]
+#[html]
+fn figure_row(diagram: Rc<Diagram>, figure: Rc<dyn Figure>) -> XElement {
+    let kind = figure.kind();
+    let id = figure.id();
+    let hovered = diagram.hovered_figure.clone();
+    li(
+        key = id.to_string(),
+        class = style::POINT_ROW,
+        mouseenter = move |_| {
+            autoclone!(hovered);
+            hovered.set(Some(id));
+        },
+        mouseleave = move |_| {
+            autoclone!(hovered);
+            hovered.set(None);
+        },
+        span(
+            class = style::POINT_DETAILS,
+            figure_name::figure_name(diagram.clone(), figure),
+        ),
+        button(
+            class = style::DELETE_POINT,
+            r#type = "button",
+            aria_label = format!("Delete {kind:?}:{}", id.number()),
+            img(class = style::ACTION_ICON, src = icons::trash(), alt = ""),
+            click = move |_| {
+                autoclone!(diagram);
+                diagram.hovered_figure.set(None);
+                diagram.remove_figure(id);
+            },
+        ),
+    )
+}
+
+#[template(tag = div)]
+#[html]
+fn styles_overview(diagram: Rc<Diagram>, #[signal] figures: Rc<RefCell<Figures>>) -> XElement {
+    let styles = figures.borrow().styles.clone();
+    tag(named_styles(diagram, figures, styles))
+}
+
+#[template(tag = div)]
+#[html]
+fn named_styles(
+    diagram: Rc<Diagram>,
+    figures: Rc<RefCell<Figures>>,
+    #[signal] styles: BTreeMap<String, XSignal<FigureStyle>>,
+) -> XElement {
+    tag(
+        h2("Styles"),
+        styles.is_empty().then(|| {
+            p(
+                class = style::HINT,
+                "Name a figure's style to save it here.",
+            )
+        })..,
+        styles
+            .iter()
+            .map(|(name, appearance)| {
+                let members = figures
+                    .borrow()
+                    .values()
+                    .map(XSignal::get_value_untracked)
+                    .filter(|figure| {
+                        figure
+                            .appearance()
+                            .get_value_untracked()
+                            .get_value_untracked()
+                            .name
+                            == *name
+                    })
+                    .map(|figure| figure_row(diagram.clone(), figure))
+                    .collect::<Vec<_>>();
+                section(
+                    key = name.clone(),
+                    class = style::FIGURE_GROUP,
+                    aria_label = format!("Style {name}"),
+                    data_named_style = name.clone(),
+                    h3(figure_name::named_style(
+                        diagram.clone(),
+                        appearance.clone(),
+                    )),
+                    ul(
+                        class = style::POINT_LIST,
+                        aria_label = format!("Figures using {name}"),
+                        members..,
+                    ),
+                )
+            })
+            .collect::<Vec<_>>()..,
     )
 }
 

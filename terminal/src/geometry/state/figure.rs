@@ -31,7 +31,7 @@ pub type FigureID = super::id::ID<dyn Figure>;
 pub trait Figure: Any + std::fmt::Debug {
     fn label(&self) -> &FigureLabel;
 
-    fn appearance(&self) -> &XSignal<FigureStyle>;
+    fn appearance(&self) -> &XSignal<XSignal<FigureStyle>>;
 
     /// Unique ID for the Figure
     fn id(&self) -> FigureID;
@@ -91,12 +91,25 @@ pub fn render_figure(
         xmlns = XMLNS_SVG,
         class = style::FIGURE,
         data_figure_id = id.to_string(),
-        render_shape(
+        render_bound_shape(
             figure.clone(),
             figure.appearance().clone(),
             hovered == Some(id),
         ),
         render_name(figure.clone()),
+    )
+}
+
+#[template(tag = g)]
+#[html]
+fn render_bound_shape(
+    figure: Rc<dyn Figure>,
+    #[signal] binding: XSignal<FigureStyle>,
+    highlighted: bool,
+) -> XElement {
+    tag(
+        xmlns = XMLNS_SVG,
+        render_shape(figure, binding, highlighted),
     )
 }
 
@@ -112,9 +125,23 @@ fn render_shape(
         data_figure_shape_id = figure.id().to_string(),
         stroke = appearance.line_color,
         fill = appearance.fill_color,
-        stroke_width = FigureStyle::stroke_width(&appearance.thickness, highlighted),
+        stroke_width =
+            FigureStyle::stroke_width(&appearance.thickness, if highlighted { 2 } else { 0 }),
         stroke_dasharray = FigureStyle::dash_array(&appearance.line_pattern).to_owned(),
         opacity = appearance.opacity,
+        // A solid, transparent stroke extends 3 CSS pixels on each side.
+        // Keep its width independent of hover to avoid an expanding hit area.
+        g(
+            xmlns = XMLNS_SVG,
+            data_figure_hit_id = figure.id().to_string(),
+            stroke = "transparent",
+            fill = "none",
+            stroke_width = FigureStyle::stroke_width(&appearance.thickness, 6),
+            stroke_dasharray = "none",
+            stroke_linecap = "round",
+            pointer_events = "stroke",
+            figure.render(),
+        ),
         figure.render(),
     )
 }

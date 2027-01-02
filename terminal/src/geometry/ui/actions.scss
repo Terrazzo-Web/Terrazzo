@@ -87,6 +87,7 @@
 
 .deselect-point,
 .delete-point {
+
     &:hover .action-icon,
     &:focus-visible .action-icon {
         filter: invert(1);
@@ -109,8 +110,13 @@
 
 .figure-group {
     margin-bottom: 16px;
-    h3 { font-size: 13px; margin: 8px 0; }
+
+    h3 {
+        font-size: 13px;
+        margin: 8px 0;
+    }
 }
+
 .create-figure {
     display: block;
     margin: 6px 0;
@@ -122,7 +128,10 @@
     border: 1px solid currentColor;
     border-radius: 3px;
     cursor: pointer;
-    &:hover { background: var(--selected-background-color); }
+
+    &:hover {
+        background: var(--selected-background-color);
+    }
 }
 
 .figure-editor-trigger {
@@ -150,7 +159,9 @@
     box-shadow: 0 4px 16px #0004;
     font-size: 13px;
 
-    > .figure-style-value { display: block; margin-bottom: 10px; }
+    .figure-style-value+.figure-style-value {
+        margin-top: 8px;
+    }
 }
 
 .figure-style-field {

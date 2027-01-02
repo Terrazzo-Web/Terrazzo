@@ -115,7 +115,6 @@ fn editor_popup(
 #[html]
 fn editor_fields(editor: Rc<Editor>, #[signal] appearance: FigureStyle) -> XElement {
     tag(
-        style_field(editor.clone(), Field::StyleName, &appearance),
         editor.figure.as_ref().map(|figure| {
             value_input(
                 editor.clone(),
@@ -123,6 +122,7 @@ fn editor_fields(editor: Rc<Editor>, #[signal] appearance: FigureStyle) -> XElem
                 figure.label().name.get_value_untracked(),
             )
         })..,
+        style_field(editor.clone(), Field::StyleName, &appearance),
         [
             Field::LineColor,
             Field::FillColor,

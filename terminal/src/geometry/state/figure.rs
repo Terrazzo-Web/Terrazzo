@@ -112,9 +112,23 @@ fn render_shape(
         data_figure_shape_id = figure.id().to_string(),
         stroke = appearance.line_color,
         fill = appearance.fill_color,
-        stroke_width = FigureStyle::stroke_width(&appearance.thickness, highlighted),
+        stroke_width =
+            FigureStyle::stroke_width(&appearance.thickness, if highlighted { 2 } else { 0 }),
         stroke_dasharray = FigureStyle::dash_array(&appearance.line_pattern).to_owned(),
         opacity = appearance.opacity,
+        // A solid, transparent stroke extends 3 CSS pixels on each side.
+        // Keep its width independent of hover to avoid an expanding hit area.
+        g(
+            xmlns = XMLNS_SVG,
+            data_figure_hit_id = figure.id().to_string(),
+            stroke = "transparent",
+            fill = "none",
+            stroke_width = FigureStyle::stroke_width(&appearance.thickness, 6),
+            stroke_dasharray = "none",
+            stroke_linecap = "round",
+            pointer_events = "stroke",
+            figure.render(),
+        ),
         figure.render(),
     )
 }

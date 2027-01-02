@@ -32,8 +32,8 @@ impl FigureStyle {
         }
     }
 
-    pub fn stroke_width(value: &str, highlighted: bool) -> String {
-        if !highlighted {
+    pub fn stroke_width(value: &str, extra_pixels: u32) -> String {
+        if extra_pixels == 0 {
             return value.to_owned();
         }
         let value = if value.parse::<f64>().is_ok() {
@@ -41,7 +41,7 @@ impl FigureStyle {
         } else {
             value.to_owned()
         };
-        format!("calc({value} + 2px)")
+        format!("calc({value} + {extra_pixels}px)")
     }
 }
 
@@ -61,12 +61,11 @@ mod tests {
 
     #[test]
     fn hover_adds_to_the_chosen_width_and_preserves_units() {
-        assert_eq!(FigureStyle::stroke_width("4", false), "4");
-        assert_eq!(FigureStyle::stroke_width("4", true), "calc(4px + 2px)");
-        assert_eq!(
-            FigureStyle::stroke_width("1.5pt", true),
-            "calc(1.5pt + 2px)"
-        );
-        assert_eq!(FigureStyle::stroke_width("2%", true), "calc(2% + 2px)");
+        assert_eq!(FigureStyle::stroke_width("4", 0), "4");
+        assert_eq!(FigureStyle::stroke_width("4", 2), "calc(4px + 2px)");
+        assert_eq!(FigureStyle::stroke_width("1.5pt", 2), "calc(1.5pt + 2px)");
+        assert_eq!(FigureStyle::stroke_width("2%", 2), "calc(2% + 2px)");
+        assert_eq!(FigureStyle::stroke_width("1", 6), "calc(1px + 6px)");
+        assert_eq!(FigureStyle::stroke_width("1.5pt", 6), "calc(1.5pt + 6px)");
     }
 }
